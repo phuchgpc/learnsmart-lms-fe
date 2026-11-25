@@ -1,0 +1,70 @@
+/*
+ * Global stylesheet — must be the first stylesheet loaded (see src/app/main.tsx).
+ *
+ * Layer priority (lowest → highest):
+ *   reset → theme → base → astryx-base → astryx-theme → components → utilities
+ * Without this declaration Astryx component styles outrank Tailwind utilities.
+ *
+ * The LearnSmart theme CSS (layer astryx-theme) is imported by src/astryx-themes.ts.
+ */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+
+/*
+ * Lock the palette: drop Tailwind's default colors so no stray hue (bg-blue-500…)
+ * can be used. Colors come only from Astryx tokens (bridge below) and the brand tokens.
+ */
+@theme {
+  --color-*: initial;
+}
+
+@import 'tailwindcss/preflight.css' layer(base);
+@import '@astryxdesign/core/reset.css';
+@import '@astryxdesign/core/astryx.css';
+@import '@astryxdesign/core/tailwind-theme.css';
+
+/*
+ * Brand colors. Values live in the theme (src/themes/learnsmart/learnsmartTheme.ts → localTokens);
+ * these only expose them as utilities: bg-ls-orange, text-ls-orange-strong, bg-ls-orange-subtle…
+ */
+@theme inline {
+  --color-black: #000;
+  --color-white: #fff;
+  --color-ls-orange: var(--ls-color-orange);
+  --color-ls-orange-strong: var(--ls-color-orange-strong);
+  --color-ls-orange-subtle: var(--ls-color-orange-subtle);
+}
+
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/*
+ * Accessibility baseline. In the `components` layer so it wins over Astryx's own layers.
+ */
+@layer components {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='menuitem']:not([aria-disabled='true']),
+  [role='option']:not([aria-disabled='true']),
+  a[href],
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='file']:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  /* Focus ring for elements Astryx does not draw one for; same tokens as Astryx. */
+  :where(a, button, [tabindex]):focus-visible {
+    outline: var(--focus-outline-width) var(--focus-outline-style) var(--focus-outline-color);
+    outline-offset: var(--focus-outline-offset);
+  }
+}

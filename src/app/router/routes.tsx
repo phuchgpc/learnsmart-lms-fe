@@ -1,0 +1,160 @@
+import type {ComponentType} from 'react';
+import type {RouteObject} from 'react-router';
+import {content} from '@/content/vi';
+import {LoadingState} from '@/shared/components/LoadingState';
+import NotFoundPage from '../pages/NotFoundPage';
+import {AppRoot} from './AppRoot';
+import {RequireAuth, RequireGuest} from './guards';
+import {patterns} from './paths';
+import {RouteErrorBoundary} from './RouteErrorBoundary';
+import type {RouteHandle} from './routeHandle';
+
+/** Code-split page: the module's default export becomes the route Component. */
+function page(load: () => Promise<{default: ComponentType}>): Pick<RouteObject, 'lazy'> {
+  return {lazy: async () => ({Component: (await load()).default})};
+}
+
+/** Code-split layout (named export), so learners never download admin navigation. */
+function layout<M>(
+  load: () => Promise<M>,
+  pick: (module: M) => ComponentType,
+): Pick<RouteObject, 'lazy'> {
+  return {lazy: async () => ({Component: pick(await load())})};
+}
+
+function handle(value: RouteHandle): RouteHandle {
+  return value;
+}
+
+const {auth, learner, admin, errors} = content;
+
+/**
+ * Route tree as data. `handle.title` names the page (document title + announcement);
+ * `handle.requires` is enforced by RequireAuth for the route and all its children.
+ */
+export const routes: RouteObject[] = [
+  {
+    element: <AppRoot />,
+    errorElement: <RouteErrorBoundary />,
+    HydrateFallback: () => <LoadingState isFullPage />,
+    children: [
+      {
+        element: <RequireGuest />,
+        children: [
+          {
+            ...layout(
+              () => import('@/shared/layouts/AuthLayout'),
+              m => m.AuthLayout,
+            ),
+            children: [
+              {
+                path: patterns.login,
+                handle: handle({title: auth.login.pageTitle}),
+                ...page(() => import('@/features/auth/pages/LoginPage')),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RequireAuth />,
+        children: [
+          {
+            ...layout(
+              () => import('@/shared/layouts/LearnerLayout'),
+              m => m.LearnerLayout,
+            ),
+            handle: handle({requires: 'learn'}),
+            children: [
+              {
+                index: true,
+                handle: handle({title: learner.dashboard.pageTitle}),
+                ...page(() => import('@/features/learner/pages/LearnerDashboardPage')),
+              },
+              {
+                path: patterns.course,
+                handle: handle({title: learner.course.pageTitle}),
+                ...page(() => import('@/features/course/pages/CourseDetailPage')),
+              },
+              {
+                path: patterns.lesson,
+                handle: handle({title: learner.lesson.pageTitle}),
+                ...page(() => import('@/features/learning/pages/LessonPage')),
+              },
+              {
+                path: patterns.changePassword,
+                handle: handle({title: auth.changePassword.pageTitle}),
+                ...page(() => import('@/features/auth/pages/ChangePasswordPage')),
+              },
+            ],
+          },
+          {
+            path: patterns.admin.root,
+            ...layout(
+              () => import('@/shared/layouts/AdminLayout'),
+              m => m.AdminLayout,
+            ),
+            handle: handle({requires: 'admin.access'}),
+            children: [
+              {
+                index: true,
+                handle: handle({title: admin.dashboard.pageTitle, requires: 'dashboard.view'}),
+                ...page(() => import('@/features/admin-dashboard/pages/AdminDashboardPage')),
+              },
+              {
+                path: patterns.admin.users,
+                handle: handle({title: admin.users.pageTitle, requires: 'users.manage'}),
+                ...page(() => import('@/features/admin-users/pages/UsersPage')),
+              },
+              {
+                path: patterns.admin.groups,
+                handle: handle({title: admin.groups.pageTitle, requires: 'groups.manage'}),
+                ...page(() => import('@/features/admin-groups/pages/GroupsPage')),
+              },
+              {
+                path: patterns.admin.group,
+                handle: handle({title: admin.groupDetail.pageTitle, requires: 'groups.manage'}),
+                ...page(() => import('@/features/admin-groups/pages/GroupDetailPage')),
+              },
+              {
+                path: patterns.admin.learningPaths,
+                handle: handle({title: admin.learningPaths.pageTitle, requires: 'catalog.manage'}),
+                ...page(() => import('@/features/admin-catalog/pages/LearningPathsPage')),
+              },
+              {
+                path: patterns.admin.courses,
+                handle: handle({title: admin.courses.pageTitle, requires: 'catalog.manage'}),
+                ...page(() => import('@/features/admin-catalog/pages/CoursesPage')),
+              },
+              {
+                path: patterns.admin.course,
+                handle: handle({title: admin.courseEditor.pageTitle, requires: 'catalog.manage'}),
+                ...page(() => import('@/features/admin-catalog/pages/CourseEditorPage')),
+              },
+              {
+                path: patterns.admin.library,
+                handle: handle({title: admin.library.pageTitle, requires: 'library.view'}),
+                ...page(() => import('@/features/admin-library/pages/LibraryPage')),
+              },
+              {
+                path: patterns.admin.staff,
+                handle: handle({title: admin.staff.pageTitle, requires: 'staff.manage'}),
+                ...page(() => import('@/features/admin-staff/pages/StaffPage')),
+              },
+              {
+                path: patterns.admin.changePassword,
+                handle: handle({title: auth.changePassword.pageTitle}),
+                ...page(() => import('@/features/auth/pages/ChangePasswordPage')),
+              },
+            ],
+          },
+          {
+            path: '*',
+            handle: handle({title: errors.notFound.title}),
+            element: <NotFoundPage />,
+          },
+        ],
+      },
+    ],
+  },
+];
