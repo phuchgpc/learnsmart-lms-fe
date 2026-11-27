@@ -16,4 +16,5 @@ export const errors = {
     description: 'Tài khoản của bạn chưa được cấp quyền cho chức năng này.',
   },
   sessionExpired: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  retryIn: (minutes: number) => `Thử lại sau ${minutes} phút.`,
 } as const;

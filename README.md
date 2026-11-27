@@ -6,11 +6,47 @@ SPA for the LearnSmart LMS (learner + admin), deployed to Cloudflare Pages. Arch
 
 ```bash
 npm install
-cp .env.example .env.local   # set VITE_API_BASE_URL to the Django backend
+cp .env.example .env.local   # then edit
 npm run dev                  # http://localhost:5173
 ```
 
-The backend must allow CORS with credentials for the frontend origin (refresh token is an HttpOnly cookie).
+| Variable                  | Meaning                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------- |
+| `VITE_API_URL`            | Backend host, without `/api/v1` (local Docker backend: `http://localhost:8000`) |
+| `VITE_OAUTH_CLIENT_ID`    | Public OAuth client (`lms-default-client`)                                      |
+| `VITE_TURNSTILE_SITE_KEY` | Empty while Turnstile is off on the backend                                     |
+| `VITE_API_MOCK`           | `true` = mock backend in the browser, `false` = real backend                    |
+| `VITE_MOCK_DELAY_MS`      | Simulated latency of mocked calls                                               |
+
+API contract: [`docs/LMS-frontend-integration.md`](docs/LMS-frontend-integration.md).
+
+## Mock backend (`VITE_API_MOCK=true`)
+
+[Mock Service Worker](https://mswjs.io) answers every endpoint of the integration doc in the
+browser (`src/mocks`). Requests keep their real URLs, so switching to the real backend is
+only `VITE_API_MOCK=false` + `VITE_API_URL` — no code change.
+
+Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
+
+| Email                    | Role                                            |
+| ------------------------ | ----------------------------------------------- |
+| `groupadmin@example.com` | Group admin of Lớp A and Lớp B (also a learner) |
+| `an.nguyen@example.com`  | Learner — Lớp A                                 |
+| `binh.tran@example.com`  | Learner — Lớp A and Lớp B                       |
+| `chi.le@example.com`     | Learner blocked in Lớp A                        |
+| `dung.pham@example.com`  | No password yet (pending) — invitation flow     |
+| `admin@example.com`      | Super admin (Django Admin only, no SPA access)  |
+
+- Catalogue: customer experience (CX) courses in 3 learning paths + 1 standalone course.
+  Lớp A gets 9 lessons, Lớp B 10 (`binh.tran` is in both). `chi.le` sees the empty state.
+- Emails are not sent: links print to the browser console and `__mock.outbox`.
+- Quick links: `/reset-password?uid=u-an&token=demo`, `/set-password?uid=u-dung&token=demo`;
+  `token=expired` shows the invalid-link screen.
+- Rules match the doc: 5 wrong passwords lock 30 minutes, password-reset throttle 5 / 30 min,
+  seat limits (Lớp B: 5), 404/403 group rules, Django-like password validation.
+- Changes persist for the tab (sessionStorage). `__mock.reset()` restores the seed;
+  `__mock.resetThrottles()` clears rate limits and lockouts.
+- Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## Scripts
 
@@ -26,6 +62,6 @@ The backend must allow CORS with credentials for the frontend origin (refresh to
 
 Vite · React 19 · TypeScript · [Astryx](https://astryx.atmeta.com/) (theme `learnsmart`, extends Neutral) ·
 Tailwind CSS v4 (Astryx token bridge) · React Router · TanStack Query · react-hook-form + zod · lucide-react ·
-framer-motion.
+framer-motion · MSW (mock backend) · Vitest.
 
 Conventions: see `.claude/CLAUDE.md`.

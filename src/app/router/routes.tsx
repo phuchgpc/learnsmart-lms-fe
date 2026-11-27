@@ -28,6 +28,9 @@ function handle(value: RouteHandle): RouteHandle {
 
 const {auth, learner, admin, errors} = content;
 
+/** Session-restore spinner inside the auth layout's form column. */
+const AUTH_LOADING = <LoadingState />;
+
 /**
  * Route tree as data. `handle.title` names the page (document title + announcement);
  * `handle.requires` is enforced by RequireAuth for the route and all its children.
@@ -38,14 +41,15 @@ export const routes: RouteObject[] = [
     errorElement: <RouteErrorBoundary />,
     HydrateFallback: () => <LoadingState isFullPage />,
     children: [
+      // Auth screens share one split layout; each group sets its own access rule.
       {
-        element: <RequireGuest />,
+        ...layout(
+          () => import('@/shared/layouts/AuthLayout'),
+          m => m.AuthLayout,
+        ),
         children: [
           {
-            ...layout(
-              () => import('@/shared/layouts/AuthLayout'),
-              m => m.AuthLayout,
-            ),
+            element: <RequireGuest fallback={AUTH_LOADING} />,
             children: [
               {
                 path: patterns.login,
@@ -53,6 +57,22 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/auth/pages/LoginPage')),
               },
             ],
+          },
+          // Public (integration doc §9): reachable signed in or out, links come from emails.
+          {
+            path: patterns.forgotPassword,
+            handle: handle({title: auth.forgotPassword.pageTitle}),
+            ...page(() => import('@/features/auth/pages/ForgotPasswordPage')),
+          },
+          {
+            path: patterns.resetPassword,
+            handle: handle({title: auth.resetPassword.pageTitle}),
+            ...page(() => import('@/features/auth/pages/ResetPasswordPage')),
+          },
+          {
+            path: patterns.setPassword,
+            handle: handle({title: auth.setPassword.pageTitle}),
+            ...page(() => import('@/features/auth/pages/SetPasswordPage')),
           },
         ],
       },
@@ -72,14 +92,19 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/learner/pages/LearnerDashboardPage')),
               },
               {
+                path: patterns.learningPath,
+                handle: handle({title: learner.path.pageTitle}),
+                ...page(() => import('@/features/learner/pages/LearningPathPage')),
+              },
+              {
                 path: patterns.course,
                 handle: handle({title: learner.course.pageTitle}),
-                ...page(() => import('@/features/course/pages/CourseDetailPage')),
+                ...page(() => import('@/features/learner/pages/CourseDetailPage')),
               },
               {
                 path: patterns.lesson,
                 handle: handle({title: learner.lesson.pageTitle}),
-                ...page(() => import('@/features/learning/pages/LessonPage')),
+                ...page(() => import('@/features/learner/pages/LessonPage')),
               },
               {
                 path: patterns.changePassword,

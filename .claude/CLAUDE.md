@@ -6,7 +6,11 @@ Project-specific guidance for AI coding agents.
 
 Context: `docs/` (SAD + scope/estimate, Vietnamese). Stack: Vite + React 19 + TS, Astryx (theme `learnsmart`
 extends Neutral), Tailwind v4 via the Astryx bridge, React Router, TanStack Query, react-hook-form + zod.
-Backend is a real Django API (no mocks): paths in `src/lib/api/endpoints.ts`, typed client from `npm run gen:api`.
+API contract: `docs/LMS-frontend-integration.md` (OAuth2 password grant at `/o/token/`, REST at `/api/v1/`, errors
+`{code, message, errors, request_id}`, roles `learner` / `group_admin`). Paths in `src/lib/api/endpoints.ts`; feature
+APIs + TanStack hooks in `src/features/*/api`. The backend is still incomplete: `VITE_API_MOCK=true` runs an MSW mock
+backend (`src/mocks`) on the same URLs. **When adding or changing an endpoint, update together:** the API function,
+its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`).
 
 - **Colors**: primary buttons are black (`--color-accent`). LS-orange `#f58220` is a highlight only — use
   theme tokens/utilities (`bg-ls-orange`, `bg-ls-orange-subtle`, `text-ls-orange-strong`, `<Badge variant="brand">`).
@@ -14,7 +18,7 @@ Backend is a real Django API (no mocks): paths in `src/lib/api/endpoints.ts`, ty
   Theme changes go in `src/themes/learnsmart/learnsmartTheme.ts`, then `npm run theme:build`.
 - **Icons**: lucide-react only, rendered through `AppIcon` (or passed as the `icon` of Astryx nav items). No emoji/text icons.
 - **Styling**: Astryx component props first, then token-backed Tailwind classes. No inline `style` (ESLint enforced).
-- **Motion**: framer-motion only (`MotionConfig reducedMotion="user"` is set globally).
+- **Motion**: framer-motion only, via `m.*` / `m.create()` (app is wrapped in `LazyMotion strict` + `MotionConfig reducedMotion="user"`); presets in `src/shared/motion/`.
 - **Content**: all UI copy lives in `src/content/vi/*`; never hard-code display text in JSX.
   UI config is data (`src/shared/config/nav.*.ts`, route `handle`), rendered by generic components.
 - **Structure**: `src/features/<feature>/{api,model,components,pages}`; pages bind data (hooks) + content →
@@ -24,7 +28,7 @@ Backend is a real Django API (no mocks): paths in `src/lib/api/endpoints.ts`, ty
 - **Accessibility**: every page starts with one h1 (`Page`/`PageHeader`); icon-only controls need a `label`;
   status never by color alone; keep `jsx-a11y` lint clean; clickable things get `cursor-pointer` (global rule in
   `src/styles/index.css`).
-- **Verify**: `npm run typecheck && npm run lint && npm run build`. The user tests UI manually — don't run visual tests.
+- **Verify**: `npm run typecheck && npm run lint && npm test && npm run build`. The user tests UI manually — don't run visual tests.
 
 <!-- ASTRYX:START -->
 Astryx v0.7.17 · 174 components

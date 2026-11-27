@@ -1,8 +1,8 @@
-import type {AdminModule, CurrentUser, UserRole} from './types';
+import type {CurrentUser, UserRole} from './types';
 
 /**
- * Permission matrix (SAD 5.7) expressed as data. The API is the authority;
- * the UI uses this only to hide menus and block routes.
+ * Permissions as data. The UI uses them only to hide menus and block routes — the API
+ * always re-checks (integration doc §6.1).
  */
 export const PERMISSIONS = [
   'learn',
@@ -10,40 +10,42 @@ export const PERMISSIONS = [
   'dashboard.view',
   'users.manage',
   'groups.manage',
+  'topics.manage',
+  'library.view',
+  // Not granted to any SPA role yet: the backend does these in Django Admin (super admin).
   'assignments.manage',
   'catalog.manage',
   'content.upload',
-  'library.view',
   'certificates.manage',
   'staff.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
 
-const ADMIN_BASE: readonly Permission[] = ['admin.access', 'dashboard.view'];
-
-/** What each admin module unlocks for a staff account. */
-const MODULE_GRANTS: Record<AdminModule, readonly Permission[]> = {
-  users: ['users.manage', 'groups.manage', 'assignments.manage'],
-  courses: ['catalog.manage', 'content.upload', 'library.view'],
-};
-
-/** Role grants independent of modules. */
 const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
   learner: ['learn'],
-  staff: ADMIN_BASE,
-  master_admin: PERMISSIONS.filter(permission => permission !== 'learn'),
+  group_admin: [
+    'admin.access',
+    'dashboard.view',
+    'users.manage',
+    'groups.manage',
+    'topics.manage',
+    'library.view',
+  ],
 };
 
 export function getPermissions(user: CurrentUser | null): ReadonlySet<Permission> {
-  if (!user) return new Set();
-  const granted = new Set<Permission>(ROLE_GRANTS[user.role]);
-  if (user.role === 'staff') {
-    user.modules.forEach(module => MODULE_GRANTS[module].forEach(p => granted.add(p)));
-  }
+  const granted = new Set<Permission>();
+  user?.roles.forEach(role => ROLE_GRANTS[role]?.forEach(permission => granted.add(permission)));
   return granted;
 }
 
-export function isAdminRole(role: UserRole): boolean {
-  return role === 'staff' || role === 'master_admin';
+export function isGroupAdmin(user: CurrentUser): boolean {
+  return user.roles.includes('group_admin');
+}
+
+/** Main role, for labels: group admin outranks learner. */
+export function primaryRole(user: CurrentUser): UserRole | null {
+  if (isGroupAdmin(user)) return 'group_admin';
+  return user.roles.includes('learner') ? 'learner' : null;
 }

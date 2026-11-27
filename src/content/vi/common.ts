@@ -13,6 +13,12 @@ export const common = {
     create: 'Tạo mới',
     close: 'Đóng',
     openMenu: 'Mở menu',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
+  },
+  areas: {
+    toLearning: 'Trang học tập',
+    toAdmin: 'Trang quản lý nhóm',
   },
   states: {
     loading: 'Đang tải…',
@@ -26,7 +32,6 @@ export const common = {
   },
   roles: {
     learner: 'Học viên',
-    staff: 'Quản trị viên',
-    master_admin: 'Master admin',
+    group_admin: 'Quản lý nhóm',
   },
 } as const;

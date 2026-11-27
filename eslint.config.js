@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       'dist',
       'node_modules',
+      'public/mockServiceWorker.js',
       'src/lib/api/schema.d.ts',
       'src/themes/**/learnsmart.*',
       'src/astryx-themes.ts',

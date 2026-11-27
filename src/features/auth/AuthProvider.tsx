@@ -57,6 +57,12 @@ export function AuthProvider({children}: {children: ReactNode}) {
     return user;
   }, []);
 
+  const reloadUser = useCallback(async () => {
+    const user = await authApi.me();
+    setState({status: 'authenticated', user});
+    return user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -73,8 +79,9 @@ export function AuthProvider({children}: {children: ReactNode}) {
       permissions: getPermissions(state.user),
       login,
       logout,
+      reloadUser,
     }),
-    [state, login, logout],
+    [state, login, logout, reloadUser],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

@@ -1,9 +1,9 @@
 import {AppShell} from '@astryxdesign/core/AppShell';
-import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
+import {TopNav, TopNavItem} from '@astryxdesign/core/TopNav';
 import {Outlet} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
-import {AppIcon, BrandMark, UserMenu} from '@/shared/components';
+import {AppIcon, BrandHomeLink, UserMenu} from '@/shared/components';
 import {learnerNav} from '@/shared/config/nav.learner';
 import {useNavItems} from '@/shared/hooks/useNav';
 import {useAccountMenu} from './useAccountMenu';
@@ -14,20 +14,14 @@ import {useAccountMenu} from './useAccountMenu';
  */
 export function LearnerLayout() {
   const items = useNavItems(learnerNav);
-  const account = useAccountMenu(paths.changePassword);
+  const account = useAccountMenu('learner');
 
   return (
     <AppShell
       topNav={
         <TopNav
           label={content.learner.nav.label}
-          heading={
-            <TopNavHeading
-              logo={<BrandMark />}
-              heading={content.common.appName}
-              headingHref={paths.home}
-            />
-          }
+          heading={<BrandHomeLink href={paths.home} size="sm" />}
           startContent={items.map(item => (
             <TopNavItem
               key={item.key}

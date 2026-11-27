@@ -6,3 +6,4 @@ src/themes/**/learnsmart.*
 src/astryx-themes.*
 docs
 .claude
+public/mockServiceWorker.js

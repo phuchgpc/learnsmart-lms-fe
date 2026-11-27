@@ -1,66 +1,115 @@
-import {apiUrl, refreshAccessToken} from '@/lib/api/authFetch';
+import {env} from '@/config/env';
 import {endpoints} from '@/lib/api/endpoints';
-import {NetworkError, toApiError} from '@/lib/api/errors';
+import {passwordGrant, refreshTokens, revokeTokens} from '@/lib/api/oauth';
 import {apiRequest} from '@/lib/api/request';
-import {tokenStore} from '@/lib/auth/tokenStore';
-import type {CurrentUser, LoginCredentials} from '../model/types';
+import type {CurrentUser, EmailLink, LoginCredentials, MeDto} from '../model/types';
 
-/**
- * TODO(schema): request/response shapes follow SAD 5.3 (OAuth2 via django-oauth-toolkit,
- * refresh token in an HttpOnly cookie). Confirm field names against the OpenAPI schema.
- */
-interface TokenResponse {
-  access_token: string;
+/** Integration doc §2–§6. */
+
+function turnstileHeaders(token?: string): Record<string, string> | undefined {
+  return token ? {'X-Turnstile-Token': token} : undefined;
 }
 
-interface MeResponse {
-  id: string;
-  email: string;
-  full_name: string;
-  role: CurrentUser['role'];
-  modules?: CurrentUser['modules'];
+function toCurrentUser(dto: MeDto): CurrentUser {
+  return {
+    id: dto.id,
+    email: dto.email,
+    fullName: dto.full_name,
+    avatarUrl: dto.avatar_url,
+    roles: dto.roles,
+    adminGroups: dto.admin_groups,
+    isStaff: dto.is_staff,
+    createdAt: dto.created_at,
+  };
+}
+
+export interface PasswordChange {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export const authApi = {
-  /** Email is case-insensitive (SAD 2): always sent lower-cased. */
-  async login({email, password}: LoginCredentials): Promise<void> {
-    let response: Response;
-    try {
-      response = await fetch(apiUrl(endpoints.auth.token), {
-        method: 'POST',
-        credentials: 'include',
-        headers: {'Content-Type': 'application/json', Accept: 'application/json'},
-        body: JSON.stringify({email: email.trim().toLowerCase(), password}),
-      });
-    } catch (error) {
-      throw new NetworkError(error);
-    }
-    if (!response.ok) throw await toApiError(response);
-    const data = (await response.json()) as TokenResponse;
-    tokenStore.set(data.access_token);
+  /** §2.2 — username is the email (case-insensitive). Password is sent verbatim. */
+  async login({email, password, turnstileToken}: LoginCredentials): Promise<void> {
+    await passwordGrant(email.trim().toLowerCase(), password, turnstileToken);
   },
 
-  /** Restore a session from the refresh cookie (app start / reload). */
+  /** Restore a session from the stored refresh token (app start / reload). */
   restoreSession(): Promise<boolean> {
-    return refreshAccessToken();
+    return refreshTokens();
   },
 
-  async logout(): Promise<void> {
-    try {
-      await apiRequest<void>(endpoints.auth.revoke, {method: 'POST'});
-    } finally {
-      tokenStore.clear();
-    }
+  /** §2.5 */
+  logout(): Promise<void> {
+    return revokeTokens();
   },
 
+  /** §6.1 */
   async me(): Promise<CurrentUser> {
-    const data = await apiRequest<MeResponse>(endpoints.auth.me);
-    return {
-      id: data.id,
-      email: data.email,
-      fullName: data.full_name,
-      role: data.role,
-      modules: data.modules ?? [],
-    };
+    return toCurrentUser(await apiRequest<MeDto>(endpoints.me));
+  },
+
+  /** §6.2 — avatar is an R2 object key, '' removes it. */
+  async updateMe(changes: {fullName?: string; avatar?: string}): Promise<CurrentUser> {
+    const dto = await apiRequest<MeDto>(endpoints.me, {
+      method: 'PATCH',
+      body: {full_name: changes.fullName, avatar: changes.avatar},
+    });
+    return toCurrentUser(dto);
+  },
+
+  /** §4 — other sessions are signed out; this one stays. */
+  changePassword({currentPassword, newPassword}: PasswordChange): Promise<void> {
+    return apiRequest<void>(endpoints.mePassword, {
+      method: 'POST',
+      body: {old_password: currentPassword, new_password: newPassword},
+    });
+  },
+
+  /** §3.1 — always 202, whether or not the email exists. */
+  requestPasswordReset(email: string, turnstileToken?: string): Promise<void> {
+    return apiRequest<void>(endpoints.passwordReset.request, {
+      method: 'POST',
+      body: {email: email.trim()},
+      headers: turnstileHeaders(turnstileToken),
+    });
+  },
+
+  /** §3.4 — call once when the page opens (shares the 5 / 30 min throttle). */
+  validateResetLink(link: EmailLink): Promise<void> {
+    return apiRequest<void>(endpoints.passwordReset.validate, {method: 'POST', body: link});
+  },
+
+  /** §3.3 — signs out every device; does not sign in. */
+  confirmPasswordReset(link: EmailLink, newPassword: string): Promise<void> {
+    return apiRequest<void>(endpoints.passwordReset.confirm, {
+      method: 'POST',
+      body: {...link, new_password: newPassword},
+    });
+  },
+
+  /** §5 — same as the reset link, for the invitation email. */
+  validateInvitation(link: EmailLink): Promise<void> {
+    return apiRequest<void>(endpoints.invitation.validate, {method: 'POST', body: link});
+  },
+
+  acceptInvitation(link: EmailLink, newPassword: string): Promise<void> {
+    return apiRequest<void>(endpoints.invitation.accept, {
+      method: 'POST',
+      body: {...link, new_password: newPassword},
+    });
   },
 };
+
+/** Form field → API field, for server validation errors on password forms. */
+export const PASSWORD_FIELD_MAP = {
+  currentPassword: 'old_password',
+  newPassword: 'new_password',
+} as const;
+
+/** Business error codes that belong to one form field. */
+export const PASSWORD_CODE_FIELDS = {
+  invalid_old_password: 'currentPassword',
+} as const;
+
+export const isTurnstileEnabled = Boolean(env.turnstileSiteKey);

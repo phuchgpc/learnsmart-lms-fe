@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {Navigate, Outlet, useLocation, type Location} from 'react-router';
 import {useAuth, usePermissions} from '@/features/auth';
 import {LoadingState} from '@/shared/components/LoadingState';
@@ -10,17 +11,24 @@ interface FromState {
   from?: Location;
 }
 
+interface GuardProps {
+  /** Shown while the session is being restored. Defaults to a full-page spinner. */
+  fallback?: ReactNode;
+}
+
+const FULL_PAGE_LOADING = <LoadingState isFullPage />;
+
 /**
  * Private area: waits for session restore, sends anonymous users to /login (remembering
  * where they were going), and enforces every matched route's `handle.requires`.
  */
-export function RequireAuth() {
+export function RequireAuth({fallback = FULL_PAGE_LOADING}: GuardProps) {
   const {status, user} = useAuth();
   const {can} = usePermissions();
   const location = useLocation();
   const handles = useRouteHandles();
 
-  if (status === 'loading') return <LoadingState isFullPage />;
+  if (status === 'loading') return fallback;
   if (!user)
     return <Navigate to={paths.login} replace state={{from: location} satisfies FromState} />;
 
@@ -35,12 +43,12 @@ export function RequireAuth() {
   return <Outlet />;
 }
 
-/** Public-only pages (login): signed-in users are sent back to where they came from, or home. */
-export function RequireGuest() {
+/** Sign-in only: signed-in users are sent back to where they came from, or home. */
+export function RequireGuest({fallback = FULL_PAGE_LOADING}: GuardProps) {
   const {status, user} = useAuth();
   const location = useLocation();
 
-  if (status === 'loading') return <LoadingState isFullPage />;
+  if (status === 'loading') return fallback;
   if (user) {
     const from = (location.state as FromState | null)?.from;
     const target = from ? `${from.pathname}${from.search}${from.hash}` : homePathFor(user);

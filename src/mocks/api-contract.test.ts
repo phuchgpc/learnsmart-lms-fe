@@ -1,0 +1,312 @@
+/**
+ * Contract tests: the app's real API layer (authFetch, OAuth, feature APIs) against the mock
+ * backend, run in Node. They check that both follow docs/LMS-frontend-integration.md.
+ */
+import {setupServer} from 'msw/node';
+import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest';
+import {groupsApi} from '@/features/admin-groups/api/groupsApi';
+import {libraryApi} from '@/features/admin-library/api/libraryApi';
+import {learnersApi} from '@/features/admin-users/api/learnersApi';
+import {authApi} from '@/features/auth/api/authApi';
+import {learnerApi} from '@/features/learner/api/learnerApi';
+import {endpoints} from '@/lib/api/endpoints';
+import {ApiError} from '@/lib/api/errors';
+import {apiRequest} from '@/lib/api/request';
+import {tokenStore} from '@/lib/auth/tokenStore';
+import {MOCK_PASSWORD} from './data/seed';
+import {resetDb} from './db';
+import {handlers} from './handlers';
+import {outbox} from './lib/emailLinks';
+import {resetThrottles} from './lib/throttle';
+
+const server = setupServer(...handlers);
+
+beforeAll(() => server.listen({onUnhandledFrame: 'error'}));
+afterEach(() => {
+  tokenStore.clear();
+  resetThrottles();
+  resetDb();
+  outbox.length = 0;
+});
+afterAll(() => server.close());
+
+const signIn = (email: string, password = MOCK_PASSWORD) => authApi.login({email, password});
+
+async function expectApiError(promise: Promise<unknown>, status: number, code: string) {
+  const error = await promise.then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+  expect(error).toBeInstanceOf(ApiError);
+  expect(error).toMatchObject({status, code});
+  return error as ApiError;
+}
+
+function linkParams(link: string) {
+  const url = new URL(link);
+  return {uid: url.searchParams.get('uid') ?? '', token: url.searchParams.get('token') ?? ''};
+}
+
+describe('sign in (§2)', () => {
+  it('signs in with the email (any case), stores both tokens, reads /me', async () => {
+    await signIn('  GroupAdmin@Example.com ');
+    expect(tokenStore.getAccess()).toBeTruthy();
+    expect(tokenStore.getRefresh()).toBeTruthy();
+
+    const me = await authApi.me();
+    expect(me).toMatchObject({email: 'groupadmin@example.com', isStaff: false});
+    expect(me.roles).toEqual(['group_admin', 'learner']);
+    expect(me.adminGroups.map(group => group.name)).toEqual(['Lớp A', 'Lớp B']);
+  });
+
+  it('rejects wrong passwords and pending accounts alike, then locks after 5 failures', async () => {
+    await expectApiError(signIn('an.nguyen@example.com', 'wrong'), 400, 'invalid_grant');
+    await expectApiError(signIn('dung.pham@example.com'), 400, 'invalid_grant');
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await signIn('an.nguyen@example.com', 'wrong').catch(() => undefined);
+    }
+    await expectApiError(signIn('an.nguyen@example.com'), 429, 'account_locked');
+  });
+
+  it('refreshes once on 401 and retries the request transparently', async () => {
+    await signIn('an.nguyen@example.com');
+    const refresh = tokenStore.getRefresh() as string;
+    tokenStore.setTokens({access: 'expired-access-token', refresh});
+
+    const me = await authApi.me();
+    expect(me.email).toBe('an.nguyen@example.com');
+    expect(tokenStore.getRefresh()).not.toBe(refresh); // rotated
+  });
+
+  it('restores a session from the refresh token; a used refresh token is rejected', async () => {
+    await signIn('an.nguyen@example.com');
+    const first = tokenStore.getRefresh() as string;
+    expect(await authApi.restoreSession()).toBe(true);
+
+    tokenStore.setTokens({access: 'x', refresh: first});
+    expect(await authApi.restoreSession()).toBe(false);
+    expect(tokenStore.getRefresh()).toBeNull();
+  });
+
+  it('logout revokes the refresh token', async () => {
+    await signIn('an.nguyen@example.com');
+    const refresh = tokenStore.getRefresh() as string;
+    await authApi.logout();
+    expect(tokenStore.getAccess()).toBeNull();
+
+    tokenStore.setTokens({access: 'x', refresh});
+    expect(await authApi.restoreSession()).toBe(false);
+  });
+});
+
+describe('passwords (§3–§5)', () => {
+  it('reset: request → emailed link → validate → weak password → confirm → sign in', async () => {
+    await authApi.requestPasswordReset('an.nguyen@example.com');
+    const link = linkParams(outbox.at(-1)?.link ?? '');
+    expect(link.uid).toBe('u-an');
+
+    await authApi.validateResetLink(link);
+    const weak = await expectApiError(
+      authApi.confirmPasswordReset(link, '12345678'),
+      400,
+      'validation_error',
+    );
+    expect(weak.fields.new_password).toContain('quá phổ biến');
+
+    await authApi.confirmPasswordReset(link, 'MatKhauMoi#2026');
+    await expectApiError(authApi.validateResetLink(link), 400, 'invalid_reset_link'); // single use
+    await signIn('an.nguyen@example.com', 'MatKhauMoi#2026');
+  });
+
+  it('reset request answers the same for unknown emails and validates the format', async () => {
+    await authApi.requestPasswordReset('nobody@example.com');
+    expect(outbox).toHaveLength(0);
+    await expectApiError(authApi.requestPasswordReset('not-an-email'), 400, 'validation_error');
+  });
+
+  it('shares the 5 / 30 min password_reset throttle and sends Retry-After', async () => {
+    const link = {uid: 'u-an', token: 'demo'};
+    for (let call = 0; call < 5; call++) await authApi.validateResetLink(link);
+    const error = await expectApiError(authApi.validateResetLink(link), 429, 'throttled');
+    expect(error.retryAfter).toBeGreaterThan(0);
+  });
+
+  it('invitation: pending learner sets a first password, then signs in', async () => {
+    const link = {uid: 'u-dung', token: 'demo'};
+    await authApi.validateInvitation(link);
+    await authApi.acceptInvitation(link, 'ChaoMung#2026');
+    await signIn('dung.pham@example.com', 'ChaoMung#2026');
+    await expectApiError(
+      authApi.validateInvitation({uid: 'u-dung', token: 'expired'}),
+      400,
+      'invalid_invitation_link',
+    );
+  });
+
+  it('change password: wrong current password → invalid_old_password', async () => {
+    await signIn('an.nguyen@example.com');
+    await expectApiError(
+      authApi.changePassword({currentPassword: 'nope', newPassword: 'MatKhauMoi#2026'}),
+      400,
+      'invalid_old_password',
+    );
+    await authApi.changePassword({currentPassword: MOCK_PASSWORD, newPassword: 'MatKhauMoi#2026'});
+  });
+});
+
+describe('learner (§7)', () => {
+  it('lists assigned courses with own progress, course outline and learning paths', async () => {
+    await signIn('an.nguyen@example.com');
+    const courses = await learnerApi.listCourses();
+    expect(courses.count).toBe(3);
+    expect(courses.results.find(c => c.id === 'c-cx-101')).toMatchObject({
+      status: 'completed',
+      percent: 100,
+    });
+
+    const course = await learnerApi.getCourse('c-cx-complaints');
+    const statuses = course.modules.flatMap(m => m.lessons.map(l => l.status));
+    expect(statuses).toEqual(['completed', 'completed', 'in_progress', 'not_started']);
+    await expectApiError(learnerApi.getCourse('c-cx-journey'), 404, 'course_not_found');
+
+    const paths = await learnerApi.listLearningPaths();
+    expect(paths.results.map(p => p.id)).toEqual(['lp-cx-foundation', 'lp-cx-service']);
+    expect(paths.results[1]?.courses.map(c => c.id)).toEqual(['c-cx-complaints']);
+  });
+
+  it('a learner in one group is assigned 8–10 lessons', async () => {
+    for (const email of [
+      'an.nguyen@example.com',
+      'anh.nguyen1@example.com',
+      'binh.tran@example.com',
+    ]) {
+      await signIn(email);
+      const {results} = await learnerApi.listCourses();
+      const details = await Promise.all(results.map(c => learnerApi.getCourse(c.id)));
+      const total = details.reduce(
+        (sum, c) => sum + c.modules.reduce((n, m) => n + m.lessons.length, 0),
+        0,
+      );
+      // binh.tran is in two groups: 9 + 10 lessons.
+      const [min, max] = email.startsWith('binh') ? [19, 19] : [8, 10];
+      expect(total).toBeGreaterThanOrEqual(min);
+      expect(total).toBeLessThanOrEqual(max);
+      tokenStore.clear();
+    }
+  });
+
+  it('a learner blocked in their only group sees no course', async () => {
+    await signIn('chi.le@example.com');
+    expect((await learnerApi.listCourses()).count).toBe(0);
+  });
+});
+
+describe('group admin (§8)', () => {
+  it('hides other groups (404) and refuses members (403)', async () => {
+    await signIn('an.nguyen@example.com');
+    await expectApiError(groupsApi.getGroup('g-lop-b'), 404, 'group_not_found');
+    await expectApiError(groupsApi.updateGroup('g-lop-a', {name: 'X'}), 403, 'permission_denied');
+  });
+
+  it('pages, searches (accent-insensitive) and filters learners', async () => {
+    await signIn('groupadmin@example.com');
+    const firstPage = await learnersApi.list({group: 'g-lop-a', pageSize: 10});
+    expect(firstPage.count).toBeGreaterThan(20);
+    expect(firstPage.next).toContain('page=2');
+
+    const search = await learnersApi.list({group: 'g-lop-a', search: 'nguyen van an'});
+    expect(search.results.map(l => l.email)).toContain('an.nguyen@example.com');
+
+    const blocked = await learnersApi.list({group: 'g-lop-a', status: 'blocked'});
+    expect(blocked.results.every(l => l.status === 'blocked')).toBe(true);
+  });
+
+  it('adds learners (invitation sent) until the seat limit', async () => {
+    await signIn('groupadmin@example.com');
+    const added = await learnersApi.add({
+      group: 'g-lop-b',
+      email: 'moi@example.com',
+      full_name: 'Lê Thị Mới',
+    });
+    expect(added.status).toBe('pending');
+    expect(outbox.at(-1)?.link).toContain('/set-password?uid=');
+
+    await expectApiError(
+      learnersApi.add({group: 'g-lop-b', email: 'moi@example.com', full_name: 'Lê Thị Mới'}),
+      409,
+      'already_member',
+    );
+    // Lớp B: 5 seats, 2 used by the seed → 3 can join, the 4th is refused.
+    await learnersApi.add({group: 'g-lop-b', email: 'hai@example.com', full_name: 'Hai'});
+    await learnersApi.add({group: 'g-lop-b', email: 'ba@example.com', full_name: 'Ba'});
+    await expectApiError(
+      learnersApi.add({group: 'g-lop-b', email: 'bon@example.com', full_name: 'Bốn'}),
+      409,
+      'seat_limit_reached',
+    );
+  });
+
+  it('blocks, protects the group admin, resends only to pending learners', async () => {
+    await signIn('groupadmin@example.com');
+    await learnersApi.block('g-lop-a', 'u-an');
+    expect((await learnersApi.get('g-lop-a', 'u-an')).status).toBe('blocked');
+    await expectApiError(learnersApi.remove('g-lop-a', 'u-groupadmin'), 400, 'cannot_target_self');
+    await expectApiError(
+      learnersApi.resendInvitation('g-lop-b', 'u-binh'),
+      409,
+      'already_activated',
+    );
+    await learnersApi.resendInvitation('g-lop-b', 'u-dung');
+  });
+
+  it('imports a CSV, skipping existing members', async () => {
+    await signIn('groupadmin@example.com');
+    const csv = 'email,full_name\nan.nguyen@example.com,Nguyễn Văn An\nmoi1@example.com,Mới Một\n';
+    const result = await learnersApi.import('g-lop-a', new File([csv], 'hoc-vien.csv'));
+    expect(result).toMatchObject({
+      added: 1,
+      skipped: [{email: 'an.nguyen@example.com', reason: 'already_member'}],
+    });
+  });
+
+  it('manages topics and course topics', async () => {
+    await signIn('groupadmin@example.com');
+    const topic = await groupsApi.createTopic('g-lop-a', 'Mới');
+    await expectApiError(groupsApi.createTopic('g-lop-a', 'Mới'), 409, 'topic_exists');
+    const course = await groupsApi.setCourseTopics('g-lop-a', 'c-cx-standards', [topic.id]);
+    expect(course.topics).toEqual([topic]);
+    await expectApiError(
+      groupsApi.setCourseTopics('g-lop-a', 'c-cx-standards', ['t-leadership']),
+      400,
+      'topic_not_in_group',
+    );
+  });
+
+  it('library: 3-step upload, download link, delete rights', async () => {
+    await signIn('an.nguyen@example.com');
+    const ticket = await apiRequest<{
+      id: string;
+      upload_url: string;
+      headers: Record<string, string>;
+    }>(endpoints.libraryUploadUrl('g-lop-a'), {
+      method: 'POST',
+      body: {filename: 'ghi-chu.pdf', content_type: 'application/pdf', size: 3},
+    });
+    await expectApiError(
+      apiRequest(endpoints.libraryConfirm('g-lop-a', ticket.id), {method: 'POST'}),
+      400,
+      'upload_not_found',
+    );
+    await fetch(ticket.upload_url, {method: 'PUT', headers: ticket.headers, body: 'pdf'});
+    const file = await apiRequest<{id: string; can_delete: boolean}>(
+      endpoints.libraryConfirm('g-lop-a', ticket.id),
+      {method: 'POST'},
+    );
+    expect(file.can_delete).toBe(true);
+
+    const link = await libraryApi.getDownloadLink('g-lop-a', file.id);
+    expect(link.expires_in).toBe(300);
+    await expectApiError(libraryApi.remove('g-lop-a', 'f-1'), 403, 'permission_denied');
+    await libraryApi.remove('g-lop-a', file.id);
+  });
+});

@@ -1,22 +1,55 @@
 /**
- * Backend endpoint paths (relative to env.apiBaseUrl).
- *
- * TODO(schema): paths follow SAD 5.1; confirm each against the backend OpenAPI schema
- * (`npm run gen:api`) and switch callers to the typed `apiClient` once it is generated.
+ * Backend endpoints, per docs/LMS-frontend-integration.md (2026-11-25).
+ * `api` paths are relative to `env.apiBaseUrl` ({HOST}/api/v1); `oauth` paths to
+ * `env.oauthBaseUrl` ({HOST}/o). Builders take ids as-is (UUIDs) so the mock layer can
+ * pass route patterns like ':groupId'.
  */
-export const endpoints = {
-  auth: {
-    token: '/api/auth/token/',
-    refresh: '/api/auth/token/refresh/',
-    revoke: '/api/auth/token/revoke/',
-    me: '/api/auth/me/',
-    changePassword: '/api/auth/password/change/',
-  },
+type Id = string;
+
+export const oauthEndpoints = {
+  token: '/token/',
+  revoke: '/revoke_token/',
 } as const;
 
-/** Endpoints that must never trigger the 401 → refresh → retry cycle. */
-export const AUTH_FLOW_PATHS: readonly string[] = [
-  endpoints.auth.token,
-  endpoints.auth.refresh,
-  endpoints.auth.revoke,
-];
+export const endpoints = {
+  me: '/me/',
+  mePassword: '/me/password/',
+
+  passwordReset: {
+    request: '/auth/password-reset/',
+    validate: '/auth/password-reset/validate/',
+    confirm: '/auth/password-reset/confirm/',
+  },
+  invitation: {
+    validate: '/auth/invitation/validate/',
+    accept: '/auth/invitation/accept/',
+  },
+
+  // Learner
+  courses: '/courses/',
+  course: (courseId: Id) => `/courses/${courseId}/`,
+  learningPaths: '/learning-paths/',
+
+  // Group admin — groups, topics, assigned courses, library
+  groups: '/groups/',
+  group: (groupId: Id) => `/groups/${groupId}/`,
+  groupCover: (groupId: Id) => `/groups/${groupId}/cover/`,
+  groupTopics: (groupId: Id) => `/groups/${groupId}/topics/`,
+  groupTopic: (groupId: Id, topicId: Id) => `/groups/${groupId}/topics/${topicId}/`,
+  groupCourses: (groupId: Id) => `/groups/${groupId}/courses/`,
+  groupCourse: (groupId: Id, courseId: Id) => `/groups/${groupId}/courses/${courseId}/`,
+  library: (groupId: Id) => `/groups/${groupId}/library/`,
+  libraryUploadUrl: (groupId: Id) => `/groups/${groupId}/library/upload-url/`,
+  libraryFile: (groupId: Id, fileId: Id) => `/groups/${groupId}/library/${fileId}/`,
+  libraryConfirm: (groupId: Id, fileId: Id) => `/groups/${groupId}/library/${fileId}/confirm/`,
+  libraryDownload: (groupId: Id, fileId: Id) => `/groups/${groupId}/library/${fileId}/download/`,
+
+  // Group admin — learners of a group (always scoped by `group`)
+  learners: '/learners/',
+  learner: (userId: Id) => `/learners/${userId}/`,
+  learnerBlock: (userId: Id) => `/learners/${userId}/block/`,
+  learnerUnblock: (userId: Id) => `/learners/${userId}/unblock/`,
+  learnerResendInvitation: (userId: Id) => `/learners/${userId}/resend-invitation/`,
+  learnersImport: '/learners/import/',
+  learnersImportTemplate: '/learners/import-template/',
+} as const;

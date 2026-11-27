@@ -9,6 +9,8 @@ export interface AuthContextValue {
   /** Signs in and resolves with the user (callers redirect by role). */
   login: (credentials: LoginCredentials) => Promise<CurrentUser>;
   logout: () => Promise<void>;
+  /** Re-reads the signed-in user (e.g. after the first-sign-in password is set). */
+  reloadUser: () => Promise<CurrentUser>;
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null);

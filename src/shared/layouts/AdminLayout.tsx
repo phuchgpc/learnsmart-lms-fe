@@ -4,7 +4,7 @@ import {TopNav} from '@astryxdesign/core/TopNav';
 import {Outlet} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
-import {useAuth} from '@/features/auth';
+import {primaryRole, useAuth} from '@/features/auth';
 import {BrandMark, UserMenu} from '@/shared/components';
 import {adminNav} from '@/shared/config/nav.admin';
 import {useNavSections} from '@/shared/hooks/useNav';
@@ -13,8 +13,9 @@ import {useAccountMenu} from './useAccountMenu';
 /** Admin area (desktop-first): permission-filtered side navigation + account bar. */
 export function AdminLayout() {
   const {user} = useAuth();
+  const role = user && primaryRole(user);
   const sections = useNavSections(adminNav);
-  const account = useAccountMenu(paths.admin.changePassword);
+  const account = useAccountMenu('admin');
 
   return (
     <AppShell
@@ -31,7 +32,7 @@ export function AdminLayout() {
             <SideNavHeading
               icon={<BrandMark />}
               heading={content.common.appName}
-              subheading={user ? content.common.roles[user.role] : undefined}
+              subheading={role ? content.common.roles[role] : undefined}
               headingHref={paths.admin.root}
             />
           }

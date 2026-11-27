@@ -3,7 +3,13 @@
  */
 export const patterns = {
   login: '/login',
+  forgotPassword: '/forgot-password',
+  /** Fixed by the backend (FRONTEND_RESET_PASSWORD_PATH) — rename only together with it. */
+  resetPassword: '/reset-password',
+  /** Fixed by the backend (FRONTEND_SET_PASSWORD_PATH) — rename only together with it. */
+  setPassword: '/set-password',
   home: '/',
+  learningPath: '/learning-paths/:pathId',
   course: '/courses/:courseId',
   lesson: '/courses/:courseId/lessons/:lessonId',
   changePassword: '/account/password',
@@ -25,7 +31,11 @@ const enc = encodeURIComponent;
 
 export const paths = {
   login: patterns.login,
+  forgotPassword: patterns.forgotPassword,
+  resetPassword: patterns.resetPassword,
+  setPassword: patterns.setPassword,
   home: patterns.home,
+  learningPath: (pathId: string) => `/learning-paths/${enc(pathId)}`,
   course: (courseId: string) => `/courses/${enc(courseId)}`,
   lesson: (courseId: string, lessonId: string) =>
     `/courses/${enc(courseId)}/lessons/${enc(lessonId)}`,
