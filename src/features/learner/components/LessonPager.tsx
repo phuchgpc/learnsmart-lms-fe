@@ -15,13 +15,7 @@ export interface LessonPagerProps {
 export function LessonPager({previousHref, nextHref, courseHref}: LessonPagerProps) {
   const copy = content.learner.lesson;
   return (
-    <HStack
-      as="nav"
-      aria-label={copy.pagerLabel}
-      gap={3}
-      hAlign={previousHref ? 'between' : 'end'}
-      wrap="wrap"
-    >
+    <HStack as="nav" aria-label={copy.pagerLabel} gap={2} wrap="wrap">
       {previousHref && (
         <Button
           variant="secondary"

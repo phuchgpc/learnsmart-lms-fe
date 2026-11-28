@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>4 nguyên tắc phục vụ khách hàng</title>
+    <!--
+      Demo SCORM package for the mock backend (stands in for an Articulate Storyline export).
+      Speaks SCORM 2004 when the LMS offers API_1484_11, else SCORM 1.2 (API). Saves the slide
+      (location), visited slides (suspend_data), progress, the quiz answer (interaction),
+      score and status; resumes where the learner left off.
+    -->
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+        background: white;
+        color: black;
+      }
+      body {
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 3vmin 5vmin;
+      }
+      header {
+        border-bottom: 1px solid rgb(0 0 0 / 0.1);
+        font-size: max(12px, 1.8vmin);
+      }
+      .tag {
+        padding: 2px 10px;
+        border-radius: 999px;
+        background: rgb(245 130 32 / 0.14);
+        color: rgb(150 70 0);
+        font-weight: 600;
+      }
+      main {
+        display: grid;
+        align-content: center;
+        gap: 2.5vmin;
+        padding: 0 8vmin;
+        overflow: auto;
+      }
+      .eyebrow {
+        margin: 0;
+        color: rgb(150 70 0);
+        font-weight: 700;
+        font-size: max(12px, 2.2vmin);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        font-size: max(20px, 5.5vmin);
+        line-height: 1.15;
+      }
+      p.body {
+        margin: 0;
+        max-width: 60ch;
+        font-size: max(14px, 2.8vmin);
+        line-height: 1.5;
+        color: rgb(0 0 0 / 0.75);
+      }
+      fieldset {
+        display: grid;
+        gap: 1.5vmin;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      legend {
+        margin-bottom: 1.5vmin;
+        font-size: max(15px, 3vmin);
+        font-weight: 600;
+      }
+      label {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 1.6vmin 2vmin;
+        border: 1px solid rgb(0 0 0 / 0.15);
+        border-radius: 10px;
+        font-size: max(14px, 2.5vmin);
+        cursor: pointer;
+      }
+      label:has(input:checked) {
+        border-color: black;
+        background: rgb(245 130 32 / 0.08);
+      }
+      button {
+        padding: 1.4vmin 3.2vmin;
+        border: 1px solid black;
+        border-radius: 999px;
+        background: white;
+        color: black;
+        font: inherit;
+        font-size: max(13px, 2.2vmin);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.primary {
+        background: black;
+        color: white;
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 3px solid rgb(245 130 32);
+        outline-offset: 2px;
+      }
+      .dots {
+        display: flex;
+        gap: 8px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: rgb(0 0 0 / 0.15);
+      }
+      .dot.on {
+        background: rgb(245 130 32);
+      }
+      .result {
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="learner"></span>
+      <span class="tag" id="version"></span>
+    </header>
+    <main id="slide" aria-live="polite"></main>
+    <footer>
+      <button type="button" id="prev">Trước</button>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <button type="button" class="primary" id="next">Tiếp</button>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        /* LMS connection: find the API up the frame chain (SCORM 1.2 / 2004). ---------- */
+        function findApi(name) {
+          var win = window;
+          for (var i = 0; i < 10 && win; i++) {
+            if (win[name]) return win[name];
+            if (win.parent === win) break;
+            win = win.parent;
+          }
+          return null;
+        }
+        var api2004 = findApi('API_1484_11');
+        var api12 = api2004 ? null : findApi('API');
+        var is2004 = Boolean(api2004);
+        var started = Date.now();
+
+        var lms = {
+          available: Boolean(api2004 || api12),
+          init: function () {
+            return is2004 ? api2004.Initialize('') : api12 ? api12.LMSInitialize('') : 'false';
+          },
+          get: function (el) {
+            return is2004 ? api2004.GetValue(el) : api12 ? api12.LMSGetValue(el) : '';
+          },
+          set: function (el, value) {
+            return is2004
+              ? api2004.SetValue(el, String(value))
+              : api12
+                ? api12.LMSSetValue(el, String(value))
+                : 'false';
+          },
+          commit: function () {
+            return is2004 ? api2004.Commit('') : api12 ? api12.LMSCommit('') : 'false';
+          },
+          finish: function () {
+            return is2004 ? api2004.Terminate('') : api12 ? api12.LMSFinish('') : 'false';
+          },
+        };
+        var el = {
+          name: is2004 ? 'cmi.learner_name' : 'cmi.core.student_name',
+          location: is2004 ? 'cmi.location' : 'cmi.core.lesson_location',
+          exit: is2004 ? 'cmi.exit' : 'cmi.core.exit',
+          sessionTime: is2004 ? 'cmi.session_time' : 'cmi.core.session_time',
+          scoreRaw: is2004 ? 'cmi.score.raw' : 'cmi.core.score.raw',
+        };
+
+        function sessionTime() {
+          var s = Math.round((Date.now() - started) / 1000);
+          var h = Math.floor(s / 3600),
+            m = Math.floor((s % 3600) / 60),
+            sec = s % 60;
+          if (is2004) return 'PT' + h + 'H' + m + 'M' + sec + 'S';
+          var pad = function (n) {
+            return (n < 10 ? '0' : '') + n;
+          };
+          return '00' + pad(h) + ':' + pad(m) + ':' + pad(sec);
+        }
+
+        /* Content ---------------------------------------------------------------------- */
+        var slides = [
+          {
+            eyebrow: 'Bài học tương tác',
+            title: '4 nguyên tắc phục vụ khách hàng',
+            body: 'Khoảng 3 phút. Đi qua từng nguyên tắc rồi trả lời một câu hỏi tình huống. Đạt 80% để hoàn thành.',
+          },
+          {
+            eyebrow: 'Nguyên tắc 1',
+            title: 'Chào đón trong 10 giây đầu',
+            body: 'Khách hàng quyết định cảm xúc về cả buổi tương tác ngay từ lời chào. Nhìn khách, gọi tên nếu biết, và cho khách biết bạn sẵn sàng giúp.',
+          },
+          {
+            eyebrow: 'Nguyên tắc 2',
+            title: 'Lắng nghe trọn vẹn trước khi trả lời',
+            body: 'Đừng ngắt lời. Nhắc lại vấn đề bằng lời của bạn để khách thấy mình được hiểu, rồi mới đưa ra giải pháp.',
+          },
+          {
+            eyebrow: 'Nguyên tắc 3',
+            title: 'Cam kết rõ ràng, đúng hạn',
+            body: 'Nói cụ thể việc bạn sẽ làm và khi nào. Hứa ít, làm nhiều: một cam kết giữ đúng tạo niềm tin hơn mười lời xin lỗi.',
+          },
+          {
+            eyebrow: 'Nguyên tắc 4',
+            title: 'Khép lại bằng một câu hỏi',
+            body: '“Anh/chị còn cần em hỗ trợ gì thêm không?” giúp khách nói ra điều còn băn khoăn và kết thúc cuộc trò chuyện trọn vẹn.',
+          },
+          {quiz: true},
+        ];
+        var QUIZ = {
+          id: 'q-angry-customer',
+          question: 'Khách hàng gọi đến khi đang rất bực bội. Việc đầu tiên bạn nên làm là gì?',
+          options: [
+            {id: 'a', text: 'Giải thích ngay quy định của công ty'},
+            {id: 'b', text: 'Lắng nghe hết và ghi nhận cảm xúc của khách'},
+            {id: 'c', text: 'Chuyển máy cho bộ phận khác xử lý'},
+          ],
+          correct: 'b',
+        };
+
+        /* State (restored from the LMS) ------------------------------------------------- */
+        var state = {slide: 0, visited: [0], answer: null, passed: false};
+
+        function restore() {
+          try {
+            var saved = JSON.parse(lms.get('cmi.suspend_data') || 'null');
+            if (saved) state = Object.assign(state, saved);
+          } catch (e) {
+            /* first visit */
+          }
+          var location = parseInt(lms.get(el.location), 10);
+          if (!isNaN(location)) state.slide = Math.min(location, slides.length - 1);
+        }
+
+        function save() {
+          if (!lms.available) return;
+          lms.set(el.location, state.slide);
+          lms.set('cmi.suspend_data', JSON.stringify(state));
+          if (is2004) {
+            lms.set('cmi.progress_measure', (state.visited.length / slides.length).toFixed(2));
+            if (!state.passed) lms.set('cmi.completion_status', 'incomplete');
+          } else if (!state.passed && lms.get('cmi.core.lesson_status') === 'not attempted') {
+            lms.set('cmi.core.lesson_status', 'incomplete');
+          }
+          lms.commit();
+        }
+
+        function submitQuiz(choice) {
+          var correct = choice === QUIZ.correct;
+          var score = correct ? 100 : 0;
+          state.answer = choice;
+          state.passed = state.passed || correct;
+          var n = lms.get('cmi.interactions._count') || '0';
+          var prefix = 'cmi.interactions.' + n + '.';
+          lms.set(prefix + 'id', QUIZ.id);
+          lms.set(prefix + 'type', 'choice');
+          lms.set(prefix + (is2004 ? 'learner_response' : 'student_response'), choice);
+          lms.set(prefix + 'correct_responses.0.pattern', QUIZ.correct);
+          lms.set(prefix + 'result', correct ? 'correct' : is2004 ? 'incorrect' : 'wrong');
+          lms.set(el.scoreRaw, score);
+          if (is2004) {
+            lms.set('cmi.score.min', 0);
+            lms.set('cmi.score.max', 100);
+            lms.set('cmi.score.scaled', score / 100);
+            lms.set('cmi.success_status', correct ? 'passed' : 'failed');
+            lms.set('cmi.completion_status', correct ? 'completed' : 'incomplete');
+          } else {
+            lms.set('cmi.core.score.min', 0);
+            lms.set('cmi.core.score.max', 100);
+            lms.set('cmi.core.lesson_status', correct ? 'passed' : 'failed');
+          }
+          save();
+          render();
+        }
+
+        /* Rendering ------------------------------------------------------------------- */
+        var main = document.getElementById('slide');
+        var prev = document.getElementById('prev');
+        var next = document.getElementById('next');
+        var dots = document.getElementById('dots');
+
+        function text(tag, className, value) {
+          var node = document.createElement(tag);
+          if (className) node.className = className;
+          node.textContent = value;
+          return node;
+        }
+
+        function render() {
+          var slide = slides[state.slide];
+          main.replaceChildren();
+          if (slide.quiz) {
+            main.appendChild(text('p', 'eyebrow', 'Câu hỏi tình huống'));
+            var form = document.createElement('form');
+            var fieldset = document.createElement('fieldset');
+            fieldset.appendChild(text('legend', '', QUIZ.question));
+            QUIZ.options.forEach(function (option) {
+              var label = document.createElement('label');
+              var input = document.createElement('input');
+              input.type = 'radio';
+              input.name = 'answer';
+              input.value = option.id;
+              input.checked = state.answer === option.id;
+              label.appendChild(input);
+              label.appendChild(document.createTextNode(option.text));
+              fieldset.appendChild(label);
+            });
+            form.appendChild(fieldset);
+            if (state.answer) {
+              form.appendChild(
+                text(
+                  'p',
+                  'body result',
+                  state.answer === QUIZ.correct
+                    ? 'Chính xác! Bạn đã hoàn thành bài học (100%).'
+                    : 'Chưa đúng. Khách cần được lắng nghe trước. Chọn lại và nộp lần nữa.',
+                ),
+              );
+            }
+            main.appendChild(form);
+          } else {
+            main.appendChild(text('p', 'eyebrow', slide.eyebrow));
+            main.appendChild(text('h1', '', slide.title));
+            main.appendChild(text('p', 'body', slide.body));
+          }
+
+          var isQuiz = Boolean(slide.quiz);
+          prev.disabled = state.slide === 0;
+          next.textContent = isQuiz ? 'Nộp bài' : state.slide === 0 ? 'Bắt đầu' : 'Tiếp';
+          next.disabled = isQuiz && state.passed;
+
+          dots.replaceChildren();
+          slides.forEach(function (_, index) {
+            dots.appendChild(text('span', 'dot' + (index <= state.slide ? ' on' : ''), ''));
+          });
+        }
+
+        function go(index) {
+          state.slide = index;
+          if (state.visited.indexOf(index) < 0) state.visited.push(index);
+          save();
+          render();
+          main.focus();
+        }
+
+        prev.addEventListener('click', function () {
+          if (state.slide > 0) go(state.slide - 1);
+        });
+        next.addEventListener('click', function () {
+          if (slides[state.slide].quiz) {
+            var checked = document.querySelector('input[name="answer"]:checked');
+            if (checked) submitQuiz(checked.value);
+            return;
+          }
+          go(state.slide + 1);
+        });
+
+        var finished = false;
+        function finish() {
+          if (finished || !lms.available) return;
+          finished = true;
+          lms.set(el.exit, state.passed ? (is2004 ? 'normal' : '') : 'suspend');
+          lms.set(el.sessionTime, sessionTime());
+          lms.finish();
+        }
+        window.addEventListener('pagehide', finish);
+
+        /* Start ------------------------------------------------------------------------ */
+        main.tabIndex = -1;
+        document.getElementById('version').textContent = lms.available
+          ? 'SCORM ' + (is2004 ? '2004' : '1.2')
+          : 'Không tìm thấy LMS';
+        if (lms.available) {
+          lms.init();
+          var name = lms.get(el.name);
+          document.getElementById('learner').textContent = name ? 'Xin chào, ' + name : '';
+          restore();
+          save();
+        }
+        render();
+      })();
+    </script>
+  </body>
+</html>

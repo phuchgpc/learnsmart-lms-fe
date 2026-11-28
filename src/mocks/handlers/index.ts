@@ -5,11 +5,13 @@ import {accountHandlers} from './account';
 import {courseHandlers} from './courses';
 import {groupHandlers} from './groups';
 import {learnerManagementHandlers} from './learners';
+import {lessonHandlers} from './lessons';
 import {libraryHandlers} from './library';
 import {oauthHandlers} from './oauth';
 
 /**
- * Every endpoint of docs/LMS-frontend-integration.md, answered in the browser.
+ * Every endpoint of docs/LMS-frontend-integration.md (+ the proposed phase 2 lesson API),
+ * answered in the browser.
  * Order matters: the first matching handler wins; a handler that returns nothing falls through.
  */
 export const handlers = [
@@ -20,6 +22,7 @@ export const handlers = [
   ...oauthHandlers,
   ...accountHandlers,
   ...courseHandlers,
+  ...lessonHandlers,
   ...groupHandlers,
   ...learnerManagementHandlers,
   ...libraryHandlers,

@@ -1,5 +1,6 @@
 /** In-memory records of the mock backend (server-side shapes, not API responses). */
-import type {LessonKind} from '@/features/learner/model/types';
+import type {LessonKind, VideoState} from '@/features/learner/model/types';
+import type {ScormVersion} from '@/lib/scorm/runtime';
 import type {LearningStatus} from '@/shared/model/learningStatus';
 
 export interface UserRecord {
@@ -38,18 +39,24 @@ export interface TopicRecord {
   name: string;
 }
 
+export interface LessonRecord {
+  id: string;
+  title: string;
+  kind: LessonKind;
+  order: number;
+  /** kind `video`: the encoded stream (all mock videos share one demo HLS stream). */
+  video?: {state: VideoState; duration_seconds: number; playlist_url: string; poster_url: string};
+  /** kind `scorm`: package version and entry file (one demo package). */
+  scorm?: {version: ScormVersion; entry_url: string};
+}
+
 export interface CourseRecord {
   id: string;
   title: string;
   description: string;
   thumbnail_url: string | null;
   published_at: string;
-  modules: {
-    id: string;
-    title: string;
-    order: number;
-    lessons: {id: string; title: string; kind: LessonKind; order: number}[];
-  }[];
+  modules: {id: string; title: string; order: number; lessons: LessonRecord[]}[];
 }
 
 export interface AssignmentRecord {
@@ -67,11 +74,30 @@ export interface LearningPathRecord {
   course_ids: string[];
 }
 
-export interface ProgressRecord {
+/** One learner's progress in one lesson. Course progress is derived from these. */
+export interface LessonProgressRecord {
   user_id: string;
-  course_id: string;
+  lesson_id: string;
   status: LearningStatus;
   percent: number;
+  /** Video: where the learner stopped. */
+  position_seconds: number;
+  /** Video: seconds actually played (seeking does not count), capped at the duration. */
+  watched_seconds: number;
+}
+
+/** One SCORM attempt per learner and lesson, reused across sessions. */
+export interface ScormAttemptRecord {
+  id: string;
+  user_id: string;
+  lesson_id: string;
+  version: ScormVersion;
+  /** Launch token (the real backend's is short-lived; the mock keeps the latest). */
+  token: string;
+  /** Saved values the SCO wrote. */
+  cmi: Record<string, string>;
+  total_seconds: number;
+  created_at: string;
 }
 
 export interface LibraryRecord {
@@ -104,7 +130,8 @@ export interface MockDatabase {
   courses: CourseRecord[];
   assignments: AssignmentRecord[];
   learningPaths: LearningPathRecord[];
-  progress: ProgressRecord[];
+  lessonProgress: LessonProgressRecord[];
+  scormAttempts: ScormAttemptRecord[];
   library: LibraryRecord[];
   emailLinks: EmailLinkRecord[];
 }

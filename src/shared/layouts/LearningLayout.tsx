@@ -1,9 +1,14 @@
 import {useEffect, type ReactNode} from 'react';
-import {Button} from '@astryxdesign/core/Button';
+import {Center} from '@astryxdesign/core/Center';
 import {Drawer} from '@astryxdesign/core/Drawer';
+import {HStack} from '@astryxdesign/core/HStack';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {Layout, LayoutContent, LayoutPanel} from '@astryxdesign/core/Layout';
-import {ListTree} from 'lucide-react';
+import {ResizeHandle, useResizable} from '@astryxdesign/core/Resizable';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {VStack} from '@astryxdesign/core/VStack';
+import {Menu} from 'lucide-react';
 import {useLocation} from 'react-router';
 import {content} from '@/content/vi';
 import {AppIcon} from '@/shared/components/AppIcon';
@@ -12,59 +17,97 @@ import {useDisclosure} from '@/shared/hooks/useDisclosure';
 export interface LearningLayoutProps {
   /** Course table of contents (modules → lessons). */
   toc: ReactNode;
-  /** Lesson viewer and its header. */
+  /** Lesson heading (holds the page's h1), next to the contents toggle. */
+  header: ReactNode;
+  /** End of the header row: pager, full-screen… */
+  actions?: ReactNode;
+  /** The player. It sits in a `media-stage` that fills the rest of the screen (from 768px). */
   children: ReactNode;
 }
 
 const DESKTOP = '(min-width: 1024px)';
 
 /**
- * Lesson page frame. Desktop: table of contents in a side panel. Smaller screens: the
- * contents open in a drawer from a "Mục lục" button (closed again on navigation).
+ * Lesson page frame. A header row (contents toggle, lesson heading, actions) above a stage
+ * that takes the rest of the screen for the player.
+ * Desktop: the contents are a side panel — the hamburger slides it closed and open, its edge
+ * drags to resize, and both are remembered. Smaller screens: the hamburger opens the contents
+ * in a drawer (closed again on navigation).
  */
-export function LearningLayout({toc, children}: LearningLayoutProps) {
+export function LearningLayout({toc, header, actions, children}: LearningLayoutProps) {
   const copy = content.learner.lesson;
   const isDesktop = useMediaQuery(DESKTOP);
-  const tocDrawer = useDisclosure();
+  const panel = useResizable({
+    defaultSize: 360,
+    minSize: 280,
+    maxSize: 480,
+    collapsible: true,
+    autoSaveId: 'learnsmart.lesson-toc',
+  });
+  const drawer = useDisclosure();
   const {pathname} = useLocation();
-  const {close} = tocDrawer;
+  const {close} = drawer;
 
   useEffect(() => close(), [pathname, close]);
+
+  const isTocOpen = isDesktop ? !panel.isCollapsed : drawer.isOpen;
+  const toggleToc = () => {
+    if (!isDesktop) drawer.toggle();
+    else if (panel.isCollapsed) panel.expand();
+    else panel.collapse();
+  };
 
   return (
     <Layout
       height="fill"
       start={
         isDesktop ? (
-          <LayoutPanel width={360} hasDivider label={copy.tocLabel}>
-            {toc}
-          </LayoutPanel>
+          <>
+            <LayoutPanel resizable={panel} padding={0} label={copy.tocLabel}>
+              {toc}
+            </LayoutPanel>
+            <ResizeHandle
+              direction="horizontal"
+              hasDivider
+              isAlwaysVisible={false}
+              resizable={panel}
+              label={copy.resizeToc}
+            />
+          </>
         ) : undefined
       }
       content={
         <LayoutContent label={copy.contentLabel}>
-          {!isDesktop && (
-            <>
-              <Button
-                variant="secondary"
-                label={copy.openToc}
-                icon={<AppIcon icon={ListTree} />}
-                onClick={tocDrawer.open}
-                className="mx-4 mt-4 self-start sm:mx-6"
+          <VStack gap={4} className="h-full">
+            <HStack gap={3} vAlign="start" wrap="wrap">
+              <IconButton
+                variant="ghost"
+                label={isTocOpen ? copy.hideToc : copy.showToc}
+                tooltip={isTocOpen ? copy.hideToc : copy.showToc}
+                icon={<AppIcon icon={Menu} />}
+                onClick={toggleToc}
               />
-              <Drawer
-                isOpen={tocDrawer.isOpen}
-                onOpenChange={tocDrawer.setIsOpen}
-                label={copy.tocLabel}
-                side="start"
-                width={360}
-                padding={0}
-              >
-                {toc}
-              </Drawer>
-            </>
+              <StackItem size="fill" className="min-w-0 basis-64">
+                {header}
+              </StackItem>
+              {actions}
+            </HStack>
+            <StackItem size="fill" className="md:media-stage md:min-h-72">
+              <Center axis="horizontal">{children}</Center>
+            </StackItem>
+          </VStack>
+          {!isDesktop && (
+            <Drawer
+              isOpen={drawer.isOpen}
+              onOpenChange={drawer.setIsOpen}
+              label={copy.tocLabel}
+              side="start"
+              width={360}
+              padding={0}
+            >
+              {toc}
+            </Drawer>
           )}
-          {children}
         </LayoutContent>
       }
     />

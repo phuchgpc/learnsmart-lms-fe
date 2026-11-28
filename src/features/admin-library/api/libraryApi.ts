@@ -20,11 +20,17 @@ export const libraryApi = {
   async upload(
     groupId: string,
     file: File,
-    options: {onProgress?: (fraction: number) => void; signal?: AbortSignal} = {},
+    options: {
+      /** Must match the extension; browsers may leave `file.type` empty. */
+      contentType?: string;
+      onProgress?: (fraction: number) => void;
+      signal?: AbortSignal;
+    } = {},
   ): Promise<LibraryFile> {
+    const contentType = options.contentType ?? file.type;
     const ticket = await apiRequest<UploadTicket>(endpoints.libraryUploadUrl(groupId), {
       method: 'POST',
-      body: {filename: file.name, content_type: file.type, size: file.size},
+      body: {filename: file.name, content_type: contentType, size: file.size},
       signal: options.signal,
     });
     await putToSignedUrl(ticket, file, options.onProgress, options.signal);

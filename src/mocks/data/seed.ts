@@ -1,7 +1,10 @@
-import {placeholderArt} from './art';
+import {coverImage, thumbnailImage, type DemoImage} from './images';
+import type {LessonKind, VideoState} from '@/features/learner/model/types';
 import type {
   CourseRecord,
   GroupRecord,
+  LessonProgressRecord,
+  LessonRecord,
   LibraryRecord,
   MembershipRecord,
   MockDatabase,
@@ -118,7 +121,7 @@ const groups: GroupRecord[] = [
     id: 'g-lop-a',
     name: 'Lớp A',
     description: 'Đội chăm sóc khách hàng tuyến đầu — khoá tháng 11.',
-    cover_url: placeholderArt(0),
+    cover_url: coverImage('team-cheering'),
     seat_limit: 40,
     admin_id: 'u-groupadmin',
     created_at: '2026-10-01T02:00:00Z',
@@ -127,7 +130,7 @@ const groups: GroupRecord[] = [
     id: 'g-lop-b',
     name: 'Lớp B',
     description: 'Trưởng nhóm và giám sát chăm sóc khách hàng.',
-    cover_url: placeholderArt(2),
+    cover_url: coverImage('team-portrait'),
     seat_limit: 5,
     admin_id: 'u-groupadmin',
     created_at: '2026-10-05T02:00:00Z',
@@ -158,30 +161,54 @@ const memberships: MembershipRecord[] = [
 
 /* Courses ------------------------------------------------------------------- */
 
-type LessonSeed = [title: string, kind: 'video' | 'scorm' | 'survey'];
+type LessonSeed = [title: string, kind: LessonKind, options?: {videoState?: VideoState}];
+
+/** Every mock video plays one demo HLS stream (480p + 720p, public/mock/media). */
+const DEMO_VIDEO = {
+  duration_seconds: 21,
+  playlist_url: '/mock/media/cx-intro/master.m3u8',
+  poster_url: '/mock/media/cx-intro/poster.webp',
+};
+
+/** Every SCORM lesson runs one demo package (public/mock/scorm), which speaks 1.2 and 2004. */
+const DEMO_SCORM_ENTRY = '/mock/scorm/cx-demo/index.html';
+
+/** Content of a lesson. SCORM versions alternate (1st lesson of a module 1.2, 2nd 2004…). */
+function lessonContent(
+  kind: LessonKind,
+  lessonIndex: number,
+  options: LessonSeed[2],
+): Pick<LessonRecord, 'video' | 'scorm'> {
+  if (kind === 'video') return {video: {state: options?.videoState ?? 'ready', ...DEMO_VIDEO}};
+  if (kind === 'scorm') {
+    return {scorm: {version: lessonIndex % 2 === 0 ? '1.2' : '2004', entry_url: DEMO_SCORM_ENTRY}};
+  }
+  return {};
+}
 
 function course(
   id: string,
   title: string,
   description: string,
-  art: number | null,
+  image: DemoImage,
   modules: [title: string, lessons: LessonSeed[]][],
 ): CourseRecord {
   return {
     id,
     title,
     description,
-    thumbnail_url: art === null ? null : placeholderArt(art),
+    thumbnail_url: thumbnailImage(image),
     published_at: '2026-11-01T02:00:00Z',
     modules: modules.map(([moduleTitle, lessons], moduleIndex) => ({
       id: `${id}-m${moduleIndex + 1}`,
       title: moduleTitle,
       order: moduleIndex + 1,
-      lessons: lessons.map(([lessonTitle, kind], lessonIndex) => ({
+      lessons: lessons.map(([lessonTitle, kind, options], lessonIndex) => ({
         id: `${id}-m${moduleIndex + 1}-l${lessonIndex + 1}`,
         title: lessonTitle,
         kind,
         order: lessonIndex + 1,
+        ...lessonContent(kind, lessonIndex, options),
       })),
     })),
   };
@@ -197,7 +224,7 @@ const courses: CourseRecord[] = [
     'c-cx-101',
     'Trải nghiệm khách hàng là gì?',
     'Hiểu khách hàng ghi nhớ điều gì sau mỗi lần tương tác và vì sao trải nghiệm quyết định lòng trung thành.',
-    0,
+    'team-planning',
     [
       [
         'Chương 1: Nền tảng',
@@ -213,7 +240,7 @@ const courses: CourseRecord[] = [
     'c-cx-journey',
     'Bản đồ hành trình khách hàng',
     'Vẽ hành trình từ lúc khách hàng biết đến thương hiệu tới khi quay lại, tìm ra điểm chạm và điểm đau.',
-    1,
+    'office-meeting',
     [
       [
         'Chương 1: Điểm chạm',
@@ -235,7 +262,7 @@ const courses: CourseRecord[] = [
     'c-cx-voc',
     'Lắng nghe tiếng nói khách hàng (VoC)',
     'Thu thập, đọc hiểu và hành động dựa trên phản hồi: NPS, CSAT và CES.',
-    3,
+    'hands-together',
     [
       [
         'Chương 1: Đo lường',
@@ -251,7 +278,7 @@ const courses: CourseRecord[] = [
     'c-cx-empathy',
     'Giao tiếp đồng cảm',
     'Lắng nghe để hiểu và dùng ngôn ngữ tích cực trong mọi cuộc trò chuyện.',
-    2,
+    'team-portrait',
     [
       [
         'Chương 1: Đồng cảm',
@@ -267,7 +294,7 @@ const courses: CourseRecord[] = [
     'c-cx-complaints',
     'Xử lý phàn nàn và khách hàng khó tính',
     'Giữ bình tĩnh, giải quyết đúng vấn đề và biến lời phàn nàn thành cơ hội.',
-    1,
+    'customer-consultation',
     [
       [
         'Chương 1: Tiếp nhận',
@@ -289,7 +316,7 @@ const courses: CourseRecord[] = [
     'c-cx-omnichannel',
     'Chăm sóc khách hàng đa kênh',
     'Phục vụ nhất quán qua điện thoại, chat, email và mạng xã hội.',
-    3,
+    'team-celebration',
     [
       [
         'Chương 1: Các kênh',
@@ -305,14 +332,15 @@ const courses: CourseRecord[] = [
     'c-cx-measure',
     'Đo lường và cải tiến trải nghiệm',
     'Xây dashboard CX, tìm nguyên nhân gốc và khép vòng phản hồi với khách hàng.',
-    0,
+    'manager-presentation',
     [
       [
         'Chương 1: Dữ liệu',
         [
           ['Dashboard CX cho trưởng nhóm', 'video'],
           ['Phân tích nguyên nhân gốc', 'scorm'],
-          ['Khép vòng phản hồi (closed-loop)', 'video'],
+          // Still encoding: shows the "processing" state.
+          ['Khép vòng phản hồi (closed-loop)', 'video', {videoState: 'processing'}],
         ],
       ],
     ],
@@ -321,7 +349,7 @@ const courses: CourseRecord[] = [
     'c-cx-culture',
     'Văn hoá lấy khách hàng làm trung tâm',
     'Vai trò của người quản lý trong việc huấn luyện và truyền cảm hứng cho đội ngũ.',
-    null,
+    'team-cheering',
     [
       [
         'Chương 1: Dẫn dắt',
@@ -336,7 +364,7 @@ const courses: CourseRecord[] = [
     'c-cx-standards',
     'Bộ quy chuẩn phục vụ khách hàng',
     'Những cam kết phục vụ bắt buộc với mọi nhân viên tiếp xúc khách hàng.',
-    null,
+    'team-fist-bump',
     [
       [
         'Quy chuẩn',
@@ -348,6 +376,29 @@ const courses: CourseRecord[] = [
     ],
   ),
 ];
+
+/**
+ * Lesson progress matching a course percentage: the first lessons done, the next one started
+ * (a started video stopped at 8 s).
+ */
+function courseProgress(userId: string, courseId: string, percent: number): LessonProgressRecord[] {
+  const lessons = (courses.find(c => c.id === courseId)?.modules ?? []).flatMap(m => m.lessons);
+  const done = Math.round((percent / 100) * lessons.length);
+  const touched = Math.min(lessons.length, percent < 100 ? done + 1 : done);
+  return lessons.slice(0, touched).map((lesson, index) => {
+    const isDone = index < done;
+    const duration = lesson.video?.duration_seconds ?? 0;
+    const position = lesson.video && !isDone ? 8 : 0;
+    return {
+      user_id: userId,
+      lesson_id: lesson.id,
+      status: isDone ? 'completed' : 'in_progress',
+      percent: isDone ? 100 : Math.round((position / (duration || 1)) * 100),
+      position_seconds: position,
+      watched_seconds: isDone ? duration : position,
+    };
+  });
+}
 
 /* Library ------------------------------------------------------------------- */
 
@@ -430,33 +481,34 @@ export function createSeed(): MockDatabase {
         id: 'lp-cx-foundation',
         title: 'Nền tảng Trải nghiệm khách hàng',
         description: 'Hiểu khách hàng nghĩ gì, cảm thấy gì ở từng điểm chạm.',
-        cover_url: placeholderArt(1),
+        cover_url: coverImage('team-celebration'),
         course_ids: ['c-cx-101', 'c-cx-journey', 'c-cx-voc'],
       },
       {
         id: 'lp-cx-service',
         title: 'Dịch vụ xuất sắc tại điểm chạm',
         description: 'Kỹ năng phục vụ cho nhân viên tiếp xúc khách hàng mỗi ngày.',
-        cover_url: placeholderArt(0),
+        cover_url: coverImage('team-planning'),
         course_ids: ['c-cx-empathy', 'c-cx-complaints', 'c-cx-omnichannel'],
       },
       {
         id: 'lp-cx-lead',
         title: 'Dẫn dắt trải nghiệm khách hàng',
         description: 'Dành cho trưởng nhóm: đo lường, cải tiến và xây dựng văn hoá.',
-        cover_url: placeholderArt(3),
+        cover_url: coverImage('team-portrait'),
         course_ids: ['c-cx-measure', 'c-cx-culture'],
       },
     ],
-    progress: [
-      {user_id: 'u-an', course_id: 'c-cx-101', status: 'completed', percent: 100},
-      {user_id: 'u-an', course_id: 'c-cx-complaints', status: 'in_progress', percent: 50},
-      {user_id: 'u-binh', course_id: 'c-cx-101', status: 'completed', percent: 100},
-      {user_id: 'u-binh', course_id: 'c-cx-complaints', status: 'completed', percent: 100},
-      {user_id: 'u-binh', course_id: 'c-cx-standards', status: 'in_progress', percent: 50},
-      {user_id: 'u-binh', course_id: 'c-cx-journey', status: 'in_progress', percent: 25},
-      {user_id: 'u-groupadmin', course_id: 'c-cx-101', status: 'in_progress', percent: 33},
+    lessonProgress: [
+      ...courseProgress('u-an', 'c-cx-101', 100),
+      ...courseProgress('u-an', 'c-cx-complaints', 50),
+      ...courseProgress('u-binh', 'c-cx-101', 100),
+      ...courseProgress('u-binh', 'c-cx-complaints', 100),
+      ...courseProgress('u-binh', 'c-cx-standards', 50),
+      ...courseProgress('u-binh', 'c-cx-journey', 25),
+      ...courseProgress('u-groupadmin', 'c-cx-101', 33),
     ],
+    scormAttempts: [],
     library: [
       file(
         'f-1',

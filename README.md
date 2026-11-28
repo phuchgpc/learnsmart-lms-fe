@@ -46,14 +46,26 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   seat limits (Lớp B: 5), 404/403 group rules, Django-like password validation.
 - Changes persist for the tab (sessionStorage). `__mock.reset()` restores the seed;
   `__mock.resetThrottles()` clears rate limits and lockouts.
+- Lessons (phase 2, proposed API): every video plays one demo HLS stream (480p + 720p,
+  `public/mock/media`) and every SCORM lesson one demo package (`public/mock/scorm`) that
+  speaks 1.2 or 2004 depending on the lesson. Video completes at 90% watched; the SCORM quiz
+  passes with the right answer. `c-cx-measure` has a video still "processing".
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
+
+## SCORM player
+
+A SCO finds the LMS through `window.parent`, so the player must share the package's origin
+(the backend, SAD 5.5). It is a separate page — `scorm-player/index.html` +
+`src/scorm-player/main.ts`, runtime in `src/lib/scorm` — built into `dist/scorm-player/` with
+relative paths for the backend to serve. The SPA embeds it and listens for its progress
+messages. In mock mode the dev server serves it at `/scorm-player/index.html`.
 
 ## Scripts
 
 | Script                                                  | Purpose                                                                           |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `npm run dev`                                           | Dev server                                                                        |
-| `npm run build`                                         | Typecheck + production build (`dist/`)                                            |
+| `npm run build`                                         | Typecheck + production build (`dist/`, SCORM player in `dist/scorm-player/`)      |
 | `npm run typecheck` / `npm run lint` / `npm run format` | Quality checks                                                                    |
 | `npm run theme:build`                                   | Rebuild the Astryx theme after editing `src/themes/learnsmart/learnsmartTheme.ts` |
 | `OPENAPI_SCHEMA=<file or url> npm run gen:api`          | Generate API types into `src/lib/api/schema.d.ts`                                 |
@@ -62,6 +74,6 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 
 Vite · React 19 · TypeScript · [Astryx](https://astryx.atmeta.com/) (theme `learnsmart`, extends Neutral) ·
 Tailwind CSS v4 (Astryx token bridge) · React Router · TanStack Query · react-hook-form + zod · lucide-react ·
-framer-motion · MSW (mock backend) · Vitest.
+framer-motion · hls.js · MSW (mock backend) · Vitest.
 
 Conventions: see `.claude/CLAUDE.md`.

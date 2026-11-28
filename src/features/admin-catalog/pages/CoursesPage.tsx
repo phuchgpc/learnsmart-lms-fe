@@ -3,7 +3,7 @@ import {Page, UnderConstruction} from '@/shared/components';
 
 /** TODO(design): courses table (item 21). */
 export default function CoursesPage() {
-  const copy = content.admin.courses;
+  const copy = content.admin.catalog;
   return (
     <Page title={copy.pageTitle} description={copy.description}>
       <UnderConstruction />

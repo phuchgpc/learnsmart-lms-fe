@@ -1,7 +1,9 @@
 export {
   FormPasswordField,
+  FormTextAreaField,
   FormTextField,
   type FormPasswordFieldProps,
+  type FormTextAreaFieldProps,
   type FormTextFieldProps,
 } from './FormFields';
 export {toFieldStatus} from './fieldStatus';

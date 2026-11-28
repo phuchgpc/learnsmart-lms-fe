@@ -1,0 +1,85 @@
+import type {ReactNode} from 'react';
+import {Badge} from '@astryxdesign/core/Badge';
+import {Button} from '@astryxdesign/core/Button';
+import {HStack} from '@astryxdesign/core/HStack';
+import {StackItem} from '@astryxdesign/core/Stack';
+import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/Table';
+import {Text} from '@astryxdesign/core/Text';
+import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
+import {VStack} from '@astryxdesign/core/VStack';
+import {BookOpen, Tag} from 'lucide-react';
+import {content} from '@/content/vi';
+import {formatDate} from '@/lib/format/date';
+import {AppIcon, CoverImage} from '@/shared/components';
+import type {GroupCourse} from '../model/types';
+
+export interface GroupCoursesTableProps {
+  courses: GroupCourse[];
+  onEditTopics: (course: GroupCourse) => void;
+  emptyState: ReactNode;
+}
+
+const copy = content.admin.courses;
+
+/** Courses assigned to the group, with their topics. */
+export function GroupCoursesTable({courses, onEditTopics, emptyState}: GroupCoursesTableProps) {
+  const columns: TableColumn<GroupCourse>[] = [
+    {
+      key: 'course',
+      header: copy.columns.course,
+      width: proportional(3, {minWidth: 280}),
+      renderCell: course => (
+        <HStack gap={3} vAlign="center">
+          <StackItem className="w-20 shrink-0">
+            <CoverImage src={course.thumbnail_url} fallbackIcon={BookOpen} />
+          </StackItem>
+          <VStack gap={0.5}>
+            <Text weight="medium">{course.title}</Text>
+            <Text type="supporting" color="secondary" maxLines={1}>
+              {course.description}
+            </Text>
+          </VStack>
+        </HStack>
+      ),
+    },
+    {
+      key: 'topics',
+      header: copy.columns.topics,
+      width: proportional(2, {minWidth: 180}),
+      renderCell: course =>
+        course.topics.length ? (
+          <HStack gap={1} wrap="wrap">
+            {course.topics.map(topic => (
+              <Badge key={topic.id} variant="neutral" label={topic.name} />
+            ))}
+          </HStack>
+        ) : (
+          <Text color="secondary">{copy.noTopics}</Text>
+        ),
+    },
+    {
+      key: 'assigned_at',
+      header: copy.columns.assignedAt,
+      width: proportional(1, {minWidth: 120}),
+      renderCell: course => <Text>{formatDate(course.assigned_at)}</Text>,
+    },
+    {
+      key: 'actions',
+      header: <VisuallyHidden>{copy.columns.actions}</VisuallyHidden>,
+      width: pixel(140),
+      align: 'end',
+      renderCell: course => (
+        <Button
+          variant="ghost"
+          size="sm"
+          label={copy.editTopics}
+          tooltip={copy.editTopicsFor(course.title)}
+          icon={<AppIcon icon={Tag} />}
+          onClick={() => onEditTopics(course)}
+        />
+      ),
+    },
+  ];
+
+  return <Table data={courses} columns={columns} idKey="id" hasHover emptyState={emptyState} />;
+}

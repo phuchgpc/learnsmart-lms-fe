@@ -11,6 +11,8 @@ export interface RequestOptions {
   query?: Query;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Let the request finish after the page closes (progress reports). Body ≤ 64 KB. */
+  keepalive?: boolean;
 }
 
 /**
@@ -35,7 +37,10 @@ export async function apiDownload(
   return {blob: await response.blob(), filename: filename && decodeURIComponent(filename)};
 }
 
-async function send(path: string, {method = 'GET', body, query, headers, signal}: RequestOptions) {
+async function send(
+  path: string,
+  {method = 'GET', body, query, headers, signal, keepalive}: RequestOptions,
+) {
   const requestHeaders = new Headers({Accept: 'application/json', ...headers});
 
   let payload: BodyInit | undefined;
@@ -51,6 +56,7 @@ async function send(path: string, {method = 'GET', body, query, headers, signal}
     headers: requestHeaders,
     body: payload,
     signal,
+    keepalive,
   });
   if (!response.ok) throw await toApiError(response);
   return response;

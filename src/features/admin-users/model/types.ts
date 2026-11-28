@@ -1,7 +1,7 @@
 /** Learners of a group (integration doc §8.2). `id` is the user id. */
 export type LearnerStatus = 'active' | 'pending' | 'blocked';
 
-export interface GroupLearner {
+export type GroupLearner = {
   id: string;
   email: string;
   full_name: string;
@@ -10,7 +10,7 @@ export interface GroupLearner {
   is_group_admin: boolean;
   last_login: string | null;
   joined_at: string;
-}
+};
 
 export const LEARNER_ORDERINGS = [
   '-created_at',

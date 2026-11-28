@@ -39,6 +39,19 @@
 @import 'tailwindcss/utilities.css' layer(utilities);
 
 /*
+ * Media players (lesson video / SCORM). `media-stage` makes an element a size container;
+ * `media-fit` inside it becomes the largest 16:9 box that fits the stage's width AND height.
+ */
+@utility media-stage {
+  container-type: size;
+}
+
+@utility media-fit {
+  aspect-ratio: 16 / 9;
+  width: min(100cqw, 100cqh * 16 / 9);
+}
+
+/*
  * Accessibility baseline. In the `components` layer so it wins over Astryx's own layers.
  */
 @layer components {

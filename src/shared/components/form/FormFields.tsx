@@ -1,3 +1,4 @@
+import {TextArea, type TextAreaProps} from '@astryxdesign/core/TextArea';
 import {TextInput, type TextInputProps} from '@astryxdesign/core/TextInput';
 import {Controller, type Control, type FieldValues, type Path} from 'react-hook-form';
 import {toFieldStatus} from './fieldStatus';
@@ -52,6 +53,33 @@ export function FormPasswordField<T extends FieldValues>({
       name={name}
       render={({field, fieldState}) => (
         <PasswordInput
+          {...inputProps}
+          ref={field.ref}
+          htmlName={field.name}
+          value={field.value ?? ''}
+          onChange={field.onChange}
+          status={toFieldStatus(fieldState.error)}
+        />
+      )}
+    />
+  );
+}
+
+export type FormTextAreaFieldProps<T extends FieldValues> = FieldBinding<T> &
+  Omit<TextAreaProps, BoundProps>;
+
+/** Astryx TextArea bound to react-hook-form. */
+export function FormTextAreaField<T extends FieldValues>({
+  control,
+  name,
+  ...inputProps
+}: FormTextAreaFieldProps<T>) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({field, fieldState}) => (
+        <TextArea
           {...inputProps}
           ref={field.ref}
           htmlName={field.name}

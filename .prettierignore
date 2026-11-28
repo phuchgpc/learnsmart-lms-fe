@@ -7,3 +7,4 @@ src/astryx-themes.*
 docs
 .claude
 public/mockServiceWorker.js
+public/mock/media

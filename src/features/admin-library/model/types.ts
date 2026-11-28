@@ -1,7 +1,7 @@
 /** Group library (integration doc §8.5). Every active member can list, upload and download. */
 export type LibraryFileType = 'pdf' | 'word' | 'excel' | 'powerpoint' | 'image';
 
-export interface LibraryFile {
+export type LibraryFile = {
   id: string;
   original_name: string;
   content_type: string;
@@ -10,7 +10,7 @@ export interface LibraryFile {
   /** Uploader or group admin. */
   can_delete: boolean;
   created_at: string;
-}
+};
 
 export interface LibraryListParams {
   search?: string;

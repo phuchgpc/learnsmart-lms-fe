@@ -9,6 +9,9 @@ export default defineConfig({
     alias: {'@': fileURLToPath(new URL('./src', import.meta.url))},
   },
   server: {port: 5173},
+  // Loaded on demand (video lessons): pre-bundle it so the dev server never re-optimizes
+  // mid-session (which breaks open tabs with "504 Outdated Optimize Dep").
+  optimizeDeps: {include: ['hls.js/light']},
   build: {
     rolldownOptions: {
       output: {

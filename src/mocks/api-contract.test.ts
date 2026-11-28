@@ -9,10 +9,14 @@ import {libraryApi} from '@/features/admin-library/api/libraryApi';
 import {learnersApi} from '@/features/admin-users/api/learnersApi';
 import {authApi} from '@/features/auth/api/authApi';
 import {learnerApi} from '@/features/learner/api/learnerApi';
+import {apiUrl} from '@/lib/api/authFetch';
 import {endpoints} from '@/lib/api/endpoints';
 import {ApiError} from '@/lib/api/errors';
 import {apiRequest} from '@/lib/api/request';
 import {tokenStore} from '@/lib/auth/tokenStore';
+import {scorm12Defaults} from '@/lib/scorm/model12';
+import {SCORM_TOKEN_HEADER, type ScormAttemptState} from '@/lib/scorm/protocol';
+import {ScormRuntime, type Scorm12Api} from '@/lib/scorm/runtime';
 import {MOCK_PASSWORD} from './data/seed';
 import {resetDb} from './db';
 import {handlers} from './handlers';
@@ -198,6 +202,120 @@ describe('learner (§7)', () => {
   it('a learner blocked in their only group sees no course', async () => {
     await signIn('chi.le@example.com');
     expect((await learnerApi.listCourses()).count).toBe(0);
+  });
+});
+
+describe('lesson content & progress (phase 2, proposed)', () => {
+  it('serves a video lesson and counts watched seconds until 90%', async () => {
+    await signIn('an.nguyen@example.com');
+    const lesson = await learnerApi.getLesson('c-cx-complaints-m2-l1');
+    expect(lesson).toMatchObject({kind: 'video', status: 'in_progress', scorm: null});
+    expect(lesson.video).toMatchObject({state: 'ready', duration_seconds: 21, position_seconds: 8});
+    expect(lesson.video?.playlist_url).toMatch(/\.m3u8$/);
+
+    const input = {position_seconds: 13, watched_seconds: 5, duration_seconds: 21};
+    expect(await learnerApi.reportVideoProgress(lesson.id, input)).toEqual({
+      status: 'in_progress',
+      percent: 61,
+      position_seconds: 13,
+    });
+    // Seeking to the end does not count; watching does. Done from 90%, restarts next time.
+    const done = await learnerApi.reportVideoProgress(lesson.id, {
+      position_seconds: 21,
+      watched_seconds: 10,
+      duration_seconds: 21,
+    });
+    expect(done).toEqual({status: 'completed', percent: 100, position_seconds: 0});
+    expect((await learnerApi.getCourse('c-cx-complaints')).percent).toBe(75);
+
+    await expectApiError(
+      learnerApi.reportVideoProgress(lesson.id, {...input, watched_seconds: -1}),
+      400,
+      'validation_error',
+    );
+    await expectApiError(
+      learnerApi.reportVideoProgress('c-cx-complaints-m1-l2', input),
+      400,
+      'lesson_not_video',
+    );
+    await expectApiError(learnerApi.getLesson('c-cx-journey-m1-l1'), 404, 'lesson_not_found');
+  });
+
+  it('shows a video that is still encoding as processing, without a stream', async () => {
+    await signIn('binh.tran@example.com');
+    const lesson = await learnerApi.getLesson('c-cx-measure-m1-l3');
+    expect(lesson.video).toMatchObject({state: 'processing', playlist_url: null});
+  });
+
+  it('launches SCORM, runs the 1.2 API in the player and records the result', async () => {
+    await signIn('groupadmin@example.com');
+    const lessonId = 'c-cx-101-m1-l3';
+    expect(await learnerApi.getLesson(lessonId)).toMatchObject({
+      kind: 'scorm',
+      status: 'not_started',
+      scorm: {version: '1.2'},
+    });
+
+    const launch = await learnerApi.launchScorm(lessonId);
+    const playerUrl = new URL(launch.player_url);
+    expect(playerUrl.pathname).toBe('/scorm-player/index.html');
+    const attemptId = playerUrl.searchParams.get('attempt') as string;
+    const token = playerUrl.searchParams.get('token') as string;
+    expect(attemptId).toBe(launch.attempt_id);
+    expect((await learnerApi.getLesson(lessonId)).status).toBe('in_progress');
+
+    // The player authenticates with the attempt token only (plain fetch, no OAuth).
+    const playerFetch = (path: string, init: RequestInit = {}, playerToken = token) =>
+      fetch(apiUrl(path), {
+        ...init,
+        headers: {[SCORM_TOKEN_HEADER]: playerToken, 'Content-Type': 'application/json'},
+      });
+    expect((await playerFetch(endpoints.scormAttempt(attemptId), {}, 'stale')).status).toBe(401);
+    const state = (await (
+      await playerFetch(endpoints.scormAttempt(attemptId))
+    ).json()) as ScormAttemptState;
+    expect(state).toMatchObject({version: '1.2', entry: 'ab-initio', cmi: {}});
+    expect(state.learner.name).toBe('Trần Văn Quản Lý');
+
+    const runtime = new ScormRuntime({
+      version: '1.2',
+      initialValues: scorm12Defaults({
+        learner: state.learner,
+        saved: state.cmi,
+        entry: state.entry,
+        totalTime: state.total_time,
+      }),
+      send: async payload => {
+        const response = await playerFetch(endpoints.scormCommit(attemptId), {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+      },
+    });
+    const api = runtime.createApi() as Scorm12Api;
+    api.LMSInitialize('');
+    api.LMSSetValue('cmi.core.lesson_location', '4');
+    api.LMSSetValue('cmi.core.lesson_status', 'passed');
+    api.LMSSetValue('cmi.core.session_time', '0000:01:30');
+    api.LMSFinish('');
+    await new Promise(resolve => setTimeout(resolve, 20));
+
+    expect((await learnerApi.getLesson(lessonId)).status).toBe('completed');
+    expect((await learnerApi.getCourse('c-cx-101')).percent).toBe(67);
+
+    // Next session resumes with the saved data and the accumulated time.
+    const again = await learnerApi.launchScorm(lessonId);
+    expect(again.attempt_id).toBe(attemptId);
+    const resumed = (await (
+      await playerFetch(
+        endpoints.scormAttempt(attemptId),
+        {},
+        new URL(again.player_url).searchParams.get('token') as string,
+      )
+    ).json()) as ScormAttemptState;
+    expect(resumed).toMatchObject({entry: 'resume', total_time: '0000:01:30.00'});
+    expect(resumed.cmi['cmi.core.lesson_location']).toBe('4');
   });
 });
 

@@ -1,5 +1,5 @@
 /** Group admin API types — groups, topics, assigned courses (integration doc §8.1, §8.3, §8.4). */
-export interface Group {
+export type Group = {
   id: string;
   name: string;
   description: string;
@@ -10,19 +10,19 @@ export interface Group {
   /** The current user administers this group. */
   is_admin: boolean;
   created_at: string;
-}
+};
 
 export interface GroupUpdate {
   name?: string;
   description?: string;
 }
 
-export interface Topic {
+export type Topic = {
   id: string;
   name: string;
-}
+};
 
-export interface GroupCourse {
+export type GroupCourse = {
   id: string;
   title: string;
   description: string;
@@ -30,7 +30,7 @@ export interface GroupCourse {
   published_at: string;
   topics: Topic[];
   assigned_at: string;
-}
+};
 
 export interface GroupCourseListParams {
   topic?: string;

@@ -127,19 +127,37 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/admin-dashboard/pages/AdminDashboardPage')),
               },
               {
-                path: patterns.admin.users,
-                handle: handle({title: admin.users.pageTitle, requires: 'users.manage'}),
-                ...page(() => import('@/features/admin-users/pages/UsersPage')),
-              },
-              {
                 path: patterns.admin.groups,
                 handle: handle({title: admin.groups.pageTitle, requires: 'groups.manage'}),
                 ...page(() => import('@/features/admin-groups/pages/GroupsPage')),
               },
               {
+                // One group: header + tabs; children read the group from the outlet context.
                 path: patterns.admin.group,
-                handle: handle({title: admin.groupDetail.pageTitle, requires: 'groups.manage'}),
-                ...page(() => import('@/features/admin-groups/pages/GroupDetailPage')),
+                handle: handle({requires: 'groups.manage'}),
+                ...page(() => import('@/features/admin-groups/pages/GroupLayout')),
+                children: [
+                  {
+                    index: true,
+                    handle: handle({title: admin.group.overview.pageTitle}),
+                    ...page(() => import('@/features/admin-groups/pages/GroupOverviewPage')),
+                  },
+                  {
+                    path: patterns.admin.groupLearners,
+                    handle: handle({title: admin.learners.pageTitle, requires: 'users.manage'}),
+                    ...page(() => import('@/features/admin-users/pages/GroupLearnersPage')),
+                  },
+                  {
+                    path: patterns.admin.groupCourses,
+                    handle: handle({title: admin.courses.pageTitle, requires: 'topics.manage'}),
+                    ...page(() => import('@/features/admin-groups/pages/GroupCoursesPage')),
+                  },
+                  {
+                    path: patterns.admin.groupLibrary,
+                    handle: handle({title: admin.library.pageTitle, requires: 'library.view'}),
+                    ...page(() => import('@/features/admin-library/pages/GroupLibraryPage')),
+                  },
+                ],
               },
               {
                 path: patterns.admin.learningPaths,
@@ -148,18 +166,13 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.admin.courses,
-                handle: handle({title: admin.courses.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: admin.catalog.pageTitle, requires: 'catalog.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/CoursesPage')),
               },
               {
                 path: patterns.admin.course,
                 handle: handle({title: admin.courseEditor.pageTitle, requires: 'catalog.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/CourseEditorPage')),
-              },
-              {
-                path: patterns.admin.library,
-                handle: handle({title: admin.library.pageTitle, requires: 'library.view'}),
-                ...page(() => import('@/features/admin-library/pages/LibraryPage')),
               },
               {
                 path: patterns.admin.staff,

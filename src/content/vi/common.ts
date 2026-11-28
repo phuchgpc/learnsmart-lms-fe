@@ -20,6 +20,12 @@ export const common = {
     toLearning: 'Trang học tập',
     toAdmin: 'Trang quản lý nhóm',
   },
+  sideNav: {
+    collapse: 'Thu gọn thanh bên',
+    expand: 'Mở rộng thanh bên',
+  },
+  pagination: 'Phân trang',
+  range: (first: number, last: number, total: number) => `${first}–${last} / ${total}`,
   states: {
     loading: 'Đang tải…',
     underConstructionTitle: 'Trang đang được xây dựng',

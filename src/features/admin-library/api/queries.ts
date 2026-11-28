@@ -21,8 +21,15 @@ export function useLibrary(groupId: string, params: LibraryListParams = {}) {
 export function useUploadLibraryFile(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({file, onProgress}: {file: File; onProgress?: (fraction: number) => void}) =>
-      libraryApi.upload(groupId, file, {onProgress}),
+    mutationFn: ({
+      file,
+      ...options
+    }: {
+      file: File;
+      contentType?: string;
+      onProgress?: (fraction: number) => void;
+      signal?: AbortSignal;
+    }) => libraryApi.upload(groupId, file, options),
     onSuccess: () => queryClient.invalidateQueries({queryKey: libraryKeys.group(groupId)}),
   });
 }
@@ -30,8 +37,9 @@ export function useUploadLibraryFile(groupId: string) {
 /** Fetches a fresh 5-minute link and starts the download immediately. */
 export function useDownloadLibraryFile(groupId: string) {
   return useMutation({
-    mutationFn: (fileId: string) => libraryApi.getDownloadLink(groupId, fileId),
-    onSuccess: ({url}) => openDownloadUrl(url),
+    mutationFn: ({fileId}: {fileId: string; filename: string}) =>
+      libraryApi.getDownloadLink(groupId, fileId),
+    onSuccess: ({url}, {filename}) => openDownloadUrl(url, filename),
   });
 }
 

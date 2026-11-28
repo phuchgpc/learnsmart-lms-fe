@@ -61,13 +61,51 @@ export const learner = {
     pageTitle: 'Bài học',
     tocLabel: 'Mục lục khoá học',
     tocHeading: 'Mục lục',
-    openToc: 'Mục lục',
+    showToc: 'Hiện mục lục',
+    hideToc: 'Ẩn mục lục',
+    resizeToc: 'Đổi độ rộng mục lục',
     contentLabel: 'Nội dung bài học',
+    playerLabel: 'Trình phát bài học',
+    fullscreen: 'Xem toàn màn hình',
+    completedToast: 'Bạn đã hoàn thành bài học này.',
+    player: {
+      loading: 'Đang tải bài học…',
+      retry: 'Thử lại',
+      loadError: {
+        title: 'Không tải được bài học',
+        description: 'Kiểm tra kết nối mạng rồi thử lại.',
+      },
+      videoLabel: (title: string) => `Video: ${title}`,
+      videoProcessing: {
+        title: 'Video đang được xử lý',
+        description: 'Video sẽ xem được sau ít phút. Hãy quay lại sau.',
+      },
+      videoFailed: {
+        title: 'Không phát được video này',
+        description: 'Hãy báo quản trị viên khoá học.',
+      },
+      videoError: {
+        title: 'Không tải được video',
+        description: 'Kiểm tra kết nối mạng rồi thử lại.',
+      },
+      videoUnsupported: {
+        title: 'Trình duyệt chưa phát được video này',
+        description: 'Hãy dùng Chrome, Edge, Firefox hoặc Safari bản mới.',
+      },
+      scormFrameTitle: (title: string) => `Nội dung bài học: ${title}`,
+      scormError: {
+        title: 'Không mở được bài học',
+        description: 'Phiên học có thể đã hết hạn. Hãy thử lại.',
+      },
+      surveyPending: {
+        title: 'Khảo sát',
+        description: 'Phần làm khảo sát sẽ có ở giai đoạn 3.',
+      },
+    },
     pagerLabel: 'Chuyển bài học',
     previous: 'Bài trước',
     next: 'Bài tiếp theo',
     backToCourse: 'Về khoá học',
-    playerPending: 'Trình phát nội dung sẽ có ở giai đoạn 2.',
     notFound: {
       title: 'Không tìm thấy bài học',
       description: 'Bài học không tồn tại trong khoá học này.',

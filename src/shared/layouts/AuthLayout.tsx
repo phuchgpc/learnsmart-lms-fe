@@ -36,7 +36,10 @@ export function AuthLayout() {
       <StackItem size="fill" className="relative hidden basis-0 overflow-hidden lg:block">
         <m.img
           src={authVisual.src}
+          srcSet={authVisual.srcSet}
+          sizes={authVisual.sizes}
           alt={authVisual.alt}
+          fetchPriority="high"
           className="absolute inset-0 size-full object-cover"
           {...revealMedia}
         />

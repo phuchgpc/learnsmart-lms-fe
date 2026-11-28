@@ -3,12 +3,13 @@ import {auth} from './auth';
 import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
+import {scormPlayer} from './scormPlayer';
 
 /**
  * All user-facing copy (Vietnamese). Components never hard-code display text:
  * pages read from `content` and pass strings down as props.
  * Keep the shape stable so a second locale can be added behind the same type later.
  */
-export const content = {common, errors, auth, learner, admin} as const;
+export const content = {common, errors, auth, learner, admin, scormPlayer} as const;
 
 export type Content = typeof content;

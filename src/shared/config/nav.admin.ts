@@ -1,54 +1,51 @@
-import {
-  BookOpen,
-  LayoutDashboard,
-  Library,
-  Route,
-  ShieldCheck,
-  Users,
-  UsersRound,
-} from 'lucide-react';
+import {BookOpen, LayoutDashboard, LayoutGrid, Route, ShieldCheck, UsersRound} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import type {NavSectionConfig} from './navTypes';
 
 const copy = content.admin.nav;
 
-/** Admin side navigation; items are filtered by the permission matrix (SAD 5.7). */
-export const adminNav: NavSectionConfig[] = [
-  {
-    key: 'overview',
-    title: copy.sections.overview,
-    items: [
-      {
-        key: 'dashboard',
-        label: copy.dashboard,
-        to: paths.admin.root,
-        icon: LayoutDashboard,
-        requires: 'dashboard.view',
-        match: 'exact',
-      },
-    ],
-  },
-  {
-    key: 'people',
-    title: copy.sections.people,
-    items: [
-      {
-        key: 'users',
-        label: copy.users,
-        to: paths.admin.users,
-        icon: Users,
-        requires: 'users.manage',
-      },
-      {
-        key: 'groups',
-        label: copy.groups,
-        to: paths.admin.groups,
-        icon: UsersRound,
-        requires: 'groups.manage',
-      },
-    ],
-  },
+/** Admin side navigation (data). Items are filtered by the permission matrix. */
+export const adminNavOverview: NavSectionConfig = {
+  key: 'overview',
+  title: copy.sections.overview,
+  items: [
+    {
+      key: 'dashboard',
+      label: copy.dashboard,
+      to: paths.admin.root,
+      icon: LayoutDashboard,
+      requires: 'dashboard.view',
+      match: 'exact',
+    },
+    {
+      key: 'groups',
+      label: copy.allGroups,
+      to: paths.admin.groups,
+      icon: LayoutGrid,
+      requires: 'groups.manage',
+      match: 'exact',
+    },
+  ],
+};
+
+/** One item per group the user administers; stays selected on the group's tabs. */
+export function adminNavGroups(groups: readonly {id: string; name: string}[]): NavSectionConfig {
+  return {
+    key: 'groups',
+    title: copy.sections.groups,
+    items: groups.map(group => ({
+      key: `group-${group.id}`,
+      label: group.name,
+      to: paths.admin.group(group.id),
+      icon: UsersRound,
+      requires: 'groups.manage',
+    })),
+  };
+}
+
+/** Super-admin areas: hidden until the backend grants them to an SPA role. */
+export const adminNavCatalog: NavSectionConfig[] = [
   {
     key: 'learning',
     title: copy.sections.learning,
@@ -66,13 +63,6 @@ export const adminNav: NavSectionConfig[] = [
         to: paths.admin.courses,
         icon: BookOpen,
         requires: 'catalog.manage',
-      },
-      {
-        key: 'library',
-        label: copy.library,
-        to: paths.admin.library,
-        icon: Library,
-        requires: 'library.view',
       },
     ],
   },

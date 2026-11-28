@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>LearnSmart</title>
+    <!-- Standalone page (not the SPA): see src/scorm-player/main.ts. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: black;
+        color: white;
+        font-family: system-ui, sans-serif;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      #status {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        padding: 24px;
+        text-align: center;
+      }
+      #status[hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="status" role="status"></p>
+    <iframe id="content" allow="fullscreen; autoplay; clipboard-write"></iframe>
+    <script type="module" src="../src/scorm-player/main.ts"></script>
+  </body>
+</html>
