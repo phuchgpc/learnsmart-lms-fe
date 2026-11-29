@@ -1,4 +1,5 @@
 import {coverImage, thumbnailImage, type DemoImage} from './images';
+import {SURVEY_COMPLAINTS, SURVEY_STANDARDS, SURVEY_VOC} from './surveys';
 import type {LessonKind, VideoState} from '@/features/learner/model/types';
 import type {
   CourseRecord,
@@ -161,7 +162,11 @@ const memberships: MembershipRecord[] = [
 
 /* Courses ------------------------------------------------------------------- */
 
-type LessonSeed = [title: string, kind: LessonKind, options?: {videoState?: VideoState}];
+type LessonSeed = [
+  title: string,
+  kind: LessonKind,
+  options?: {videoState?: VideoState; survey?: LessonRecord['survey']},
+];
 
 /** Every mock video plays one demo HLS stream (480p + 720p, public/mock/media). */
 const DEMO_VIDEO = {
@@ -178,12 +183,12 @@ function lessonContent(
   kind: LessonKind,
   lessonIndex: number,
   options: LessonSeed[2],
-): Pick<LessonRecord, 'video' | 'scorm'> {
+): Pick<LessonRecord, 'video' | 'scorm' | 'survey'> {
   if (kind === 'video') return {video: {state: options?.videoState ?? 'ready', ...DEMO_VIDEO}};
   if (kind === 'scorm') {
     return {scorm: {version: lessonIndex % 2 === 0 ? '1.2' : '2004', entry_url: DEMO_SCORM_ENTRY}};
   }
-  return {};
+  return {survey: options?.survey};
 }
 
 function course(
@@ -269,7 +274,7 @@ const courses: CourseRecord[] = [
         [
           ['Các kênh thu thập phản hồi', 'video'],
           ['NPS, CSAT và CES khác nhau thế nào', 'video'],
-          ['Khảo sát: chỉ số nào phù hợp với đội của bạn?', 'survey'],
+          ['Khảo sát: chỉ số nào phù hợp với đội của bạn?', 'survey', {survey: SURVEY_VOC}],
         ],
       ],
     ],
@@ -307,7 +312,7 @@ const courses: CourseRecord[] = [
         'Chương 2: Giải quyết',
         [
           ['Biến phàn nàn thành cơ hội', 'video'],
-          ['Đánh giá cuối khoá', 'survey'],
+          ['Đánh giá cuối khoá', 'survey', {survey: SURVEY_COMPLAINTS}],
         ],
       ],
     ],
@@ -370,7 +375,7 @@ const courses: CourseRecord[] = [
         'Quy chuẩn',
         [
           ['Lời chào, trang phục và thái độ', 'video'],
-          ['Kiểm tra hiểu biết quy chuẩn', 'survey'],
+          ['Kiểm tra hiểu biết quy chuẩn', 'survey', {survey: SURVEY_STANDARDS}],
         ],
       ],
     ],
@@ -509,6 +514,43 @@ export function createSeed(): MockDatabase {
       ...courseProgress('u-groupadmin', 'c-cx-101', 33),
     ],
     scormAttempts: [],
+    // binh.tran finished "Xử lý phàn nàn" (survey included); completed courses have certificates.
+    surveyResponses: [
+      {
+        user_id: 'u-binh',
+        lesson_id: 'c-cx-complaints-m2-l2',
+        submitted_at: '2026-11-18T09:30:00Z',
+        answers: [
+          {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-1']},
+          {question_id: 'cpl-apply', text: null, option_ids: ['cpl-apply-1', 'cpl-apply-2']},
+          {
+            question_id: 'cpl-story',
+            text: 'Khách phàn nàn giao hàng trễ. Lần sau tôi sẽ nghe hết rồi mới giải thích.',
+            option_ids: [],
+          },
+        ],
+      },
+    ],
+    certificates: [
+      {
+        id: 'cert-an-101',
+        user_id: 'u-an',
+        course_id: 'c-cx-101',
+        issued_at: '2026-11-12T08:00:00Z',
+      },
+      {
+        id: 'cert-binh-101',
+        user_id: 'u-binh',
+        course_id: 'c-cx-101',
+        issued_at: '2026-11-10T07:15:00Z',
+      },
+      {
+        id: 'cert-binh-complaints',
+        user_id: 'u-binh',
+        course_id: 'c-cx-complaints',
+        issued_at: '2026-11-18T09:30:00Z',
+      },
+    ],
     library: [
       file(
         'f-1',

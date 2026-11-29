@@ -17,10 +17,23 @@ export interface SentEmail {
   to: string;
   subject: string;
   link: string;
+  /** Plain-text content, for mails that carry more than a link. */
+  body?: string;
   sentAt: string;
 }
 
 export const outbox: SentEmail[] = [];
+
+/** Any other transactional mail (e.g. a copy of survey answers). */
+export function sendMail(mail: Omit<SentEmail, 'sentAt'>): void {
+  outbox.push({...mail, sentAt: new Date().toISOString()});
+  console.info(`[mock mail] ${mail.subject} → ${mail.to}\n${mail.body ?? ''}\n${mail.link}`);
+}
+
+/** Absolute app URL for links in mails. */
+export function appUrl(path: string): string {
+  return `${origin()}${path}`;
+}
 
 function origin(): string {
   return typeof window === 'undefined' ? 'http://localhost:5173' : window.location.origin;

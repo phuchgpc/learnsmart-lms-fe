@@ -21,7 +21,11 @@ export interface LearningLayoutProps {
   header: ReactNode;
   /** End of the header row: pager, full-screen… */
   actions?: ReactNode;
-  /** The player. It sits in a `media-stage` that fills the rest of the screen (from 768px). */
+  /**
+   * `media` (default): the player sits in a `media-stage` that fills the rest of the screen
+   * (from 768px). `document`: a readable column that scrolls (surveys).
+   */
+  stage?: 'media' | 'document';
   children: ReactNode;
 }
 
@@ -34,7 +38,13 @@ const DESKTOP = '(min-width: 1024px)';
  * drags to resize, and both are remembered. Smaller screens: the hamburger opens the contents
  * in a drawer (closed again on navigation).
  */
-export function LearningLayout({toc, header, actions, children}: LearningLayoutProps) {
+export function LearningLayout({
+  toc,
+  header,
+  actions,
+  stage = 'media',
+  children,
+}: LearningLayoutProps) {
   const copy = content.learner.lesson;
   const isDesktop = useMediaQuery(DESKTOP);
   const panel = useResizable({
@@ -92,9 +102,15 @@ export function LearningLayout({toc, header, actions, children}: LearningLayoutP
               </StackItem>
               {actions}
             </HStack>
-            <StackItem size="fill" className="md:media-stage md:min-h-72">
-              <Center axis="horizontal">{children}</Center>
-            </StackItem>
+            {stage === 'media' ? (
+              <StackItem size="fill" className="md:media-stage md:min-h-72">
+                <Center axis="horizontal">{children}</Center>
+              </StackItem>
+            ) : (
+              <VStack width="100%" maxWidth={720} className="mx-auto pb-8">
+                {children}
+              </VStack>
+            )}
           </VStack>
           {!isDesktop && (
             <Drawer

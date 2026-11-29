@@ -319,6 +319,75 @@ describe('lesson content & progress (phase 2, proposed)', () => {
   });
 });
 
+describe('surveys & certificates (phase 3, proposed)', () => {
+  const surveyLesson = 'c-cx-complaints-m2-l2';
+
+  it('submits a survey once, checks each question, mails a copy and completes the lesson', async () => {
+    await signIn('an.nguyen@example.com');
+    const lesson = await learnerApi.getLesson(surveyLesson);
+    expect(lesson.kind).toBe('survey');
+    expect(lesson.survey?.questions.map(q => q.kind)).toEqual(['single', 'multiple', 'text']);
+    expect(lesson.survey?.response).toBeNull();
+
+    const invalid = await expectApiError(
+      learnerApi.submitSurvey(surveyLesson, []),
+      400,
+      'validation_error',
+    );
+    expect(Object.keys(invalid.fields)).toEqual(['cpl-rating', 'cpl-story']);
+
+    const answers = [
+      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-2']},
+      {question_id: 'cpl-apply', text: null, option_ids: ['cpl-apply-1']},
+      {question_id: 'cpl-story', text: 'Nghe hết rồi mới giải thích.', option_ids: []},
+    ];
+    expect(await learnerApi.submitSurvey(surveyLesson, answers)).toMatchObject({
+      status: 'completed',
+      percent: 100,
+      answers,
+    });
+    expect(outbox.at(-1)).toMatchObject({
+      to: 'an.nguyen@example.com',
+      subject: 'Câu trả lời khảo sát: Đánh giá cuối khoá',
+    });
+    expect(outbox.at(-1)?.body).toContain('Hữu ích');
+    expect((await learnerApi.getLesson(surveyLesson)).survey?.response?.answers).toEqual(answers);
+    await expectApiError(
+      learnerApi.submitSurvey(surveyLesson, answers),
+      409,
+      'survey_already_submitted',
+    );
+  });
+
+  it('issues a certificate when the last lesson completes, lists it and links the PDF', async () => {
+    await signIn('an.nguyen@example.com');
+    expect((await learnerApi.getCourse('c-cx-complaints')).certificate).toBeNull();
+    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {
+      position_seconds: 21,
+      watched_seconds: 21,
+      duration_seconds: 21,
+    });
+    await learnerApi.submitSurvey(surveyLesson, [
+      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-1']},
+      {question_id: 'cpl-story', text: 'Ổn.', option_ids: []},
+    ]);
+
+    const course = await learnerApi.getCourse('c-cx-complaints');
+    expect(course).toMatchObject({status: 'completed', percent: 100});
+    expect(course.certificate).not.toBeNull();
+    const list = await learnerApi.listCertificates();
+    expect(list.results.map(c => c.course_id)).toEqual(['c-cx-complaints', 'c-cx-101']);
+
+    const link = await learnerApi.getCertificateDownload(course.certificate?.id ?? '');
+    expect(link.url).toMatch(/^blob:/);
+    await expectApiError(
+      learnerApi.getCertificateDownload('cert-binh-101'),
+      404,
+      'certificate_not_found',
+    );
+  });
+});
+
 describe('group admin (§8)', () => {
   it('hides other groups (404) and refuses members (403)', async () => {
     await signIn('an.nguyen@example.com');

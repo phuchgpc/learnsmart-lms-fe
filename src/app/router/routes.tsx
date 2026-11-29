@@ -107,6 +107,11 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/learner/pages/LessonPage')),
               },
               {
+                path: patterns.certificates,
+                handle: handle({title: learner.certificates.pageTitle}),
+                ...page(() => import('@/features/learner/pages/CertificatesPage')),
+              },
+              {
                 path: patterns.changePassword,
                 handle: handle({title: auth.changePassword.pageTitle}),
                 ...page(() => import('@/features/auth/pages/ChangePasswordPage')),

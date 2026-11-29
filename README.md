@@ -50,6 +50,9 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   `public/mock/media`) and every SCORM lesson one demo package (`public/mock/scorm`) that
   speaks 1.2 or 2004 depending on the lesson. Video completes at 90% watched; the SCORM quiz
   passes with the right answer. `c-cx-measure` has a video still "processing".
+- Surveys and certificates (phase 3, proposed API): survey lessons are sent once (a copy of the
+  answers goes to the outbox) and complete the lesson; finishing every lesson of a course issues
+  a certificate, downloaded as a PDF the mock draws in the browser.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

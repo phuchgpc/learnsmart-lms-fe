@@ -4,7 +4,7 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {ArrowRight, BookOpen, Layers, type LucideIcon} from 'lucide-react';
+import {ArrowRight, Award, BookOpen, Layers, type LucideIcon} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon, CoverImage, ProgressMeter, StatusBadge} from '@/shared/components';
 import {LESSON_KIND_ORDER, LESSON_KINDS} from '../config/lessonKinds';
@@ -15,10 +15,18 @@ export interface CourseHeroProps {
   course: CourseDetail;
   /** Where the main button goes (next lesson to study); none when the course is empty. */
   startHref?: string;
+  /** Shown once the course has a certificate. */
+  onDownloadCertificate?: () => void;
+  isDownloadingCertificate?: boolean;
 }
 
 /** Course header: status, title, description, facts, progress and the one main action. */
-export function CourseHero({course, startHref}: CourseHeroProps) {
+export function CourseHero({
+  course,
+  startHref,
+  onDownloadCertificate,
+  isDownloadingCertificate,
+}: CourseHeroProps) {
   const copy = content.learner.course;
   const counts = countLessons(course);
   const facts: {icon: LucideIcon; text: string}[] = [
@@ -51,15 +59,27 @@ export function CourseHero({course, startHref}: CourseHeroProps) {
           ))}
         </HStack>
         <ProgressMeter label={copy.progressLabel(course.title)} value={course.percent} />
-        {startHref && (
-          <HStack>
-            <Button
-              variant="primary"
-              size="lg"
-              href={startHref}
-              label={copy.actions[course.status]}
-              endContent={<AppIcon icon={ArrowRight} />}
-            />
+        {(startHref || (course.certificate && onDownloadCertificate)) && (
+          <HStack gap={3} wrap="wrap">
+            {startHref && (
+              <Button
+                variant="primary"
+                size="lg"
+                href={startHref}
+                label={copy.actions[course.status]}
+                endContent={<AppIcon icon={ArrowRight} />}
+              />
+            )}
+            {course.certificate && onDownloadCertificate && (
+              <Button
+                variant="secondary"
+                size="lg"
+                label={copy.downloadCertificate}
+                icon={<AppIcon icon={Award} />}
+                isLoading={isDownloadingCertificate}
+                onClick={onDownloadCertificate}
+              />
+            )}
           </HStack>
         )}
       </VStack>

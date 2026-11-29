@@ -1,5 +1,10 @@
 /** In-memory records of the mock backend (server-side shapes, not API responses). */
-import type {LessonKind, VideoState} from '@/features/learner/model/types';
+import type {
+  LessonKind,
+  SurveyAnswer,
+  SurveyQuestion,
+  VideoState,
+} from '@/features/learner/model/types';
 import type {ScormVersion} from '@/lib/scorm/runtime';
 import type {LearningStatus} from '@/shared/model/learningStatus';
 
@@ -48,6 +53,8 @@ export interface LessonRecord {
   video?: {state: VideoState; duration_seconds: number; playlist_url: string; poster_url: string};
   /** kind `scorm`: package version and entry file (one demo package). */
   scorm?: {version: ScormVersion; entry_url: string};
+  /** kind `survey`: the questions. */
+  survey?: {description: string; questions: SurveyQuestion[]};
 }
 
 export interface CourseRecord {
@@ -100,6 +107,22 @@ export interface ScormAttemptRecord {
   created_at: string;
 }
 
+/** One submission per learner and survey lesson. */
+export interface SurveyResponseRecord {
+  user_id: string;
+  lesson_id: string;
+  submitted_at: string;
+  answers: SurveyAnswer[];
+}
+
+/** Issued once, when the learner completes the course. */
+export interface CertificateRecord {
+  id: string;
+  user_id: string;
+  course_id: string;
+  issued_at: string;
+}
+
 export interface LibraryRecord {
   id: string;
   group_id: string;
@@ -132,6 +155,8 @@ export interface MockDatabase {
   learningPaths: LearningPathRecord[];
   lessonProgress: LessonProgressRecord[];
   scormAttempts: ScormAttemptRecord[];
+  surveyResponses: SurveyResponseRecord[];
+  certificates: CertificateRecord[];
   library: LibraryRecord[];
   emailLinks: EmailLinkRecord[];
 }

@@ -12,6 +12,7 @@ export const patterns = {
   learningPath: '/learning-paths/:pathId',
   course: '/courses/:courseId',
   lesson: '/courses/:courseId/lessons/:lessonId',
+  certificates: '/certificates',
   changePassword: '/account/password',
   admin: {
     root: '/admin',
@@ -40,6 +41,7 @@ export const paths = {
   course: (courseId: string) => `/courses/${enc(courseId)}`,
   lesson: (courseId: string, lessonId: string) =>
     `/courses/${enc(courseId)}/lessons/${enc(lessonId)}`,
+  certificates: patterns.certificates,
   changePassword: patterns.changePassword,
   admin: {
     root: patterns.admin.root,

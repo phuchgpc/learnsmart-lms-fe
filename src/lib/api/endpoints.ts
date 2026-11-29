@@ -34,6 +34,10 @@ export const endpoints = {
   lesson: (lessonId: Id) => `/lessons/${lessonId}/`,
   lessonProgress: (lessonId: Id) => `/lessons/${lessonId}/progress/`,
   scormLaunch: (lessonId: Id) => `/lessons/${lessonId}/scorm/launch/`,
+  // Learner — surveys and certificates (phase 3: proposed, docs/phase3-api-de-xuat.md)
+  lessonSurvey: (lessonId: Id) => `/lessons/${lessonId}/survey/`,
+  certificates: '/me/certificates/',
+  certificateDownload: (certificateId: Id) => `/me/certificates/${certificateId}/download/`,
   // SCORM player page (backend origin): attempt token in X-Scorm-Token, no OAuth
   scormAttempt: (attemptId: Id) => `/scorm/attempts/${attemptId}/`,
   scormCommit: (attemptId: Id) => `/scorm/attempts/${attemptId}/commit/`,

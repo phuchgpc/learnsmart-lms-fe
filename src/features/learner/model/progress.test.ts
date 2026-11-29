@@ -20,6 +20,7 @@ const summary = (id: string, status: CourseSummary['status'], percent: number): 
 
 const course: CourseDetail = {
   ...summary('c', 'in_progress', 50),
+  certificate: null,
   modules: [
     {
       id: 'm2',

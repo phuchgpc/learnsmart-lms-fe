@@ -2,13 +2,17 @@ import {endpoints} from '@/lib/api/endpoints';
 import {toPageQuery, type Paginated} from '@/lib/api/pagination';
 import {apiRequest} from '@/lib/api/request';
 import type {
+  Certificate,
   CourseDetail,
   CourseListParams,
   CourseSummary,
+  DownloadLink,
   LearningPath,
   LessonDetail,
   LessonProgress,
   ScormLaunch,
+  SurveyAnswer,
+  SurveySubmitResult,
   VideoProgressInput,
 } from '../model/types';
 
@@ -48,5 +52,24 @@ export const learnerApi = {
   /** Starts (or resumes) the SCORM attempt; the player URL carries a 4-hour token. */
   launchScorm(lessonId: string) {
     return apiRequest<ScormLaunch>(endpoints.scormLaunch(lessonId), {method: 'POST'});
+  },
+
+  /* Phase 3 — proposed (docs/phase3-api-de-xuat.md) */
+
+  /** Once per learner. 400 `validation_error` with errors by question id; 409 if already sent. */
+  submitSurvey(lessonId: string, answers: SurveyAnswer[]) {
+    return apiRequest<SurveySubmitResult>(endpoints.lessonSurvey(lessonId), {
+      method: 'POST',
+      body: {answers},
+    });
+  },
+
+  listCertificates() {
+    return apiRequest<Paginated<Certificate>>(endpoints.certificates);
+  },
+
+  /** Short-lived link to the certificate PDF. */
+  getCertificateDownload(certificateId: string) {
+    return apiRequest<DownloadLink>(endpoints.certificateDownload(certificateId));
   },
 };

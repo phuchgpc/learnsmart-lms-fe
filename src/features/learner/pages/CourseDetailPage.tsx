@@ -13,17 +13,20 @@ import {
   PageFrame,
   SectionHeader,
 } from '@/shared/components';
-import {useCourse} from '../api/queries';
+import {useNotify} from '@/shared/hooks/useNotify';
+import {useCourse, useDownloadCertificate} from '../api/queries';
 import {CourseHero} from '../components/CourseHero';
 import {CourseOutline} from '../components/CourseOutline';
 import {countLessons, nextLesson} from '../model/progress';
 
-/** B3 — course overview: what it covers, progress, and its modules → lessons. */
+/** B3 — course overview: what it covers, progress, its modules → lessons, and the certificate. */
 export default function CourseDetailPage() {
   const {courseId = ''} = useParams();
   const copy = content.learner;
   const outlineId = useId();
   const {data: course, isPending, error, refetch} = useCourse(courseId);
+  const download = useDownloadCertificate();
+  const notify = useNotify();
   usePageTitle(course?.title);
 
   if (isPending) return <LoadingState />;
@@ -55,7 +58,21 @@ export default function CourseDetailPage() {
           <BreadcrumbItem href={paths.home}>{copy.nav.dashboard}</BreadcrumbItem>
           <BreadcrumbItem isCurrent>{course.title}</BreadcrumbItem>
         </Breadcrumbs>
-        <CourseHero course={course} startHref={start && lessonHref(start)} />
+        <CourseHero
+          course={course}
+          startHref={start && lessonHref(start)}
+          isDownloadingCertificate={download.isPending}
+          onDownloadCertificate={() =>
+            course.certificate &&
+            download.mutate(
+              {
+                certificateId: course.certificate.id,
+                filename: copy.certificates.filename(course.title),
+              },
+              {onError: notify.error},
+            )
+          }
+        />
       </VStack>
 
       <VStack as="section" gap={4} aria-labelledby={outlineId}>

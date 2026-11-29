@@ -2,6 +2,7 @@ export const learner = {
   nav: {
     label: 'Điều hướng học viên',
     dashboard: 'Lộ trình học',
+    certificates: 'Chứng chỉ',
   },
   dashboard: {
     pageTitle: 'Lộ trình học của tôi',
@@ -46,6 +47,7 @@ export const learner = {
       completed: 'Xem lại',
     },
     outline: 'Nội dung khoá học',
+    downloadCertificate: 'Tải chứng chỉ',
     moduleProgress: (done: number, total: number) => `${done}/${total} bài`,
     notFound: {
       title: 'Không tìm thấy khoá học',
@@ -68,6 +70,7 @@ export const learner = {
     playerLabel: 'Trình phát bài học',
     fullscreen: 'Xem toàn màn hình',
     completedToast: 'Bạn đã hoàn thành bài học này.',
+    courseCompletedToast: 'Chúc mừng! Bạn đã hoàn thành khoá học. Chứng chỉ đã sẵn sàng.',
     player: {
       loading: 'Đang tải bài học…',
       retry: 'Thử lại',
@@ -97,10 +100,6 @@ export const learner = {
         title: 'Không mở được bài học',
         description: 'Phiên học có thể đã hết hạn. Hãy thử lại.',
       },
-      surveyPending: {
-        title: 'Khảo sát',
-        description: 'Phần làm khảo sát sẽ có ở giai đoạn 3.',
-      },
     },
     pagerLabel: 'Chuyển bài học',
     previous: 'Bài trước',
@@ -109,6 +108,36 @@ export const learner = {
     notFound: {
       title: 'Không tìm thấy bài học',
       description: 'Bài học không tồn tại trong khoá học này.',
+    },
+  },
+  survey: {
+    question: (index: number, total: number) => `Câu ${index}/${total}`,
+    textPlaceholder: 'Nhập câu trả lời của bạn',
+    submit: 'Gửi khảo sát',
+    submittedTitle: 'Bạn đã gửi khảo sát',
+    submittedAt: (date: string) =>
+      `Gửi lúc ${date}. Một bản câu trả lời đã được gửi tới email của bạn.`,
+    yourAnswers: 'Câu trả lời của bạn',
+    noAnswer: 'Không trả lời',
+    validation: {
+      required: 'Vui lòng trả lời câu hỏi này.',
+      chooseOne: 'Vui lòng chọn một đáp án.',
+      chooseAny: 'Vui lòng chọn ít nhất một đáp án.',
+      tooLong: (max: number) => `Tối đa ${max} ký tự.`,
+    },
+  },
+  certificates: {
+    pageTitle: 'Chứng chỉ của tôi',
+    description: 'Chứng chỉ được cấp khi bạn hoàn thành toàn bộ bài học của khoá.',
+    listLabel: 'Danh sách chứng chỉ',
+    issuedOn: (date: string) => `Cấp ngày ${date}`,
+    download: 'Tải PDF',
+    downloadFor: (title: string) => `Tải chứng chỉ ${title}`,
+    openCourse: 'Xem khoá học',
+    filename: (title: string) => `Chứng chỉ - ${title}.pdf`,
+    empty: {
+      title: 'Chưa có chứng chỉ',
+      description: 'Hoàn thành một khoá học để nhận chứng chỉ đầu tiên.',
     },
   },
 } as const;

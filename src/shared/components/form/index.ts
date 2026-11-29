@@ -1,8 +1,13 @@
 export {
+  FormCheckboxListField,
   FormPasswordField,
+  FormRadioListField,
   FormTextAreaField,
   FormTextField,
+  type ChoiceOption,
+  type FormCheckboxListFieldProps,
   type FormPasswordFieldProps,
+  type FormRadioListFieldProps,
   type FormTextAreaFieldProps,
   type FormTextFieldProps,
 } from './FormFields';

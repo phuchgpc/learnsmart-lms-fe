@@ -4,7 +4,13 @@ import {endpoints} from '@/lib/api/endpoints';
 import type {CourseRecord, UserRecord} from '../data/records';
 import {db} from '../db';
 import {apiError, apiPath, matches, paginate, permissionDenied, queryParams} from '../lib/http';
-import {courseProgressOf, isLearner, lessonStatusOf, visibleCourses} from '../lib/learning';
+import {
+  certificateOf,
+  courseProgressOf,
+  isLearner,
+  lessonStatusOf,
+  visibleCourses,
+} from '../lib/learning';
 import {withUser} from '../lib/session';
 
 /** Learner API (integration doc §7): published courses assigned to the user's active groups. */
@@ -20,8 +26,10 @@ function toSummary(user: UserRecord, course: CourseRecord): CourseSummary {
 }
 
 function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
+  const certificate = certificateOf(user.id, course.id);
   return {
     ...toSummary(user, course),
+    certificate: certificate ? {id: certificate.id, issued_at: certificate.issued_at} : null,
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,

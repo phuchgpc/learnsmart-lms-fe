@@ -29,6 +29,8 @@ export interface CourseModule {
 
 export interface CourseDetail extends CourseSummary {
   modules: CourseModule[];
+  /** Issued when the course is completed (phase 3, proposed); null before that. */
+  certificate: {id: string; issued_at: string} | null;
 }
 
 export interface LearningPath {
@@ -80,6 +82,8 @@ export interface LessonDetail {
   video: LessonVideo | null;
   /** Set for kind `scorm`. */
   scorm: LessonScorm | null;
+  /** Set for kind `survey` (phase 3). */
+  survey: LessonSurvey | null;
 }
 
 /** POST /lessons/{id}/progress/ — video heartbeat (every 30 s, on pause / end / leaving). */
@@ -100,5 +104,59 @@ export interface LessonProgress {
 export interface ScormLaunch {
   attempt_id: string;
   player_url: string;
+  expires_at: string;
+}
+
+/* Surveys & certificates — phase 3 (proposed API, see docs/phase3-api-de-xuat.md) ----------- */
+
+export type SurveyQuestionKind = 'text' | 'single' | 'multiple';
+
+export interface SurveyQuestion {
+  id: string;
+  kind: SurveyQuestionKind;
+  prompt: string;
+  is_required: boolean;
+  /** Choices for `single` / `multiple`; empty for `text`. */
+  options: {id: string; label: string}[];
+  /** `text` only; null = no limit beyond the server's. */
+  max_length: number | null;
+}
+
+/** One answer: `text` for text questions, `option_ids` for choices. */
+export interface SurveyAnswer {
+  question_id: string;
+  text: string | null;
+  option_ids: string[];
+}
+
+export interface SurveyResponse {
+  submitted_at: string;
+  answers: SurveyAnswer[];
+}
+
+export interface LessonSurvey {
+  description: string;
+  questions: SurveyQuestion[];
+  /** The learner's submission (one per learner); null until submitted. */
+  response: SurveyResponse | null;
+}
+
+/** POST /lessons/{id}/survey/ — the saved response and the lesson's new progress. */
+export interface SurveySubmitResult extends SurveyResponse {
+  status: LearningStatus;
+  percent: number;
+}
+
+/** GET /me/certificates/ */
+export interface Certificate {
+  id: string;
+  course_id: string;
+  course_title: string;
+  issued_at: string;
+}
+
+/** Short-lived download link (presigned on the real backend). */
+export interface DownloadLink {
+  url: string;
   expires_at: string;
 }

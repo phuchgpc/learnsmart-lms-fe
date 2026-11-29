@@ -23,10 +23,12 @@ import type {LessonProgressRecord, LessonRecord, ScormAttemptRecord} from '../da
 import {commit, db, findUser} from '../db';
 import {apiError, apiPath, nowIso, permissionDenied, readJson, validationError} from '../lib/http';
 import {
+  courseOfLesson,
   ensureLessonProgress,
   findVisibleLesson,
   isLearner,
   lessonProgressOf,
+  syncCertificate,
 } from '../lib/learning';
 import {withUser} from '../lib/session';
 
@@ -73,7 +75,15 @@ function toDetail(userId: string, courseId: string, lesson: LessonRecord): Lesso
         }
       : null,
     scorm: lesson.scorm ? {version: lesson.scorm.version} : null,
+    survey: lesson.survey
+      ? {...lesson.survey, response: surveyResponseOf(userId, lesson.id)}
+      : null,
   };
+}
+
+function surveyResponseOf(userId: string, lessonId: string) {
+  const record = db.surveyResponses.find(r => r.user_id === userId && r.lesson_id === lessonId);
+  return record ? {submitted_at: record.submitted_at, answers: record.answers} : null;
 }
 
 const isSeconds = (value: unknown): value is number =>
@@ -153,6 +163,7 @@ export const lessonHandlers = [
       if (record.status === 'completed' && record.position_seconds >= duration - 1) {
         record.position_seconds = 0;
       }
+      syncCertificate(user.id, found.course.id);
       commit();
       return HttpResponse.json(toProgress(record));
     }),
@@ -258,6 +269,8 @@ export const lessonHandlers = [
     if (record.status !== 'completed') {
       Object.assign(record, lessonProgressFromCmi(attempt.version, attempt.cmi));
     }
+    const course = courseOfLesson(attempt.lesson_id);
+    if (course) syncCertificate(attempt.user_id, course.id);
     commit();
     const result: ScormCommitResult = {status: record.status, percent: record.percent};
     return HttpResponse.json(result);

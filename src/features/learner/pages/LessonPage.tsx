@@ -27,13 +27,14 @@ import {CourseOutline} from '../components/CourseOutline';
 import {LessonContent} from '../components/LessonContent';
 import {LessonPager} from '../components/LessonPager';
 import {PlayerFrame} from '../components/LessonPlayer';
+import {SurveyLessonContent} from '../components/SurveyLesson';
 import {useCompletionNotice} from '../hooks/useCompletionNotice';
 import {lessonNeighbours} from '../model/progress';
 
 /**
- * B4 — lesson page: course table of contents + a player that fills the rest of the screen
- * (HLS video or SCORM; surveys come in phase 3). Progress comes back from the player, so the
- * status here and in the outline updates while learning.
+ * B4 — lesson page: course table of contents + the lesson: a player that fills the rest of the
+ * screen (HLS video, SCORM) or a survey form. Progress comes back as the learner goes, so the
+ * status here and in the outline updates while learning; finishing the course says so.
  */
 export default function LessonPage() {
   const {courseId = '', lessonId = ''} = useParams();
@@ -42,6 +43,7 @@ export default function LessonPage() {
   const lessonQuery = useLesson(lessonId);
   const lessonStatus = lessonQuery.data?.status;
   useCompletionNotice(lessonId, lessonStatus, copy.lesson.completedToast);
+  useCompletionNotice(courseId, course?.status, copy.lesson.courseCompletedToast);
   const {
     ref: playerRef,
     isSupported: canFullscreen,
@@ -82,9 +84,11 @@ export default function LessonPage() {
   }
 
   const lessonHref = (lesson: {id: string}) => paths.lesson(course.id, lesson.id);
+  const isSurvey = current.kind === 'survey';
 
   return (
     <LearningLayout
+      stage={isSurvey ? 'document' : 'media'}
       toc={
         <VStack gap={4} padding={4}>
           <VStack gap={2}>
@@ -122,7 +126,7 @@ export default function LessonPage() {
       }
       actions={
         <HStack gap={2} vAlign="center" wrap="wrap">
-          {canFullscreen && (
+          {canFullscreen && !isSurvey && (
             <IconButton
               variant="ghost"
               label={copy.lesson.fullscreen}
@@ -139,14 +143,23 @@ export default function LessonPage() {
         </HStack>
       }
     >
-      <PlayerFrame ref={playerRef}>
-        <LessonContent
+      {isSurvey ? (
+        <SurveyLessonContent
           lesson={lessonQuery.data}
           isPending={lessonQuery.isPending}
-          hasError={lessonQuery.isError}
+          error={lessonQuery.error}
           onRetry={() => void lessonQuery.refetch()}
         />
-      </PlayerFrame>
+      ) : (
+        <PlayerFrame ref={playerRef}>
+          <LessonContent
+            lesson={lessonQuery.data}
+            isPending={lessonQuery.isPending}
+            hasError={lessonQuery.isError}
+            onRetry={() => void lessonQuery.refetch()}
+          />
+        </PlayerFrame>
+      )}
     </LearningLayout>
   );
 }

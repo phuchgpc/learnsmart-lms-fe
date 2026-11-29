@@ -1,7 +1,8 @@
-import {keepPreviousData, useQuery, useQueryClient} from '@tanstack/react-query';
+import {keepPreviousData, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback} from 'react';
+import {openDownloadUrl} from '@/lib/browser/download';
 import type {LearningStatus} from '@/shared/model/learningStatus';
-import type {CourseListParams, LessonDetail} from '../model/types';
+import type {CourseListParams, LessonDetail, SurveyAnswer} from '../model/types';
 import {learnerApi} from './learnerApi';
 
 export const learnerKeys = {
@@ -10,6 +11,7 @@ export const learnerKeys = {
   course: (courseId: string) => [...learnerKeys.all, 'course', courseId] as const,
   learningPaths: () => [...learnerKeys.all, 'learning-paths'] as const,
   lesson: (lessonId: string) => [...learnerKeys.all, 'lesson', lessonId] as const,
+  certificates: () => [...learnerKeys.all, 'certificates'] as const,
 };
 
 /**
@@ -88,4 +90,34 @@ export function useRefreshLearnerProgress() {
     () => void queryClient.invalidateQueries({queryKey: learnerKeys.all}),
     [queryClient],
   );
+}
+
+/** Sends the survey; the saved answers show at once and progress elsewhere refreshes. */
+export function useSubmitSurvey(lessonId: string) {
+  const queryClient = useQueryClient();
+  const apply = useApplyLessonProgress();
+  return useMutation({
+    mutationFn: (answers: SurveyAnswer[]) => learnerApi.submitSurvey(lessonId, answers),
+    onSuccess: ({submitted_at, answers, status, percent}) => {
+      queryClient.setQueryData<LessonDetail>(learnerKeys.lesson(lessonId), lesson =>
+        lesson?.survey
+          ? {...lesson, survey: {...lesson.survey, response: {submitted_at, answers}}}
+          : lesson,
+      );
+      apply(lessonId, {status, percent});
+    },
+  });
+}
+
+export function useCertificates() {
+  return useQuery({queryKey: learnerKeys.certificates(), queryFn: learnerApi.listCertificates});
+}
+
+/** Fetches a fresh link and starts the download. */
+export function useDownloadCertificate() {
+  return useMutation({
+    mutationFn: ({certificateId}: {certificateId: string; filename: string}) =>
+      learnerApi.getCertificateDownload(certificateId),
+    onSuccess: ({url}, {filename}) => openDownloadUrl(url, filename),
+  });
 }

@@ -1,4 +1,4 @@
-import {CircleAlert, ClipboardList} from 'lucide-react';
+import {CircleAlert} from 'lucide-react';
 import {content} from '@/content/vi';
 import type {LessonDetail} from '../model/types';
 import {PlayerLoading, PlayerMessage} from './LessonPlayer';
@@ -12,7 +12,7 @@ export interface LessonContentProps {
   onRetry: () => void;
 }
 
-/** What goes in the player box, by lesson kind. Keyed by lesson so each one starts fresh. */
+/** What goes in the player box (video / SCORM). Keyed by lesson so each one starts fresh. */
 export function LessonContent({lesson, isPending, hasError, onRetry}: LessonContentProps) {
   const copy = content.learner.lesson.player;
 
@@ -26,6 +26,6 @@ export function LessonContent({lesson, isPending, hasError, onRetry}: LessonCont
   if (lesson.kind === 'scorm') {
     return <ScormLessonPlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} />;
   }
-  // TODO(phase 3): survey form.
-  return <PlayerMessage icon={ClipboardList} {...copy.surveyPending} />;
+  // Surveys are not played in the box (SurveyLessonContent); a mismatched lesson lands here.
+  return <PlayerMessage icon={CircleAlert} {...copy.loadError} onRetry={onRetry} />;
 }

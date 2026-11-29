@@ -1,5 +1,11 @@
 import type {LearningStatus} from '@/shared/model/learningStatus';
-import type {CourseRecord, LessonProgressRecord, LessonRecord, UserRecord} from '../data/records';
+import type {
+  CertificateRecord,
+  CourseRecord,
+  LessonProgressRecord,
+  LessonRecord,
+  UserRecord,
+} from '../data/records';
 import {activeGroupIds, db, rolesOf} from '../db';
 
 /** Learner-side queries shared by the course and lesson handlers. */
@@ -66,4 +72,28 @@ export function courseProgressOf(
   if (statuses.length > 0 && completed === statuses.length) return {status: 'completed', percent};
   const isStarted = statuses.some(status => status !== 'not_started');
   return {status: isStarted ? 'in_progress' : 'not_started', percent};
+}
+
+export function certificateOf(userId: string, courseId: string): CertificateRecord | undefined {
+  return db.certificates.find(c => c.user_id === userId && c.course_id === courseId);
+}
+
+/** Issues the course certificate the first time every lesson is completed. */
+export function syncCertificate(userId: string, courseId: string): void {
+  const course = db.courses.find(candidate => candidate.id === courseId);
+  if (!course || certificateOf(userId, courseId)) return;
+  if (courseProgressOf(userId, course).status !== 'completed') return;
+  db.certificates.push({
+    id: `cert-${crypto.randomUUID().slice(0, 8)}`,
+    user_id: userId,
+    course_id: courseId,
+    issued_at: new Date().toISOString(),
+  });
+}
+
+/** The course a lesson belongs to. */
+export function courseOfLesson(lessonId: string): CourseRecord | undefined {
+  return db.courses.find(course =>
+    course.modules.some(module => module.lessons.some(lesson => lesson.id === lessonId)),
+  );
 }
