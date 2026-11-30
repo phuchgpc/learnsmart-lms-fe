@@ -1,5 +1,13 @@
 import {NetworkError} from './errors';
 
+/** Storage answered with an HTTP error (5xx may be retried). */
+export class UploadHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Upload failed with HTTP ${status}`);
+    this.name = 'UploadHttpError';
+  }
+}
+
 export interface SignedUpload {
   upload_url: string;
   method: 'PUT';
@@ -9,14 +17,15 @@ export interface SignedUpload {
 /**
  * PUT a file straight to object storage (R2) with a presigned URL (integration doc §8.5).
  * Sends exactly the headers the backend returned — never `Authorization`.
- * XHR instead of fetch so callers get upload progress (0–1).
+ * XHR instead of fetch so callers get upload progress (0–1). Resolves with the `ETag` of the
+ * response (multipart parts need it; R2's CORS rule must expose it), or null.
  */
 export function putToSignedUrl(
   {upload_url, method, headers}: SignedUpload,
   file: Blob,
   onProgress?: (fraction: number) => void,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, upload_url);
@@ -27,8 +36,8 @@ export function putToSignedUrl(
     };
     xhr.onload = () =>
       xhr.status >= 200 && xhr.status < 300
-        ? resolve()
-        : reject(new Error(`Upload failed with HTTP ${xhr.status}`));
+        ? resolve(xhr.getResponseHeader('ETag'))
+        : reject(new UploadHttpError(xhr.status));
     xhr.onerror = () => reject(new NetworkError(new Error('Upload network error')));
     xhr.onabort = () => reject(new DOMException('Upload aborted', 'AbortError'));
     signal?.addEventListener('abort', () => xhr.abort(), {once: true});

@@ -26,7 +26,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, reports, staff, errors} = content;
+const {auth, learner, admin, catalog, reports, staff, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -190,18 +190,28 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.admin.learningPaths,
-                handle: handle({title: admin.learningPaths.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/LearningPathsPage')),
               },
               {
+                path: patterns.admin.learningPath,
+                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
+                ...page(() => import('@/features/admin-catalog/pages/LearningPathPage')),
+              },
+              {
                 path: patterns.admin.courses,
-                handle: handle({title: admin.catalog.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: catalog.courses.pageTitle, requires: 'catalog.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/CoursesPage')),
               },
               {
                 path: patterns.admin.course,
-                handle: handle({title: admin.courseEditor.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: catalog.editor.pageTitle, requires: 'catalog.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/CourseEditorPage')),
+              },
+              {
+                path: patterns.admin.courseSurvey,
+                handle: handle({title: catalog.survey.pageTitle, requires: 'catalog.manage'}),
+                ...page(() => import('@/features/admin-catalog/pages/SurveyEditorPage')),
               },
               {
                 path: patterns.admin.staff,

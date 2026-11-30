@@ -12,7 +12,10 @@ import {activeGroupIds, db, rolesOf} from '../db';
 
 export const isLearner = (user: UserRecord) => rolesOf(user).includes('learner');
 
-/** Courses assigned to the user's active groups, optionally narrowed to one group / topic. */
+/**
+ * Published courses assigned to the user's active groups, optionally narrowed to one group /
+ * topic. Drafts stay hidden even when assigned.
+ */
 export function visibleCourses(user: UserRecord, groupId?: string | null, topicId?: string | null) {
   const groupIds = activeGroupIds(user.id).filter(id => !groupId || id === groupId);
   const courseIds = new Set(
@@ -20,7 +23,7 @@ export function visibleCourses(user: UserRecord, groupId?: string | null, topicI
       .filter(a => groupIds.includes(a.group_id) && (!topicId || a.topic_ids.includes(topicId)))
       .map(a => a.course_id),
   );
-  return db.courses.filter(course => courseIds.has(course.id));
+  return db.courses.filter(course => course.published_at && courseIds.has(course.id));
 }
 
 /** A lesson the user may open, with its course. */

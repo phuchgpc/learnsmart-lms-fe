@@ -1,7 +1,8 @@
 import {courseProgress, generatedActivity} from './activity';
 import {coverImage, thumbnailImage, type DemoImage} from './images';
 import {SURVEY_COMPLAINTS, SURVEY_STANDARDS, SURVEY_VOC} from './surveys';
-import type {LessonKind, VideoState} from '@/features/learner/model/types';
+import type {VideoAssetState} from '@/features/admin-catalog/model/types';
+import type {LessonKind} from '@/features/learner/model/types';
 import type {
   CourseRecord,
   GroupRecord,
@@ -10,7 +11,9 @@ import type {
   LibraryRecord,
   MembershipRecord,
   MockDatabase,
+  ScormPackageRecord,
   UserRecord,
+  VideoRecord,
 } from './records';
 
 /**
@@ -186,28 +189,69 @@ const memberships: MembershipRecord[] = [
 type LessonSeed = [
   title: string,
   kind: LessonKind,
-  options?: {videoState?: VideoState; survey?: LessonRecord['survey']},
+  options?: {videoState?: VideoAssetState; survey?: LessonRecord['survey']; isEmpty?: boolean},
 ];
 
 /** Every mock video plays one demo HLS stream (480p + 720p, public/mock/media). */
-const DEMO_VIDEO = {
+export const DEMO_VIDEO = {
   duration_seconds: 21,
   playlist_url: '/mock/media/cx-intro/master.m3u8',
   poster_url: '/mock/media/cx-intro/poster.webp',
 };
 
 /** Every SCORM lesson runs one demo package (public/mock/scorm), which speaks 1.2 and 2004. */
-const DEMO_SCORM_ENTRY = '/mock/scorm/cx-demo/index.html';
+export const DEMO_SCORM_ENTRY = '/mock/scorm/cx-demo/index.html';
 
-/** Content of a lesson. SCORM versions alternate (1st lesson of a module 1.2, 2nd 2004…). */
+const UPLOADED = '2026-10-20T03:00:00Z';
+const videos: VideoRecord[] = [];
+const scormPackages: ScormPackageRecord[] = [];
+
+/** Kebab file name for a seed upload ("Mô hình HEARD" → "mo-hinh-heard"). */
+const fileName = (title: string, extension: string) =>
+  `${ascii(title)
+    .replace(/[^a-z0-9]+/gi, '-')
+    .replace(/^-|-$/g, '')
+    .toLowerCase()}.${extension}`;
+
+/**
+ * Content of a lesson: its upload goes to `videos` / `scormPackages`. SCORM versions alternate
+ * (1st lesson of a module 1.2, 2nd 2004…).
+ */
 function lessonContent(
+  lessonId: string,
+  title: string,
   kind: LessonKind,
   lessonIndex: number,
   options: LessonSeed[2],
-): Pick<LessonRecord, 'video' | 'scorm' | 'survey'> {
-  if (kind === 'video') return {video: {state: options?.videoState ?? 'ready', ...DEMO_VIDEO}};
+): Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey'> {
+  if (options?.isEmpty) return kind === 'survey' ? {survey: {description: '', questions: []}} : {};
+  if (kind === 'video') {
+    const state = options?.videoState ?? 'ready';
+    videos.push({
+      id: `v-${lessonId}`,
+      original_name: fileName(title, 'mp4'),
+      size_bytes: 48_000_000 + lessonIndex * 7_340_032,
+      state,
+      ...DEMO_VIDEO,
+      error: state === 'failed' ? 'Không đọc được luồng video trong tệp.' : null,
+      uploaded_by: 'u-trang',
+      created_at: UPLOADED,
+    });
+    return {video_id: `v-${lessonId}`};
+  }
   if (kind === 'scorm') {
-    return {scorm: {version: lessonIndex % 2 === 0 ? '1.2' : '2004', entry_url: DEMO_SCORM_ENTRY}};
+    scormPackages.push({
+      id: `s-${lessonId}`,
+      original_name: fileName(title, 'zip'),
+      size_bytes: 12_000_000 + lessonIndex * 3_145_728,
+      state: 'ready',
+      version: lessonIndex % 2 === 0 ? '1.2' : '2004',
+      entry_url: DEMO_SCORM_ENTRY,
+      error: null,
+      uploaded_by: 'u-trang',
+      created_at: UPLOADED,
+    });
+    return {scorm_package_id: `s-${lessonId}`};
   }
   return {survey: options?.survey};
 }
@@ -218,24 +262,30 @@ function course(
   description: string,
   image: DemoImage,
   modules: [title: string, lessons: LessonSeed[]][],
+  {isDraft = false}: {isDraft?: boolean} = {},
 ): CourseRecord {
   return {
     id,
     title,
     description,
     thumbnail_url: thumbnailImage(image),
-    published_at: '2026-11-01T02:00:00Z',
+    published_at: isDraft ? null : '2026-11-01T02:00:00Z',
+    created_at: '2026-10-15T02:00:00Z',
+    updated_at: isDraft ? '2026-11-27T04:00:00Z' : '2026-11-01T02:00:00Z',
     modules: modules.map(([moduleTitle, lessons], moduleIndex) => ({
       id: `${id}-m${moduleIndex + 1}`,
       title: moduleTitle,
       order: moduleIndex + 1,
-      lessons: lessons.map(([lessonTitle, kind, options], lessonIndex) => ({
-        id: `${id}-m${moduleIndex + 1}-l${lessonIndex + 1}`,
-        title: lessonTitle,
-        kind,
-        order: lessonIndex + 1,
-        ...lessonContent(kind, lessonIndex, options),
-      })),
+      lessons: lessons.map(([lessonTitle, kind, options], lessonIndex) => {
+        const lessonId = `${id}-m${moduleIndex + 1}-l${lessonIndex + 1}`;
+        return {
+          id: lessonId,
+          title: lessonTitle,
+          kind,
+          order: lessonIndex + 1,
+          ...lessonContent(lessonId, lessonTitle, kind, lessonIndex, options),
+        };
+      }),
     })),
   };
 }
@@ -401,6 +451,25 @@ const courses: CourseRecord[] = [
       ],
     ],
   ),
+  // Draft being written by trang.dang: not ready to publish (failed video, empty survey).
+  course(
+    'c-cx-welcome',
+    'Đón tiếp khách hàng lần đầu',
+    'Tạo ấn tượng tốt trong 5 phút đầu: chào hỏi, tìm hiểu nhu cầu và giới thiệu dịch vụ.',
+    'customer-consultation',
+    [
+      [
+        'Chương 1: Ấn tượng đầu tiên',
+        [
+          ['Năm phút đầu tiên quyết định tất cả', 'video'],
+          ['Đặt câu hỏi mở để hiểu nhu cầu', 'video', {videoState: 'failed'}],
+          ['Mô phỏng: khách hàng ghé quầy lần đầu', 'scorm'],
+        ],
+      ],
+      ['Chương 2: Ghi nhận', [['Khảo sát sau buổi đón tiếp', 'survey', {isEmpty: true}]]],
+    ],
+    {isDraft: true},
+  ),
 ];
 
 /** Hand-picked progress of a named account in one course, last active at `at`. */
@@ -457,6 +526,8 @@ export function createSeed(): MockDatabase {
       {id: 't-leadership', group_id: 'g-lop-b', name: 'Quản lý'},
     ],
     courses: structuredClone(courses),
+    videos: structuredClone(videos),
+    scormPackages: structuredClone(scormPackages),
     assignments: [
       // Lớp A — frontline: 3 + 4 + 2 = 9 lessons
       {
@@ -504,6 +575,7 @@ export function createSeed(): MockDatabase {
         description: 'Hiểu khách hàng nghĩ gì, cảm thấy gì ở từng điểm chạm.',
         cover_url: coverImage('team-celebration'),
         course_ids: ['c-cx-101', 'c-cx-journey', 'c-cx-voc'],
+        updated_at: '2026-11-01T02:00:00Z',
       },
       {
         id: 'lp-cx-service',
@@ -511,6 +583,7 @@ export function createSeed(): MockDatabase {
         description: 'Kỹ năng phục vụ cho nhân viên tiếp xúc khách hàng mỗi ngày.',
         cover_url: coverImage('team-planning'),
         course_ids: ['c-cx-empathy', 'c-cx-complaints', 'c-cx-omnichannel'],
+        updated_at: '2026-11-01T02:00:00Z',
       },
       {
         id: 'lp-cx-lead',
@@ -518,6 +591,7 @@ export function createSeed(): MockDatabase {
         description: 'Dành cho trưởng nhóm: đo lường, cải tiến và xây dựng văn hoá.',
         cover_url: coverImage('team-portrait'),
         course_ids: ['c-cx-measure', 'c-cx-culture'],
+        updated_at: '2026-11-01T02:00:00Z',
       },
     ],
     lessonProgress: [
@@ -626,6 +700,7 @@ export function createSeed(): MockDatabase {
     courseAdmins: [
       {user_id: 'u-trang', course_id: 'c-cx-101'},
       {user_id: 'u-trang', course_id: 'c-cx-complaints'},
+      {user_id: 'u-trang', course_id: 'c-cx-welcome'},
       {user_id: 'u-huy', course_id: 'c-cx-journey'},
       {user_id: 'u-ha', course_id: 'c-cx-standards'},
     ],

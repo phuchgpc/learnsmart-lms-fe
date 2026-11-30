@@ -276,17 +276,4 @@ export const admin = {
       clear: 'Xoá bộ lọc',
     },
   },
-
-  learningPaths: {
-    pageTitle: 'Learning path',
-    description: 'Tạo và sắp xếp các khoá học trong từng learning path.',
-  },
-  catalog: {
-    pageTitle: 'Khoá học',
-    description: 'Quản lý khoá học, phần học và bài học.',
-  },
-  courseEditor: {
-    pageTitle: 'Chỉnh sửa khoá học',
-    description: 'Cấu trúc phần học → bài học (video, SCORM, khảo sát) và mẫu chứng chỉ.',
-  },
 } as const;

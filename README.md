@@ -36,10 +36,10 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 | `chi.le@example.com`     | Learner blocked in Lớp A                        |
 | `dung.pham@example.com`  | No password yet (pending) — invitation flow     |
 | `master@example.com`     | Master admin — staff and permissions (proposed) |
-| `trang.dang@example.com` | Staff — course admin of 2 courses (proposed)    |
+| `trang.dang@example.com` | Course admin of 3 courses, one draft (proposed) |
 | `admin@example.com`      | Super admin (Django Admin only, no SPA access)  |
 
-- Catalogue: customer experience (CX) courses in 3 learning paths + 1 standalone course.
+- Catalogue: customer experience (CX) courses in 3 learning paths + 1 standalone course + 1 draft.
   Lớp A gets 9 lessons, Lớp B 10 (`binh.tran` is in both). `chi.le` sees the empty state.
 - Emails are not sent: links print to the browser console and `__mock.outbox`.
 - Quick links: `/reset-password?uid=u-an&token=demo`, `/set-password?uid=u-dung&token=demo`;
@@ -61,7 +61,13 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 - Staff and permissions (proposed API): `master` manages staff on `/admin/staff` — invite,
   grant modules (groups: one admin per group, so a group moves to its new admin; courses),
   lock, remove. Staff list: `groupadmin`, `trang.dang`, `ha.do` (pending), `huy.bui` (locked).
-  Course admins land on the course pages, which are placeholders for now.
+- Catalog (proposed API): course admins (`trang.dang`) and `master` build courses on
+  `/admin/courses` — modules, lessons (video, SCORM, survey) with drag-and-drop order, publish
+  (only when every lesson is ready; drafts are hidden from learners) — and order courses in
+  learning paths on `/admin/learning-paths`. The draft "Đón tiếp khách hàng lần đầu" shows the
+  blocked publish (failed video, empty survey). Uploads go in parts to a fake R2; a video
+  "encodes" for 8 s and then plays the demo stream. SCORM zips are really checked
+  (`imsmanifest.xml` at the root, one SCO, 1.2 / 2004) and then run the demo package.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

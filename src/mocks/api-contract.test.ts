@@ -10,6 +10,15 @@ import {staffApi} from '@/features/admin-staff/api/staffApi';
 import {libraryApi} from '@/features/admin-library/api/libraryApi';
 import {learnersApi} from '@/features/admin-users/api/learnersApi';
 import {authApi} from '@/features/auth/api/authApi';
+import {catalogApi} from '@/features/admin-catalog/api/catalogApi';
+import {learningPathsApi} from '@/features/admin-catalog/api/learningPathsApi';
+import {
+  UPLOAD_RULES,
+  type MultipartUpload,
+  type ScormPackage,
+  type UploadKind,
+  type VideoAsset,
+} from '@/features/admin-catalog/model/types';
 import {learnerApi} from '@/features/learner/api/learnerApi';
 import {apiUrl} from '@/lib/api/authFetch';
 import {endpoints} from '@/lib/api/endpoints';
@@ -21,6 +30,7 @@ import {SCORM_TOKEN_HEADER, type ScormAttemptState} from '@/lib/scorm/protocol';
 import {ScormRuntime, type Scorm12Api} from '@/lib/scorm/runtime';
 import {MOCK_PASSWORD} from './data/seed';
 import {resetDb} from './db';
+import {mockTiming} from './lib/assets';
 import {handlers} from './handlers';
 import {outbox} from './lib/emailLinks';
 import {resetThrottles} from './lib/throttle';
@@ -527,7 +537,11 @@ describe('staff & module permissions (proposed)', () => {
     expect(groupAdmins.results.map(member => member.id)).toEqual(['u-groupadmin']);
     expect(groupAdmins.results[0]?.groups.map(group => group.name)).toEqual(['Lớp A', 'Lớp B']);
     const [trang] = (await staffApi.list({search: 'TRANG', status: 'active'})).results;
-    expect(trang?.courses.map(course => course.id).sort()).toEqual(['c-cx-101', 'c-cx-complaints']);
+    expect(trang?.courses.map(course => course.id).sort()).toEqual([
+      'c-cx-101',
+      'c-cx-complaints',
+      'c-cx-welcome',
+    ]);
 
     await signIn('trang.dang@example.com');
     expect((await authApi.me()).roles).toEqual(['course_admin']);
@@ -607,6 +621,358 @@ describe('staff & module permissions (proposed)', () => {
     await staffApi.lock('u-ha');
     await expectApiError(staffApi.resendInvitation('u-ha'), 409, 'account_locked');
     await signIn('trang.dang@example.com');
+  });
+});
+
+/** A zip holding the given files, stored or deflated (what a SCORM package is). */
+async function zipOf(files: Record<string, string>, {isDeflated = false} = {}): Promise<Blob> {
+  const encoder = new TextEncoder();
+  const records: Uint8Array[] = [];
+  const directory: Uint8Array[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nameBytes = encoder.encode(name);
+    const raw = encoder.encode(text);
+    const data = isDeflated
+      ? new Uint8Array(
+          await new Response(
+            new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw')),
+          ).arrayBuffer(),
+        )
+      : raw;
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(8, isDeflated ? 8 : 0, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, raw.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    local.set(nameBytes, 30);
+    const entry = new Uint8Array(46 + nameBytes.length);
+    const ev = new DataView(entry.buffer);
+    ev.setUint32(0, 0x02014b50, true);
+    ev.setUint16(10, isDeflated ? 8 : 0, true);
+    ev.setUint32(20, data.length, true);
+    ev.setUint32(24, raw.length, true);
+    ev.setUint16(28, nameBytes.length, true);
+    ev.setUint32(42, offset, true);
+    entry.set(nameBytes, 46);
+    records.push(local, data);
+    directory.push(entry);
+    offset += local.length + data.length;
+  }
+  const count = directory.length;
+  const size = directory.reduce((sum, entry) => sum + entry.length, 0);
+  const end = new Uint8Array(22);
+  const dv = new DataView(end.buffer);
+  dv.setUint32(0, 0x06054b50, true);
+  dv.setUint16(8, count, true);
+  dv.setUint16(10, count, true);
+  dv.setUint32(12, size, true);
+  dv.setUint32(16, offset, true);
+  return new Blob([...records, ...directory, end].map(part => part.slice()));
+}
+
+const manifest = (version: string, scos = 1) =>
+  `<manifest><metadata><schemaversion>${version}</schemaversion></metadata><resources>${'<resource adlcp:scormtype="sco" href="index.html"/>'.repeat(scos)}</resources></manifest>`;
+
+/**
+ * The browser's multipart upload, by hand (Node has no XHR): start, PUT each part to its
+ * presigned URL keeping the ETag, complete.
+ */
+async function uploadByHand(
+  kind: UploadKind,
+  file: Blob,
+  filename: string,
+  {skipLast = false} = {},
+) {
+  const start = await apiRequest<{
+    video?: VideoAsset;
+    scorm_package?: ScormPackage;
+    upload: MultipartUpload;
+  }>(kind === 'video' ? endpoints.videos : endpoints.scormPackages, {
+    method: 'POST',
+    body: {filename, content_type: UPLOAD_RULES[kind].contentType, size: file.size},
+  });
+  const id = (start.video ?? start.scorm_package)?.id ?? '';
+  const parts: {part_number: number; etag: string}[] = [];
+  const sent = skipLast ? start.upload.parts.slice(0, -1) : start.upload.parts;
+  for (const part of sent) {
+    const from = (part.part_number - 1) * start.upload.part_size;
+    const response = await fetch(part.url, {
+      method: 'PUT',
+      body: file.slice(from, from + start.upload.part_size),
+    });
+    parts.push({part_number: part.part_number, etag: response.headers.get('ETag') ?? ''});
+  }
+  const complete =
+    kind === 'video' ? endpoints.videoComplete(id) : endpoints.scormPackageComplete(id);
+  return {
+    id,
+    complete: () =>
+      apiRequest<VideoAsset & ScormPackage>(complete, {method: 'POST', body: {parts}}),
+  };
+}
+
+describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => {
+  const timing = {...mockTiming};
+  beforeAll(() => Object.assign(mockTiming, {videoProcessingMs: 0, scormValidationMs: 0}));
+  afterAll(() => Object.assign(mockTiming, timing));
+
+  it('scopes courses: course admins see theirs (drafts too), master admins all', async () => {
+    await signIn('trang.dang@example.com');
+    const mine = await catalogApi.listCourses();
+    expect(mine.results.map(course => [course.id, course.status])).toEqual([
+      ['c-cx-welcome', 'draft'],
+      ['c-cx-101', 'published'],
+      ['c-cx-complaints', 'published'],
+    ]);
+    expect((await catalogApi.listCourses({status: 'draft'})).count).toBe(1);
+    const complaints = await catalogApi.getCourse('c-cx-complaints');
+    expect(complaints).toMatchObject({group_count: 1, module_count: 2, lesson_count: 4});
+    expect(complaints.admins.map(admin => admin.full_name)).toEqual(['Đặng Thu Trang']);
+    await expectApiError(catalogApi.getCourse('c-cx-journey'), 404, 'course_not_found');
+
+    await signIn('master@example.com');
+    expect((await catalogApi.listCourses()).count).toBe(10);
+    await signIn('groupadmin@example.com');
+    await expectApiError(catalogApi.listCourses(), 403, 'permission_denied');
+  });
+
+  it('builds a course: modules, lessons, survey, order, publish rules', async () => {
+    await signIn('trang.dang@example.com');
+    const course = await catalogApi.createCourse({
+      title: '  Giữ chân khách hàng ',
+      description: '',
+    });
+    expect(course).toMatchObject({title: 'Giữ chân khách hàng', status: 'draft', modules: []});
+    expect(course.admins.map(admin => admin.id)).toEqual(['u-trang']);
+    await expectApiError(catalogApi.publish(course.id), 409, 'course_not_ready');
+
+    const first = await catalogApi.addModule(course.id, 'Chương 1');
+    const second = await catalogApi.addModule(course.id, 'Chương 2');
+    const survey = await catalogApi.addLesson(first.id, {
+      title: 'Khảo sát đầu vào',
+      kind: 'survey',
+    });
+    expect(survey.survey).toEqual({description: '', questions: [], response_count: 0});
+    const notReady = await expectApiError(catalogApi.publish(course.id), 409, 'course_not_ready');
+    expect(notReady.fields[survey.id]).toBe('Khảo sát chưa có câu hỏi.');
+
+    const invalid = catalogApi.updateLesson(survey.id, {
+      survey: {
+        description: '',
+        questions: [
+          {
+            id: null,
+            kind: 'single',
+            prompt: 'Bạn biết gì?',
+            is_required: true,
+            options: [{id: null, label: 'A'}],
+            max_length: null,
+          },
+        ],
+      },
+    });
+    await expectApiError(invalid, 400, 'validation_error');
+    const written = await catalogApi.updateLesson(survey.id, {
+      survey: {
+        description: 'Trước khi học',
+        questions: [
+          {
+            id: null,
+            kind: 'single',
+            prompt: 'Bạn đã từng giữ chân khách?',
+            is_required: true,
+            options: [
+              {id: null, label: 'Có'},
+              {id: null, label: 'Chưa'},
+            ],
+            max_length: null,
+          },
+          {
+            id: null,
+            kind: 'text',
+            prompt: 'Bạn muốn học gì?',
+            is_required: false,
+            options: [],
+            max_length: 300,
+          },
+        ],
+      },
+    });
+    const [question] = written.survey?.questions ?? [];
+    expect(question?.id).toBeTruthy();
+    expect(question?.options.every(option => option.id)).toBe(true);
+
+    // The whole order must match: a stale one is refused, a full one applied.
+    const stale = catalogApi.setStructure(course.id, {modules: [{id: first.id, lesson_ids: []}]});
+    await expectApiError(stale, 409, 'structure_outdated');
+    const moved = await catalogApi.setStructure(course.id, {
+      modules: [
+        {id: second.id, lesson_ids: [survey.id]},
+        {id: first.id, lesson_ids: []},
+      ],
+    });
+    expect(
+      moved.modules.map(module => [module.title, module.order, module.lessons.length]),
+    ).toEqual([
+      ['Chương 2', 1, 1],
+      ['Chương 1', 2, 0],
+    ]);
+
+    const published = await catalogApi.publish(course.id);
+    expect(published.status).toBe('published');
+    await catalogApi.deleteModule(second.id);
+    expect((await catalogApi.getCourse(course.id)).lesson_count).toBe(0);
+    await catalogApi.deleteCourse(course.id);
+    await expectApiError(catalogApi.getCourse(course.id), 404, 'course_not_found');
+    await expectApiError(catalogApi.deleteCourse('c-cx-101'), 409, 'course_assigned');
+  });
+
+  it('uploads a video in parts, encodes it, attaches it to a lesson', async () => {
+    await signIn('trang.dang@example.com');
+    const mp4 = new Blob([new Uint8Array(9 * 1024 * 1024)]);
+    await expectApiError(
+      apiRequest(endpoints.videos, {
+        method: 'POST',
+        body: {filename: 'a.mov', content_type: 'video/quicktime', size: 10},
+      }),
+      400,
+      'file_type_not_allowed',
+    );
+    const partial = await uploadByHand('video', mp4, 'chao-hoi.mp4', {skipLast: true});
+    await expectApiError(partial.complete(), 400, 'upload_incomplete');
+
+    const upload = await uploadByHand('video', mp4, 'chao-hoi.mp4');
+    const video = await upload.complete();
+    expect(video).toMatchObject({
+      state: 'ready',
+      size_bytes: mp4.size,
+      original_name: 'chao-hoi.mp4',
+    });
+
+    const welcome = await catalogApi.getCourse('c-cx-welcome');
+    const failed = welcome.modules[0]?.lessons[1];
+    expect(failed?.video?.state).toBe('failed');
+    const replaced = await catalogApi.updateLesson(failed?.id ?? '', {video_id: video.id});
+    expect(replaced.video?.id).toBe(video.id);
+    // The failed upload can still be encoded again (it stays in the library).
+    const retried = await catalogApi.retryVideo('v-c-cx-welcome-m1-l2');
+    expect(retried.state).toBe('ready');
+    await expectApiError(catalogApi.retryVideo(retried.id), 409, 'video_not_failed');
+    await expectApiError(
+      Promise.resolve(retried).then(() => catalogApi.retryVideo(retried.id)),
+      409,
+      'video_not_failed',
+    );
+    await expectApiError(
+      catalogApi.updateLesson(failed?.id ?? '', {scorm_package_id: 's-c-cx-welcome-m1-l3'}),
+      400,
+      'validation_error',
+    );
+  });
+
+  it('validates SCORM packages: manifest at the root, one SCO, 1.2 or 2004', async () => {
+    await signIn('trang.dang@example.com');
+    const check = async (file: Blob) =>
+      await (await uploadByHand('scorm', file, 'goi.zip')).complete();
+
+    expect(await check(new Blob(['không phải zip']))).toMatchObject({
+      state: 'invalid',
+      error: 'Tệp không phải gói zip hợp lệ.',
+    });
+    expect(await check(await zipOf({'index.html': '<html/>'}))).toMatchObject({state: 'invalid'});
+    expect(await check(await zipOf({'imsmanifest.xml': manifest('1.2', 2)}))).toMatchObject({
+      error: 'Gói có nhiều SCO. Hệ thống chỉ hỗ trợ gói một SCO.',
+    });
+    expect(await check(await zipOf({'imsmanifest.xml': manifest('1.2')}))).toMatchObject({
+      state: 'ready',
+      version: '1.2',
+    });
+    const deflated = await zipOf(
+      {'imsmanifest.xml': manifest('2004 4th Edition')},
+      {isDeflated: true},
+    );
+    const pkg = await check(deflated);
+    expect(pkg).toMatchObject({state: 'ready', version: '2004', error: null});
+
+    const welcome = await catalogApi.getCourse('c-cx-welcome');
+    const lesson = await catalogApi.addLesson(welcome.modules[0]?.id ?? '', {
+      title: 'Gói mới',
+      kind: 'scorm',
+      scorm_package_id: pkg.id,
+    });
+    expect(lesson.scorm_package).toMatchObject({id: pkg.id, version: '2004'});
+  });
+
+  it('hides drafts from learners; answered surveys keep their questions', async () => {
+    await signIn('trang.dang@example.com');
+    await catalogApi.unpublish('c-cx-101');
+    await signIn('an.nguyen@example.com');
+    expect((await learnerApi.listCourses()).results.map(course => course.id)).not.toContain(
+      'c-cx-101',
+    );
+    await expectApiError(learnerApi.getCourse('c-cx-101'), 404, 'course_not_found');
+    await signIn('trang.dang@example.com');
+    await catalogApi.publish('c-cx-101');
+    await signIn('an.nguyen@example.com');
+    expect((await learnerApi.listCourses()).results.map(course => course.id)).toContain('c-cx-101');
+
+    await signIn('trang.dang@example.com');
+    const course = await catalogApi.getCourse('c-cx-complaints');
+    const survey = course.modules[1]?.lessons[1];
+    const questions = survey?.survey?.questions ?? [];
+    expect(survey?.survey?.response_count).toBeGreaterThan(0);
+    const asInput = questions.map(question => ({
+      ...question,
+      options: question.options.map(option => ({...option})),
+    }));
+    await expectApiError(
+      catalogApi.updateLesson(survey?.id ?? '', {
+        survey: {description: '', questions: asInput.slice(1)},
+      }),
+      409,
+      'survey_has_responses',
+    );
+    const reworded = await catalogApi.updateLesson(survey?.id ?? '', {
+      survey: {
+        description: 'Cảm ơn bạn.',
+        questions: asInput.map((question, index) =>
+          index === 0 ? {...question, prompt: 'Câu hỏi mới?'} : question,
+        ),
+      },
+    });
+    expect(reworded.survey?.questions[0]?.prompt).toBe('Câu hỏi mới?');
+  });
+
+  it('learning paths: order courses, course admins add only their own', async () => {
+    await signIn('trang.dang@example.com');
+    const path = await learningPathsApi.create({title: 'Lộ trình mới', description: ''});
+    expect(path.courses).toEqual([]);
+    await expectApiError(
+      learningPathsApi.setCourses(path.id, ['c-cx-journey']),
+      400,
+      'validation_error',
+    );
+    const filled = await learningPathsApi.setCourses(path.id, ['c-cx-welcome', 'c-cx-101']);
+    expect(filled.courses.map(course => [course.id, course.status])).toEqual([
+      ['c-cx-welcome', 'draft'],
+      ['c-cx-101', 'published'],
+    ]);
+    // Courses of other admins already in a path stay and can be reordered.
+    const foundation = await learningPathsApi.setCourses('lp-cx-foundation', [
+      'c-cx-voc',
+      'c-cx-101',
+      'c-cx-journey',
+    ]);
+    expect(foundation.courses.map(course => course.id)).toEqual([
+      'c-cx-voc',
+      'c-cx-101',
+      'c-cx-journey',
+    ]);
+    await learningPathsApi.remove(path.id);
+    await expectApiError(learningPathsApi.get(path.id), 404, 'learning_path_not_found');
   });
 });
 

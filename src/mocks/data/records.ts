@@ -1,10 +1,6 @@
 /** In-memory records of the mock backend (server-side shapes, not API responses). */
-import type {
-  LessonKind,
-  SurveyAnswer,
-  SurveyQuestion,
-  VideoState,
-} from '@/features/learner/model/types';
+import type {ScormPackageState, VideoAssetState} from '@/features/admin-catalog/model/types';
+import type {LessonKind, SurveyAnswer, SurveyQuestion} from '@/features/learner/model/types';
 import type {ScormVersion} from '@/lib/scorm/runtime';
 import type {LearningStatus} from '@/shared/model/learningStatus';
 
@@ -54,12 +50,19 @@ export interface LessonRecord {
   title: string;
   kind: LessonKind;
   order: number;
-  /** kind `video`: the encoded stream (all mock videos share one demo HLS stream). */
-  video?: {state: VideoState; duration_seconds: number; playlist_url: string; poster_url: string};
-  /** kind `scorm`: package version and entry file (one demo package). */
-  scorm?: {version: ScormVersion; entry_url: string};
+  /** kind `video`: the uploaded video (`db.videos`); missing until one is attached. */
+  video_id?: string;
+  /** kind `scorm`: the uploaded package (`db.scormPackages`). */
+  scorm_package_id?: string;
   /** kind `survey`: the questions. */
   survey?: {description: string; questions: SurveyQuestion[]};
+}
+
+export interface ModuleRecord {
+  id: string;
+  title: string;
+  order: number;
+  lessons: LessonRecord[];
 }
 
 export interface CourseRecord {
@@ -67,8 +70,45 @@ export interface CourseRecord {
   title: string;
   description: string;
   thumbnail_url: string | null;
-  published_at: string;
-  modules: {id: string; title: string; order: number; lessons: LessonRecord[]}[];
+  /** null = draft: hidden from learners. */
+  published_at: string | null;
+  created_at: string;
+  updated_at: string;
+  modules: ModuleRecord[];
+}
+
+/**
+ * An uploaded video (proposed catalog API). Every mock video plays one demo HLS stream; the
+ * state moves from `processing` to `ready` at `settles_at` (none = stays as it is).
+ */
+export interface VideoRecord {
+  id: string;
+  original_name: string;
+  size_bytes: number;
+  state: VideoAssetState;
+  duration_seconds: number;
+  playlist_url: string;
+  poster_url: string;
+  error: string | null;
+  uploaded_by: string;
+  created_at: string;
+  settles_at?: number;
+}
+
+/** An uploaded SCORM package; `validating` ends at `settles_at` with `outcome`. */
+export interface ScormPackageRecord {
+  id: string;
+  original_name: string;
+  size_bytes: number;
+  state: ScormPackageState;
+  version: ScormVersion | null;
+  /** Mock: every package runs one demo package. */
+  entry_url: string;
+  error: string | null;
+  uploaded_by: string;
+  created_at: string;
+  settles_at?: number;
+  outcome?: {version: ScormVersion | null; error: string | null};
 }
 
 export interface AssignmentRecord {
@@ -84,6 +124,7 @@ export interface LearningPathRecord {
   description: string;
   cover_url: string | null;
   course_ids: string[];
+  updated_at: string;
 }
 
 /** One learner's progress in one lesson. Course progress is derived from these. */
@@ -170,6 +211,8 @@ export interface MockDatabase {
   memberships: MembershipRecord[];
   topics: TopicRecord[];
   courses: CourseRecord[];
+  videos: VideoRecord[];
+  scormPackages: ScormPackageRecord[];
   assignments: AssignmentRecord[];
   learningPaths: LearningPathRecord[];
   lessonProgress: LessonProgressRecord[];

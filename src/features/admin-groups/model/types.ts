@@ -27,7 +27,8 @@ export type GroupCourse = {
   title: string;
   description: string;
   thumbnail_url: string | null;
-  published_at: string;
+  /** null = draft (proposed catalog API). */
+  published_at: string | null;
   topics: Topic[];
   assigned_at: string;
 };

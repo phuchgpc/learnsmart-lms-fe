@@ -13,6 +13,9 @@ import type {
  * so the admin dashboard and reports have numbers to show.
  */
 
+/** Length of the demo stream every seed video plays (public/mock/media). */
+const VIDEO_SECONDS = 21;
+
 /**
  * Lesson progress matching a course percentage: the first lessons done, the next one started
  * (a started video stopped at 8 s). A survey has no "started" state: it is done or untouched.
@@ -29,8 +32,9 @@ export function courseProgress(
   const touched = percent < 100 && next && next.kind !== 'survey' ? done + 1 : done;
   return lessons.slice(0, touched).map((lesson, index) => {
     const isDone = index < done;
-    const duration = lesson.video?.duration_seconds ?? 0;
-    const position = lesson.video && !isDone ? 8 : 0;
+    const isVideo = lesson.kind === 'video';
+    const duration = isVideo ? VIDEO_SECONDS : 0;
+    const position = isVideo && !isDone ? 8 : 0;
     return {
       user_id: userId,
       lesson_id: lesson.id,

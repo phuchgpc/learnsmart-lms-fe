@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {
   CheckboxList,
   CheckboxListItem,
@@ -120,8 +121,20 @@ export function FormTextAreaField<T extends FieldValues>({
 export interface ChoiceOption {
   value: string;
   label: string;
-  /** Checkbox lists: a line of explanation under the label (shown in full). */
+  /** A line of explanation under the label (shown in full). */
   description?: string;
+  /** Radio lists: before the control, e.g. an icon for the kind of thing chosen. */
+  startContent?: ReactNode;
+}
+
+function choiceDescription(option: ChoiceOption) {
+  return (
+    option.description && (
+      <Text type="supporting" color="secondary">
+        {option.description}
+      </Text>
+    )
+  );
 }
 
 export type FormRadioListFieldProps<T extends FieldValues> = FieldBinding<T> &
@@ -147,7 +160,14 @@ export function FormRadioListField<T extends FieldValues>({
           status={toFieldStatus(fieldState.error)}
         >
           {options.map(option => (
-            <RadioListItem key={option.value} value={option.value} label={option.label} />
+            <RadioListItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              description={choiceDescription(option)}
+              startContent={option.startContent}
+              align="first-line"
+            />
           ))}
         </RadioList>
       )}
@@ -186,13 +206,7 @@ export function FormCheckboxListField<T extends FieldValues>({
               key={option.value}
               value={option.value}
               label={option.label}
-              description={
-                option.description && (
-                  <Text type="supporting" color="secondary">
-                    {option.description}
-                  </Text>
-                )
-              }
+              description={choiceDescription(option)}
               align="first-line"
             />
           ))}

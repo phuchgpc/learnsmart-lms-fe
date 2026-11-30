@@ -21,6 +21,7 @@ import {
 } from '@/lib/scorm/time';
 import type {LessonProgressRecord, LessonRecord, ScormAttemptRecord} from '../data/records';
 import {commit, db, findUser} from '../db';
+import {scormPackageOf, videoOf} from '../lib/assets';
 import {apiError, apiPath, nowIso, permissionDenied, readJson, validationError} from '../lib/http';
 import {
   courseOfLesson,
@@ -57,8 +58,9 @@ function toProgress(record: LessonProgressRecord | undefined): LessonProgress {
 
 function toDetail(userId: string, courseId: string, lesson: LessonRecord): LessonDetail {
   const progress = toProgress(lessonProgressOf(userId, lesson.id));
-  const video = lesson.video;
+  const video = videoOf(lesson);
   const isReady = video?.state === 'ready';
+  const pkg = scormPackageOf(lesson);
   return {
     id: lesson.id,
     course_id: courseId,
@@ -68,14 +70,15 @@ function toDetail(userId: string, courseId: string, lesson: LessonRecord): Lesso
     percent: progress.percent,
     video: video
       ? {
-          state: video.state,
+          // An upload still in progress looks like encoding to learners.
+          state: video.state === 'uploading' ? 'processing' : video.state,
           duration_seconds: isReady ? video.duration_seconds : null,
           playlist_url: isReady ? video.playlist_url : null,
           poster_url: video.poster_url,
           position_seconds: progress.position_seconds,
         }
       : null,
-    scorm: lesson.scorm ? {version: lesson.scorm.version} : null,
+    scorm: pkg?.version ? {version: pkg.version} : null,
     survey: lesson.survey
       ? {...lesson.survey, response: surveyResponseOf(userId, lesson.id)}
       : null,
@@ -132,11 +135,11 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
-      const video = found.lesson.video;
-      if (!video) {
+      const video = videoOf(found.lesson);
+      if (found.lesson.kind !== 'video') {
         return apiError(400, 'lesson_not_video', 'Bài học này không phải video.');
       }
-      if (video.state !== 'ready') {
+      if (video?.state !== 'ready') {
         return apiError(409, 'video_not_ready', 'Video đang được xử lý.');
       }
 
@@ -178,8 +181,13 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
-      const scorm = found.lesson.scorm;
-      if (!scorm) return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
+      if (found.lesson.kind !== 'scorm') {
+        return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
+      }
+      const scorm = scormPackageOf(found.lesson);
+      if (scorm?.state !== 'ready' || !scorm.version) {
+        return apiError(409, 'scorm_not_ready', 'Gói SCORM của bài học chưa sẵn sàng.');
+      }
 
       let attempt = db.scormAttempts.find(
         candidate => candidate.user_id === user.id && candidate.lesson_id === found.lesson.id,
@@ -221,7 +229,8 @@ export const lessonHandlers = [
     const attempt = attemptFor(request, String(params.attemptId));
     const lesson = attempt && lessonOfAttempt(attempt);
     const learner = attempt && findUser(attempt.user_id);
-    if (!attempt || !lesson?.scorm || !learner) return invalidAttempt();
+    const pkg = lesson && scormPackageOf(lesson);
+    if (!attempt || !pkg || !learner) return invalidAttempt();
 
     const {cmi, version} = attempt;
     const suspended =
@@ -230,7 +239,7 @@ export const lessonHandlers = [
     const state: ScormAttemptState = {
       attempt_id: attempt.id,
       version,
-      entry_url: lesson.scorm.entry_url,
+      entry_url: pkg.entry_url,
       learner: {id: learner.id, name: learner.full_name},
       entry: suspended ? 'resume' : 'ab-initio',
       total_time:

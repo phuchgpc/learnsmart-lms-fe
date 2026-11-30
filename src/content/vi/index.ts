@@ -1,5 +1,6 @@
 import {admin} from './admin';
 import {auth} from './auth';
+import {catalog} from './catalog';
 import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
@@ -18,6 +19,7 @@ export const content = {
   auth,
   learner,
   admin,
+  catalog,
   reports,
   staff,
   scormPlayer,
