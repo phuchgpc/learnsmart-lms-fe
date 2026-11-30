@@ -6,6 +6,7 @@ import {setupServer} from 'msw/node';
 import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest';
 import {reportsApi} from '@/features/admin-dashboard/api/reportsApi';
 import {groupsApi} from '@/features/admin-groups/api/groupsApi';
+import {staffApi} from '@/features/admin-staff/api/staffApi';
 import {libraryApi} from '@/features/admin-library/api/libraryApi';
 import {learnersApi} from '@/features/admin-users/api/learnersApi';
 import {authApi} from '@/features/auth/api/authApi';
@@ -505,6 +506,107 @@ describe('dashboard & reports (phase 3, proposed)', () => {
       404,
       'survey_not_found',
     );
+  });
+});
+
+describe('staff & module permissions (proposed)', () => {
+  const groupAdminOf = async (groupId: string) =>
+    (await staffApi.scopeOptions()).groups.find(group => group.id === groupId)?.admin?.id ?? null;
+
+  it('lists staff for the master admin only; /me carries the new roles', async () => {
+    await signIn('master@example.com');
+    expect((await authApi.me()).roles).toEqual(['master_admin']);
+    const all = await staffApi.list({});
+    expect(all.results.map(member => [member.full_name, member.status])).toEqual([
+      ['Bùi Quốc Huy', 'locked'],
+      ['Đặng Thu Trang', 'active'],
+      ['Đỗ Ngọc Hà', 'pending'],
+      ['Trần Văn Quản Lý', 'active'],
+    ]);
+    const groupAdmins = await staffApi.list({module: 'groups'});
+    expect(groupAdmins.results.map(member => member.id)).toEqual(['u-groupadmin']);
+    expect(groupAdmins.results[0]?.groups.map(group => group.name)).toEqual(['Lớp A', 'Lớp B']);
+    const [trang] = (await staffApi.list({search: 'TRANG', status: 'active'})).results;
+    expect(trang?.courses.map(course => course.id).sort()).toEqual(['c-cx-101', 'c-cx-complaints']);
+
+    await signIn('trang.dang@example.com');
+    expect((await authApi.me()).roles).toEqual(['course_admin']);
+    await expectApiError(staffApi.list({}), 403, 'permission_denied');
+    await signIn('groupadmin@example.com');
+    await expectApiError(staffApi.scopeOptions(), 403, 'permission_denied');
+    await expectApiError(signIn('huy.bui@example.com'), 400, 'invalid_grant');
+  });
+
+  it('adds staff: new emails are invited, existing accounts keep their name', async () => {
+    await signIn('master@example.com');
+    const created = await staffApi.add({
+      email: 'Moi.Staff@Example.com',
+      full_name: 'Lê Thị Mới',
+      group_ids: [],
+      course_ids: ['c-cx-voc'],
+    });
+    expect(created).toMatchObject({email: 'moi.staff@example.com', status: 'pending'});
+    expect(outbox.map(mail => mail.to)).toEqual(['moi.staff@example.com']);
+
+    const learner = await staffApi.add({
+      email: 'an.nguyen@example.com',
+      full_name: 'Tên khác',
+      group_ids: [],
+      course_ids: ['c-cx-101'],
+    });
+    expect(learner).toMatchObject({full_name: 'Nguyễn Văn An', status: 'active'});
+    expect(outbox).toHaveLength(1);
+
+    await expectApiError(
+      staffApi.add({
+        email: 'an.nguyen@example.com',
+        full_name: 'An',
+        group_ids: [],
+        course_ids: ['c-cx-voc'],
+      }),
+      409,
+      'already_staff',
+    );
+    const error = await expectApiError(
+      staffApi.add({email: 'x@example.com', full_name: 'X', group_ids: [], course_ids: []}),
+      400,
+      'validation_error',
+    );
+    expect(error.fields.permissions).toBeTruthy();
+  });
+
+  it('moves a group to its new admin, frees groups on removal', async () => {
+    await signIn('master@example.com');
+    const trang = await staffApi.setPermissions('u-trang', {
+      group_ids: ['g-lop-b'],
+      course_ids: ['c-cx-101'],
+    });
+    expect(trang.groups.map(group => group.id)).toEqual(['g-lop-b']);
+    expect((await staffApi.get('u-groupadmin')).groups.map(group => group.id)).toEqual(['g-lop-a']);
+    expect(await groupAdminOf('g-lop-b')).toBe('u-trang');
+
+    await signIn('trang.dang@example.com');
+    expect((await authApi.me()).roles).toEqual(['group_admin', 'course_admin', 'learner']);
+
+    await signIn('master@example.com');
+    await staffApi.remove('u-trang');
+    expect(await groupAdminOf('g-lop-b')).toBeNull();
+    await expectApiError(staffApi.get('u-trang'), 404, 'staff_not_found');
+    await expectApiError(staffApi.get('u-master'), 404, 'staff_not_found');
+  });
+
+  it('locks and unlocks accounts; resends only to pending, unlocked members', async () => {
+    await signIn('master@example.com');
+    await staffApi.lock('u-trang');
+    await expectApiError(signIn('trang.dang@example.com'), 400, 'invalid_grant');
+    await signIn('master@example.com');
+    await staffApi.unlock('u-trang');
+    await expectApiError(staffApi.resendInvitation('u-trang'), 409, 'already_activated');
+    await staffApi.resendInvitation('u-ha');
+    expect(outbox.map(mail => mail.to)).toEqual(['ha.do@example.com']);
+    await staffApi.lock('u-ha');
+    await expectApiError(staffApi.resendInvitation('u-ha'), 409, 'account_locked');
+    await signIn('trang.dang@example.com');
   });
 });
 

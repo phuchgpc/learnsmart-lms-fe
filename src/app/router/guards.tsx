@@ -3,7 +3,7 @@ import {Navigate, Outlet, useLocation, type Location} from 'react-router';
 import {useAuth, usePermissions} from '@/features/auth';
 import {LoadingState} from '@/shared/components/LoadingState';
 import {ForbiddenPage} from '../pages/ForbiddenPage';
-import {homePathFor} from './homePath';
+import {adminHomePathFor, homePathFor} from './homePath';
 import {paths} from './paths';
 import {useRouteHandles} from './routeHandle';
 
@@ -35,9 +35,15 @@ export function RequireAuth({fallback = FULL_PAGE_LOADING}: GuardProps) {
   const isAllowed = handles.every(handle => can(handle.requires));
   if (!isAllowed) {
     const home = homePathFor(user);
-    // "/" belongs to learners; staff landing there go to their own home.
-    if (location.pathname === paths.home && home !== paths.home)
-      return <Navigate to={home} replace />;
+    // An area's root sends users to the part of it they may open: "/" (learners) to the
+    // admin home of staff, "/admin" (dashboard) to the first admin page the user has.
+    const areaHome =
+      location.pathname === paths.home
+        ? home
+        : location.pathname === paths.admin.root
+          ? adminHomePathFor(user)
+          : null;
+    if (areaHome && areaHome !== location.pathname) return <Navigate to={areaHome} replace />;
     return <ForbiddenPage homeHref={home} />;
   }
   return <Outlet />;

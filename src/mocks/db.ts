@@ -1,4 +1,5 @@
 import {createSeed} from './data/seed';
+import type {UserRole} from '@/features/auth/model/types';
 import type {GroupRecord, MockDatabase, UserRecord} from './data/records';
 
 /**
@@ -7,7 +8,7 @@ import type {GroupRecord, MockDatabase, UserRecord} from './data/records';
  * restores the seed.
  */
 /** Bump when the seed changes so open tabs drop stale saved data. */
-const STORAGE_KEY = 'learnsmart.mock-db.v6';
+const STORAGE_KEY = 'learnsmart.mock-db.v7';
 
 function storage(): Storage | null {
   try {
@@ -80,11 +81,14 @@ export function canSeeGroup(group: GroupRecord, userId: string): boolean {
   return Boolean(m && !m.blocked);
 }
 
-export function rolesOf(user: UserRecord): ('learner' | 'group_admin')[] {
+/** SPA roles (integration doc §6.1 + proposed `course_admin`, `master_admin`). */
+export function rolesOf(user: UserRecord): UserRole[] {
   if (user.is_staff) return [];
-  const roles: ('learner' | 'group_admin')[] = [];
+  const roles: UserRole[] = [];
+  if (user.is_master_admin) roles.push('master_admin');
   const isAdmin = db.groups.some(group => group.admin_id === user.id);
   if (isAdmin) roles.push('group_admin');
+  if (db.courseAdmins.some(row => row.user_id === user.id)) roles.push('course_admin');
   if (isAdmin || db.memberships.some(m => m.user_id === user.id)) roles.push('learner');
   return roles;
 }

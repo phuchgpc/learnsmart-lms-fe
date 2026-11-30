@@ -10,10 +10,11 @@ import {lessonHandlers} from './lessons';
 import {libraryHandlers} from './library';
 import {oauthHandlers} from './oauth';
 import {reportHandlers} from './reports';
+import {staffHandlers} from './staff';
 import {surveyHandlers} from './surveys';
 
 /**
- * Every endpoint of docs/LMS-frontend-integration.md (+ the proposed phase 2–3 API),
+ * Every endpoint of docs/LMS-frontend-integration.md (+ the proposed phase 2–3 and staff API),
  * answered in the browser.
  * Order matters: the first matching handler wins; a handler that returns nothing falls through.
  */
@@ -32,6 +33,7 @@ export const handlers = [
   ...learnerManagementHandlers,
   ...libraryHandlers,
   ...reportHandlers,
+  ...staffHandlers,
   // Anything else on the backend host: make the gap obvious instead of hitting the network.
   http.all(`${env.apiUrl}/*`, ({request}) =>
     apiError(

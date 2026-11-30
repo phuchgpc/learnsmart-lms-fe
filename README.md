@@ -35,6 +35,8 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 | `binh.tran@example.com`  | Learner — Lớp A and Lớp B                       |
 | `chi.le@example.com`     | Learner blocked in Lớp A                        |
 | `dung.pham@example.com`  | No password yet (pending) — invitation flow     |
+| `master@example.com`     | Master admin — staff and permissions (proposed) |
+| `trang.dang@example.com` | Staff — course admin of 2 courses (proposed)    |
 | `admin@example.com`      | Super admin (Django Admin only, no SPA access)  |
 
 - Catalogue: customer experience (CX) courses in 3 learning paths + 1 standalone course.
@@ -56,6 +58,10 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 - Dashboard and reports (phase 3, proposed API): the 22 generated learners of Lớp A have
   deterministic progress, survey answers and certificates, so `groupadmin` sees real numbers on
   `/admin` (all groups or one), per course, per learner and per survey (CSV export).
+- Staff and permissions (proposed API): `master` manages staff on `/admin/staff` — invite,
+  grant modules (groups: one admin per group, so a group moves to its new admin; courses),
+  lock, remove. Staff list: `groupadmin`, `trang.dang`, `ha.do` (pending), `huy.bui` (locked).
+  Course admins land on the course pages, which are placeholders for now.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

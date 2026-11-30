@@ -18,7 +18,7 @@ export const common = {
   },
   areas: {
     toLearning: 'Trang học tập',
-    toAdmin: 'Trang quản lý nhóm',
+    toAdmin: 'Trang quản trị',
   },
   sideNav: {
     collapse: 'Thu gọn thanh bên',
@@ -39,5 +39,7 @@ export const common = {
   roles: {
     learner: 'Học viên',
     group_admin: 'Quản lý nhóm',
+    course_admin: 'Quản lý khoá học',
+    master_admin: 'Master admin',
   },
 } as const;

@@ -1,9 +1,10 @@
 /**
  * Auth domain (integration doc §6).
  * Roles: `learner`, and `group_admin` ("giáo viên chủ nhiệm", usually also a learner).
- * Super admins (`is_staff`) work in Django Admin, not in this SPA.
+ * Proposed (docs/staff-api-de-xuat.md): `course_admin` ("giáo viên bộ môn") and
+ * `master_admin` (manages staff). Super admins (`is_staff`) work in Django Admin, not here.
  */
-export type UserRole = 'learner' | 'group_admin';
+export type UserRole = 'learner' | 'group_admin' | 'course_admin' | 'master_admin';
 
 export interface GroupRef {
   id: string;

@@ -44,7 +44,7 @@ export function adminNavGroups(groups: readonly {id: string; name: string}[]): N
   };
 }
 
-/** Super-admin areas: hidden until the backend grants them to an SPA role. */
+/** Course admin and master admin areas (proposed roles `course_admin`, `master_admin`). */
 export const adminNavCatalog: NavSectionConfig[] = [
   {
     key: 'learning',

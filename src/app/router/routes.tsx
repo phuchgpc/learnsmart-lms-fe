@@ -26,7 +26,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, reports, errors} = content;
+const {auth, learner, admin, reports, staff, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -205,8 +205,13 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.admin.staff,
-                handle: handle({title: admin.staff.pageTitle, requires: 'staff.manage'}),
+                handle: handle({title: staff.pageTitle, requires: 'staff.manage'}),
                 ...page(() => import('@/features/admin-staff/pages/StaffPage')),
+              },
+              {
+                path: patterns.admin.staffMember,
+                handle: handle({title: staff.detail.pageTitle, requires: 'staff.manage'}),
+                ...page(() => import('@/features/admin-staff/pages/StaffMemberPage')),
               },
               {
                 path: patterns.admin.changePassword,

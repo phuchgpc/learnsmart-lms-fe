@@ -3,14 +3,33 @@ import {
   CheckboxListItem,
   type CheckboxListProps,
 } from '@astryxdesign/core/CheckboxList';
+import {
+  MultiSelector,
+  type MultiSelectorOptionType,
+  type MultiSelectorProps,
+} from '@astryxdesign/core/MultiSelector';
 import {RadioList, RadioListItem, type RadioListProps} from '@astryxdesign/core/RadioList';
+import {Text} from '@astryxdesign/core/Text';
 import {TextArea, type TextAreaProps} from '@astryxdesign/core/TextArea';
 import {TextInput, type TextInputProps} from '@astryxdesign/core/TextInput';
-import {Controller, type Control, type FieldValues, type Path} from 'react-hook-form';
+import {
+  Controller,
+  type Control,
+  type FieldError,
+  type FieldValues,
+  type Path,
+} from 'react-hook-form';
 import {toFieldStatus} from './fieldStatus';
 import {PasswordInput, type PasswordInputProps} from './PasswordInput';
 
 type BoundProps = 'value' | 'onChange' | 'status' | 'htmlName' | 'ref';
+
+/** The field's error, else an optional warning. */
+function withWarning(error: FieldError | undefined, warning: string | undefined) {
+  return (
+    toFieldStatus(error) ?? (warning ? {type: 'warning' as const, message: warning} : undefined)
+  );
+}
 
 interface FieldBinding<T extends FieldValues> {
   control: Control<T>;
@@ -101,6 +120,8 @@ export function FormTextAreaField<T extends FieldValues>({
 export interface ChoiceOption {
   value: string;
   label: string;
+  /** Checkbox lists: a line of explanation under the label (shown in full). */
+  description?: string;
 }
 
 export type FormRadioListFieldProps<T extends FieldValues> = FieldBinding<T> &
@@ -137,6 +158,8 @@ export function FormRadioListField<T extends FieldValues>({
 export type FormCheckboxListFieldProps<T extends FieldValues> = FieldBinding<T> &
   Omit<CheckboxListProps, BoundProps | 'children' | 'changeAction'> & {
     options: readonly ChoiceOption[];
+    /** Shown when the field has no error (e.g. a side effect of the selection). */
+    warning?: string;
   };
 
 /** Astryx CheckboxList (several choices) bound to react-hook-form; the value is an array. */
@@ -144,6 +167,7 @@ export function FormCheckboxListField<T extends FieldValues>({
   control,
   name,
   options,
+  warning,
   ...listProps
 }: FormCheckboxListFieldProps<T>) {
   return (
@@ -155,12 +179,55 @@ export function FormCheckboxListField<T extends FieldValues>({
           {...listProps}
           value={field.value ?? []}
           onChange={field.onChange}
-          status={toFieldStatus(fieldState.error)}
+          status={withWarning(fieldState.error, warning)}
         >
           {options.map(option => (
-            <CheckboxListItem key={option.value} value={option.value} label={option.label} />
+            <CheckboxListItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              description={
+                option.description && (
+                  <Text type="supporting" color="secondary">
+                    {option.description}
+                  </Text>
+                )
+              }
+              align="first-line"
+            />
           ))}
         </CheckboxList>
+      )}
+    />
+  );
+}
+
+export type FormMultiSelectorFieldProps<T extends FieldValues> = FieldBinding<T> &
+  Omit<MultiSelectorProps, BoundProps | 'options' | 'changeAction'> & {
+    options: MultiSelectorOptionType[];
+    /** Shown when the field has no error (e.g. a side effect of the selection). */
+    warning?: string;
+  };
+
+/** Astryx MultiSelector bound to react-hook-form; the value is an array of option values. */
+export function FormMultiSelectorField<T extends FieldValues>({
+  control,
+  name,
+  warning,
+  ...selectorProps
+}: FormMultiSelectorFieldProps<T>) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({field, fieldState}) => (
+        <MultiSelector
+          {...selectorProps}
+          htmlName={field.name}
+          value={field.value ?? []}
+          onChange={field.onChange}
+          status={withWarning(fieldState.error, warning)}
+        />
       )}
     />
   );

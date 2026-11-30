@@ -52,9 +52,14 @@ export function authenticatedUser(request: Request): UserRecord | null {
 
 type Info<Params extends PathParams> = Parameters<HttpResponseResolver<Params>>[0];
 
+/** A handler that receives the signed-in user. */
+export type UserResolver<Params extends PathParams> = (
+  info: Info<Params> & {user: UserRecord},
+) => ReturnType<HttpResponseResolver<Params>>;
+
 /** Resolver that requires a valid Bearer token and receives the user. */
 export function withUser<Params extends PathParams = PathParams>(
-  resolver: (info: Info<Params> & {user: UserRecord}) => ReturnType<HttpResponseResolver<Params>>,
+  resolver: UserResolver<Params>,
 ): HttpResponseResolver<Params> {
   return info => {
     const user = authenticatedUser(info.request);

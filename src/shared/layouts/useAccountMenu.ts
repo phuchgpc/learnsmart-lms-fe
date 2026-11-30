@@ -1,5 +1,6 @@
 import {useCallback} from 'react';
 import {ArrowLeftRight} from 'lucide-react';
+import {adminHomePathFor} from '@/app/router/homePath';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {useAuth, usePermissions} from '@/features/auth';
@@ -7,9 +8,9 @@ import type {UserMenuProps} from '@/shared/components';
 
 type Area = 'learner' | 'admin';
 
-const AREAS = {
-  learner: {changePassword: paths.changePassword, home: paths.home},
-  admin: {changePassword: paths.admin.changePassword, home: paths.admin.groups},
+const CHANGE_PASSWORD = {
+  learner: paths.changePassword,
+  admin: paths.admin.changePassword,
 } as const;
 
 /**
@@ -26,20 +27,23 @@ export function useAccountMenu(area: Area): UserMenuProps | null {
   if (!user) return null;
 
   const other: Area = area === 'admin' ? 'learner' : 'admin';
-  const canSwitch = can('learn') && can('admin.access');
+  const otherHome = other === 'admin' ? adminHomePathFor(user) : paths.home;
+  const canSwitch = can('learn') && can('admin.access') && otherHome !== null;
 
   return {
     fullName: user.fullName,
     email: user.email,
     avatarUrl: user.avatarUrl ?? undefined,
-    changePasswordHref: AREAS[area].changePassword,
-    switchArea: canSwitch
-      ? {
-          label: other === 'admin' ? content.common.areas.toAdmin : content.common.areas.toLearning,
-          href: AREAS[other].home,
-          icon: ArrowLeftRight,
-        }
-      : undefined,
+    changePasswordHref: CHANGE_PASSWORD[area],
+    switchArea:
+      canSwitch && otherHome
+        ? {
+            label:
+              other === 'admin' ? content.common.areas.toAdmin : content.common.areas.toLearning,
+            href: otherHome,
+            icon: ArrowLeftRight,
+          }
+        : undefined,
     onLogout,
   };
 }

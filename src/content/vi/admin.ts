@@ -11,7 +11,7 @@ export const admin = {
     allGroups: 'Tất cả nhóm',
     learningPaths: 'Learning path',
     courses: 'Khoá học',
-    staff: 'Staff & phân quyền',
+    staff: 'Staff và phân quyền',
   },
   groups: {
     pageTitle: 'Nhóm của tôi',
@@ -288,9 +288,5 @@ export const admin = {
   courseEditor: {
     pageTitle: 'Chỉnh sửa khoá học',
     description: 'Cấu trúc phần học → bài học (video, SCORM, khảo sát) và mẫu chứng chỉ.',
-  },
-  staff: {
-    pageTitle: 'Staff & phân quyền',
-    description: 'Tạo tài khoản staff và cấp quyền theo module.',
   },
 } as const;

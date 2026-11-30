@@ -28,6 +28,7 @@ export const patterns = {
     courses: '/admin/courses',
     course: '/admin/courses/:courseId',
     staff: '/admin/staff',
+    staffMember: '/admin/staff/:staffId',
     changePassword: '/admin/account/password',
   },
 } as const;
@@ -66,6 +67,7 @@ export const paths = {
     courses: patterns.admin.courses,
     course: (courseId: string) => `/admin/courses/${enc(courseId)}`,
     staff: patterns.admin.staff,
+    staffMember: (staffId: string) => `/admin/staff/${enc(staffId)}`,
     changePassword: patterns.admin.changePassword,
   },
 } as const;

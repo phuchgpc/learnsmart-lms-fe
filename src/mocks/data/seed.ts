@@ -25,6 +25,8 @@ export const SEED_ACCOUNTS = [
   {email: 'binh.tran@example.com', note: 'Học viên — Lớp A và Lớp B'},
   {email: 'chi.le@example.com', note: 'Học viên bị khoá ở Lớp A'},
   {email: 'dung.pham@example.com', note: 'Chưa đặt mật khẩu (pending) — thử lời mời'},
+  {email: 'master@example.com', note: 'Master admin — quản lý staff và phân quyền'},
+  {email: 'trang.dang@example.com', note: 'Staff — quản lý 2 khoá học'},
   {email: 'admin@example.com', note: 'Super admin (chỉ Django Admin, không dùng SPA)'},
 ] as const;
 
@@ -115,6 +117,24 @@ const users: UserRecord[] = [
   user('u-binh', 'binh.tran@example.com', 'Trần Thị Bình', {last_login: '2026-11-23T08:00:00Z'}),
   user('u-chi', 'chi.le@example.com', 'Lê Minh Chi'),
   user('u-dung', 'dung.pham@example.com', 'Phạm Quốc Dũng', {password: null}),
+  // Staff and master admin (proposed staff API)
+  user('u-master', 'master@example.com', 'Vũ Thanh Tùng', {
+    is_master_admin: true,
+    last_login: '2026-11-29T01:30:00Z',
+  }),
+  user('u-trang', 'trang.dang@example.com', 'Đặng Thu Trang', {
+    created_at: '2026-10-02T02:00:00Z',
+    last_login: '2026-11-28T07:45:00Z',
+  }),
+  user('u-ha', 'ha.do@example.com', 'Đỗ Ngọc Hà', {
+    created_at: '2026-11-26T03:00:00Z',
+    password: null,
+  }),
+  user('u-huy', 'huy.bui@example.com', 'Bùi Quốc Huy', {
+    created_at: '2026-10-10T02:00:00Z',
+    last_login: '2026-11-12T02:20:00Z',
+    is_active: false,
+  }),
   ...generatedLearners,
 ];
 
@@ -596,6 +616,18 @@ export function createSeed(): MockDatabase {
         'u-groupadmin',
         '2026-11-24T03:00:00Z',
       ),
+    ],
+    staff: [
+      {user_id: 'u-groupadmin', created_at: '2026-10-01T02:00:00Z'},
+      {user_id: 'u-trang', created_at: '2026-10-02T02:00:00Z'},
+      {user_id: 'u-huy', created_at: '2026-10-10T02:00:00Z'},
+      {user_id: 'u-ha', created_at: '2026-11-26T03:00:00Z'},
+    ],
+    courseAdmins: [
+      {user_id: 'u-trang', course_id: 'c-cx-101'},
+      {user_id: 'u-trang', course_id: 'c-cx-complaints'},
+      {user_id: 'u-huy', course_id: 'c-cx-journey'},
+      {user_id: 'u-ha', course_id: 'c-cx-standards'},
     ],
     emailLinks: [],
   };

@@ -1,11 +1,13 @@
 export {
   FormCheckboxListField,
+  FormMultiSelectorField,
   FormPasswordField,
   FormRadioListField,
   FormTextAreaField,
   FormTextField,
   type ChoiceOption,
   type FormCheckboxListFieldProps,
+  type FormMultiSelectorFieldProps,
   type FormPasswordFieldProps,
   type FormRadioListFieldProps,
   type FormTextAreaFieldProps,

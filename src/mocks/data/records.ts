@@ -14,8 +14,12 @@ export interface UserRecord {
   full_name: string;
   /** null = invited, no password yet (status `pending`). */
   password: string | null;
+  /** false = locked by an admin (cannot sign in). */
   is_active: boolean;
+  /** Django superuser: Django Admin only, not the SPA. */
   is_staff: boolean;
+  /** Master admin (SAD 5.7): manages staff in the SPA. Proposed role `master_admin`. */
+  is_master_admin?: boolean;
   avatar_url: string | null;
   created_at: string;
   last_login: string | null;
@@ -27,7 +31,8 @@ export interface GroupRecord {
   description: string;
   cover_url: string | null;
   seat_limit: number;
-  admin_id: string;
+  /** The group's one admin (a staff member); null after their rights are removed. */
+  admin_id: string | null;
   created_at: string;
 }
 
@@ -139,6 +144,18 @@ export interface LibraryRecord {
   blob_url?: string;
 }
 
+/** An account on the staff list (proposed staff API). Rights: groups.admin_id, courseAdmins. */
+export interface StaffRecord {
+  user_id: string;
+  created_at: string;
+}
+
+/** Course admin ("giáo viên bộ môn") of one course. */
+export interface CourseAdminRecord {
+  user_id: string;
+  course_id: string;
+}
+
 export interface EmailLinkRecord {
   kind: 'reset' | 'invitation';
   user_id: string;
@@ -160,5 +177,7 @@ export interface MockDatabase {
   surveyResponses: SurveyResponseRecord[];
   certificates: CertificateRecord[];
   library: LibraryRecord[];
+  staff: StaffRecord[];
+  courseAdmins: CourseAdminRecord[];
   emailLinks: EmailLinkRecord[];
 }

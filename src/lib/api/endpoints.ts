@@ -78,4 +78,13 @@ export const endpoints = {
     `/groups/${groupId}/surveys/${lessonId}/responses/`,
   groupSurveyExport: (groupId: Id, lessonId: Id) =>
     `/groups/${groupId}/surveys/${lessonId}/export/`,
+
+  // Master admin — staff and module permissions (proposed, docs/staff-api-de-xuat.md)
+  staff: '/staff/',
+  staffScopeOptions: '/staff/scope-options/',
+  staffMember: (userId: Id) => `/staff/${userId}/`,
+  staffPermissions: (userId: Id) => `/staff/${userId}/permissions/`,
+  staffLock: (userId: Id) => `/staff/${userId}/lock/`,
+  staffUnlock: (userId: Id) => `/staff/${userId}/unlock/`,
+  staffResendInvitation: (userId: Id) => `/staff/${userId}/resend-invitation/`,
 } as const;
