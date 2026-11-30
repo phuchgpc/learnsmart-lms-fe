@@ -30,6 +30,8 @@ export const patterns = {
     course: '/admin/courses/:courseId',
     courseSurvey: '/admin/courses/:courseId/surveys/:lessonId',
     resources: '/admin/resources',
+    certificates: '/admin/certificates',
+    certificateTemplate: '/admin/certificates/:courseId',
     staff: '/admin/staff',
     staffMember: '/admin/staff/:staffId',
     changePassword: '/admin/account/password',
@@ -73,6 +75,8 @@ export const paths = {
     courseSurvey: (courseId: string, lessonId: string) =>
       `/admin/courses/${enc(courseId)}/surveys/${enc(lessonId)}`,
     resources: patterns.admin.resources,
+    certificates: patterns.admin.certificates,
+    certificateTemplate: (courseId: string) => `/admin/certificates/${enc(courseId)}`,
     staff: patterns.admin.staff,
     staffMember: (staffId: string) => `/admin/staff/${enc(staffId)}`,
     changePassword: patterns.admin.changePassword,

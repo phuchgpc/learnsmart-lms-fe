@@ -104,6 +104,12 @@ export const endpoints = {
   catalogLearningPathCourses: (pathId: Id) => `/catalog/learning-paths/${pathId}/courses/`,
   catalogLearningPathCover: (pathId: Id) => `/catalog/learning-paths/${pathId}/cover/`,
   catalogResources: '/catalog/resources/',
+  // Master admin — certificate template per course (proposed, docs/catalog-api-de-xuat.md §7)
+  catalogCertificateTemplates: '/catalog/certificate-templates/',
+  catalogCertificateTemplate: (courseId: Id) =>
+    `/catalog/courses/${courseId}/certificate-template/`,
+  catalogCertificateTemplatePreview: (courseId: Id) =>
+    `/catalog/courses/${courseId}/certificate-template/preview/`,
   // Uploads: presigned multipart straight to R2 (SAD 5.4)
   videos: '/videos/',
   video: (videoId: Id) => `/videos/${videoId}/`,

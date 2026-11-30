@@ -12,6 +12,7 @@ export const admin = {
     learningPaths: 'Learning path',
     courses: 'Khoá học',
     resources: 'Thư viện tài nguyên',
+    certificates: 'Mẫu chứng chỉ',
     staff: 'Staff và phân quyền',
   },
   groups: {

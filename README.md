@@ -72,6 +72,11 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   all course admins — filter by kind, state and usage, watch a ready video, see the lessons
   using a file, upload ahead, delete unused files (uploader or `master`). The lesson dialog
   picks a ready file from the library instead of uploading it again.
+- Certificate templates (proposed API): `master` sets each course's template on
+  `/admin/certificates` — an A4 background (PNG / JPEG) and where the learner's name and the
+  completion date go (drag on the preview or use the sliders), then a sample PDF. Learners'
+  certificates are drawn from it. To try it, download the default background from the editor
+  and upload it back.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

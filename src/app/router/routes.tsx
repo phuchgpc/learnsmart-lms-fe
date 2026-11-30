@@ -26,7 +26,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, catalog, reports, staff, errors} = content;
+const {auth, learner, admin, catalog, certificates, reports, staff, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -217,6 +217,23 @@ export const routes: RouteObject[] = [
                 path: patterns.admin.resources,
                 handle: handle({title: catalog.resources.pageTitle, requires: 'content.upload'}),
                 ...page(() => import('@/features/admin-catalog/pages/ResourceLibraryPage')),
+              },
+              {
+                path: patterns.admin.certificates,
+                handle: handle({title: certificates.pageTitle, requires: 'certificates.manage'}),
+                ...page(
+                  () => import('@/features/admin-certificates/pages/CertificateTemplatesPage'),
+                ),
+              },
+              {
+                path: patterns.admin.certificateTemplate,
+                handle: handle({
+                  title: certificates.editor.pageTitle,
+                  requires: 'certificates.manage',
+                }),
+                ...page(
+                  () => import('@/features/admin-certificates/pages/CertificateTemplatePage'),
+                ),
               },
               {
                 path: patterns.admin.staff,

@@ -3,6 +3,7 @@ import type {Certificate, DownloadLink} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import {db} from '../db';
 import {renderCertificatePdf} from '../lib/certificatePdf';
+import {effectiveTemplate} from '../lib/certificateTemplates';
 import {apiError, apiPath, paginate, permissionDenied} from '../lib/http';
 import {isLearner} from '../lib/learning';
 import {withUser} from '../lib/session';
@@ -39,11 +40,15 @@ export const certificateHandlers = [
       if (!certificate) {
         return apiError(404, 'certificate_not_found', 'Không tìm thấy chứng chỉ.');
       }
+      const course = db.courses.find(c => c.id === certificate.course_id);
+      if (!course) {
+        return apiError(404, 'certificate_not_found', 'Không tìm thấy chứng chỉ.');
+      }
+      // Drawn from the course's current template (proposed catalog API §7).
       const pdf = await renderCertificatePdf({
+        template: await effectiveTemplate(course),
         learnerName: user.full_name,
-        courseTitle: db.courses.find(c => c.id === certificate.course_id)?.title ?? '',
         issuedAt: certificate.issued_at,
-        code: certificate.id.toUpperCase(),
       });
       const url = URL.createObjectURL(pdf);
       setTimeout(() => URL.revokeObjectURL(url), LINK_TTL_MS);

@@ -1,4 +1,5 @@
 import {
+  Award,
   BookOpen,
   LayoutDashboard,
   LayoutGrid,
@@ -78,6 +79,13 @@ export const adminNavCatalog: NavSectionConfig[] = [
         to: paths.admin.resources,
         icon: Library,
         requires: 'content.upload',
+      },
+      {
+        key: 'certificates',
+        label: copy.certificates,
+        to: paths.admin.certificates,
+        icon: Award,
+        requires: 'certificates.manage',
       },
     ],
   },

@@ -4,11 +4,12 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {EyeOff, FolderPlus, PencilLine, Send, Trash2} from 'lucide-react';
+import {Award, EyeOff, FolderPlus, PencilLine, Send, Trash2} from 'lucide-react';
 import {useNavigate, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
+import {usePermissions} from '@/features/auth/hooks/usePermissions';
 import {hasErrorCode} from '@/lib/api/errors';
 import {formatDate} from '@/lib/format/date';
 import {
@@ -36,6 +37,7 @@ export default function CourseEditorPage() {
   const navigate = useNavigate();
   const query = useCatalogCourse(courseId);
   const course = query.data;
+  const {can} = usePermissions();
   usePageTitle(course?.title);
   const actions = useCourseActions(course, {
     onRemoved: () => void navigate(paths.admin.courses),
@@ -118,6 +120,17 @@ export default function CourseEditorPage() {
                 icon: <AppIcon icon={PencilLine} />,
                 onClick: () => actions.run('editInfo'),
               },
+              // Master admins set the certificate template of each course (SAD 5.7).
+              ...(can('certificates.manage')
+                ? [
+                    {
+                      id: 'certificate',
+                      label: copy.courseActions.certificate,
+                      icon: <AppIcon icon={Award} />,
+                      href: paths.admin.certificateTemplate(course.id),
+                    },
+                  ]
+                : []),
               {
                 id: 'remove',
                 label: copy.courseActions.remove,

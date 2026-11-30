@@ -1,5 +1,6 @@
 /** In-memory records of the mock backend (server-side shapes, not API responses). */
 import type {ScormPackageState, VideoAssetState} from '@/features/admin-catalog/model/types';
+import type {CertificateFields, PageOrientation} from '@/features/admin-certificates/model/types';
 import type {LessonKind, SurveyAnswer, SurveyQuestion} from '@/features/learner/model/types';
 import type {ScormVersion} from '@/lib/scorm/runtime';
 import type {LearningStatus} from '@/shared/model/learningStatus';
@@ -171,6 +172,17 @@ export interface CertificateRecord {
   issued_at: string;
 }
 
+/** A course's own certificate template (none = the default template). */
+export interface CertificateTemplateRecord {
+  course_id: string;
+  /** Mock: a downscaled JPEG data URL, so it survives a reload. */
+  background_url: string;
+  orientation: PageOrientation;
+  fields: CertificateFields;
+  updated_at: string;
+  updated_by: string;
+}
+
 export interface LibraryRecord {
   id: string;
   group_id: string;
@@ -219,6 +231,7 @@ export interface MockDatabase {
   scormAttempts: ScormAttemptRecord[];
   surveyResponses: SurveyResponseRecord[];
   certificates: CertificateRecord[];
+  certificateTemplates: CertificateTemplateRecord[];
   library: LibraryRecord[];
   staff: StaffRecord[];
   courseAdmins: CourseAdminRecord[];

@@ -13,6 +13,7 @@ import {authApi} from '@/features/auth/api/authApi';
 import {catalogApi} from '@/features/admin-catalog/api/catalogApi';
 import {learningPathsApi} from '@/features/admin-catalog/api/learningPathsApi';
 import {resourcesApi} from '@/features/admin-catalog/api/resourcesApi';
+import {certificateTemplatesApi} from '@/features/admin-certificates/api/certificateTemplatesApi';
 import {
   UPLOAD_RULES,
   type MultipartUpload,
@@ -1053,6 +1054,88 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
 
     await signIn('groupadmin@example.com');
     await expectApiError(resourcesApi.list(), 403, 'permission_denied');
+  });
+});
+
+describe('certificate templates (proposed)', () => {
+  const image = (name = 'nen.png', type = 'image/png') =>
+    new File([new Uint8Array(4096)], name, {type});
+
+  it('master admins give a course its own template; certificates are drawn from it', async () => {
+    const templates = certificateTemplatesApi;
+    await signIn('master@example.com');
+    const all = await templates.list();
+    expect(all.count).toBe(10);
+    expect(all.results.every(row => row.is_default)).toBe(true);
+
+    const id = 'c-cx-101';
+    const initial = await templates.get(id);
+    expect(initial).toMatchObject({
+      course: {id, status: 'published'},
+      is_default: true,
+      orientation: 'landscape',
+      issued_count: 10,
+      updated_at: null,
+      updated_by: null,
+    });
+    const {fields} = initial;
+
+    // The default template is not edited in place: a background makes it the course's own.
+    const noBackground = await expectApiError(
+      templates.save(id, {fields}),
+      400,
+      'validation_error',
+    );
+    expect(noBackground.fields.background).toBeTruthy();
+    await expectApiError(
+      templates.save(id, {background: image('nen.gif', 'image/gif'), fields}),
+      400,
+      'validation_error',
+    );
+    const tooBig = {...fields, learner_name: {...fields.learner_name, font_size: 200}};
+    await expectApiError(
+      templates.save(id, {background: image(), fields: tooBig}),
+      400,
+      'validation_error',
+    );
+
+    const centred = {
+      ...fields,
+      completion_date: {
+        ...fields.completion_date,
+        x: 0.5,
+        align: 'center' as const,
+        format: 'long' as const,
+      },
+    };
+    const saved = await templates.save(id, {background: image(), fields: centred});
+    expect(saved).toMatchObject({
+      is_default: false,
+      fields: centred,
+      updated_by: {id: 'u-master', full_name: 'Vũ Thanh Tùng'},
+    });
+    // Fields alone keep the background.
+    const moved = await templates.save(id, {
+      fields: {...centred, learner_name: {...centred.learner_name, y: 0.5}},
+    });
+    expect(moved.background_url).toBe(saved.background_url);
+    expect(moved.fields.learner_name.y).toBe(0.5);
+    const custom = await templates.list({template: 'custom'});
+    expect(custom.results.map(row => [row.course_id, row.issued_count])).toEqual([[id, 10]]);
+    expect(await templates.preview(id)).toMatchObject({url: expect.any(String)});
+
+    await signIn('an.nguyen@example.com');
+    const link = await learnerApi.getCertificateDownload('cert-an-101');
+    expect(link.url).toBeTruthy();
+
+    await signIn('master@example.com');
+    await templates.reset(id);
+    expect((await templates.get(id)).is_default).toBe(true);
+    await expectApiError(templates.get('c-missing'), 404, 'course_not_found');
+
+    await signIn('trang.dang@example.com');
+    await expectApiError(templates.list(), 403, 'permission_denied');
+    await expectApiError(templates.get(id), 403, 'permission_denied');
   });
 });
 

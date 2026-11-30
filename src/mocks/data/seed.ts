@@ -713,6 +713,7 @@ export function createSeed(): MockDatabase {
       },
       ...generated.certificates,
     ],
+    certificateTemplates: [],
     library: [
       file(
         'f-1',

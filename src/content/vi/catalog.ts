@@ -50,6 +50,7 @@ export const catalog = {
   courseActions: {
     edit: 'Soạn nội dung',
     editInfo: 'Sửa thông tin',
+    certificate: 'Mẫu chứng chỉ',
     publish: 'Xuất bản',
     unpublish: 'Ẩn khỏi học viên',
     remove: 'Xoá khoá học',
