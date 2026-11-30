@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import {hasPendingWork} from '../model/readiness';
+import {hasPendingResources} from '../model/resources';
 import type {
   CatalogCourse,
   CatalogCourseListParams,
@@ -16,11 +17,13 @@ import type {
   LearningPathListParams,
   LessonPatch,
   NewLessonInput,
+  ResourceListParams,
   UploadKind,
 } from '../model/types';
 import {catalogApi, type UploadOptions} from './catalogApi';
 import {toStructure} from '../model/structure';
 import {learningPathsApi} from './learningPathsApi';
+import {resourcesApi} from './resourcesApi';
 
 export const catalogKeys = {
   all: ['catalog'] as const,
@@ -28,9 +31,11 @@ export const catalogKeys = {
   course: (courseId: string) => [...catalogKeys.all, 'course', courseId] as const,
   paths: (params: LearningPathListParams) => [...catalogKeys.all, 'paths', params] as const,
   path: (pathId: string) => [...catalogKeys.all, 'path', pathId] as const,
+  resources: (params: ResourceListParams) => [...catalogKeys.all, 'resources', params] as const,
+  videoPreview: (videoId: string) => ['video-preview', videoId] as const,
 };
 
-/** How often the course page checks uploads that are still encoding / validating. */
+/** How often the course page and the library check uploads still encoding / validating. */
 const PENDING_POLL_MS = 4000;
 
 /** A change anywhere can show in the lists, paths and the course page: refresh them all. */
@@ -167,11 +172,56 @@ export const useRetryVideo = (courseId: string) =>
 
 /** Upload a video or SCORM package; resolves with the new upload's id. */
 export function useUploadContent() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({kind, file, ...options}: UploadOptions & {kind: UploadKind; file: File}) =>
       kind === 'video'
         ? (await catalogApi.uploadVideo(file, options)).id
         : (await catalogApi.uploadScormPackage(file, options)).id,
+    // The library lists it from now on.
+    onSuccess: () => refreshCatalog(queryClient),
+  });
+}
+
+/* Resource library ------------------------------------------------------------ */
+
+export function useResources(params: ResourceListParams) {
+  return useQuery({
+    queryKey: catalogKeys.resources(params),
+    queryFn: () => resourcesApi.list(params),
+    placeholderData: keepPreviousData,
+    refetchInterval: query =>
+      query.state.data && hasPendingResources(query.state.data.results) ? PENDING_POLL_MS : false,
+  });
+}
+
+export function useDeleteResource() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: resourcesApi.remove,
+    onSuccess: () => refreshCatalog(queryClient),
+  });
+}
+
+/** Encode a failed video again (from the library: refreshes every catalog view). */
+export function useRetryResource() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (videoId: string) => catalogApi.retryVideo(videoId),
+    onSuccess: () => refreshCatalog(queryClient),
+  });
+}
+
+/** Signed URLs expire: fetched when the preview opens, never reused for long. */
+const PREVIEW_STALE_MS = 5 * 60 * 1000;
+
+export function useVideoPreview(videoId: string | null) {
+  return useQuery({
+    queryKey: catalogKeys.videoPreview(videoId ?? ''),
+    queryFn: () => resourcesApi.videoPreview(videoId as string),
+    enabled: videoId !== null,
+    staleTime: PREVIEW_STALE_MS,
+    gcTime: PREVIEW_STALE_MS,
   });
 }
 

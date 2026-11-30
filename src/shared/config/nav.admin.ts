@@ -1,4 +1,12 @@
-import {BookOpen, LayoutDashboard, LayoutGrid, Route, ShieldCheck, UsersRound} from 'lucide-react';
+import {
+  BookOpen,
+  LayoutDashboard,
+  LayoutGrid,
+  Library,
+  Route,
+  ShieldCheck,
+  UsersRound,
+} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import type {NavSectionConfig} from './navTypes';
@@ -63,6 +71,13 @@ export const adminNavCatalog: NavSectionConfig[] = [
         to: paths.admin.courses,
         icon: BookOpen,
         requires: 'catalog.manage',
+      },
+      {
+        key: 'resources',
+        label: copy.resources,
+        to: paths.admin.resources,
+        icon: Library,
+        requires: 'content.upload',
       },
     ],
   },

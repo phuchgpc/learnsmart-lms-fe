@@ -12,6 +12,7 @@ import {lessonHandlers} from './lessons';
 import {libraryHandlers} from './library';
 import {oauthHandlers} from './oauth';
 import {reportHandlers} from './reports';
+import {resourceHandlers} from './resources';
 import {staffHandlers} from './staff';
 import {surveyHandlers} from './surveys';
 import {uploadHandlers} from './uploads';
@@ -41,6 +42,7 @@ export const handlers = [
   ...catalogHandlers,
   ...learningPathHandlers,
   ...uploadHandlers,
+  ...resourceHandlers,
   // Anything else on the backend host: make the gap obvious instead of hitting the network.
   http.all(`${env.apiUrl}/*`, ({request}) =>
     apiError(

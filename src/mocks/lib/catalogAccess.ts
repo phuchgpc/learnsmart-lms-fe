@@ -61,14 +61,25 @@ export function locateLesson(
   return null;
 }
 
-/** Uploads are visible to their uploader, master admins and admins of a course using them. */
-export function canUseUpload(user: UserRecord, upload: {id: string; uploaded_by: string}): boolean {
-  if (user.is_master_admin || upload.uploaded_by === user.id) return true;
-  return manageableCourses(user).some(course =>
-    course.modules.some(module =>
-      module.lessons.some(
-        lesson => lesson.video_id === upload.id || lesson.scorm_package_id === upload.id,
-      ),
+/**
+ * The resource library is shared: every catalog manager sees and may attach every upload
+ * (SAD 5.7 gives course admins the library without a course scope). Deleting is for the
+ * uploader and master admins.
+ */
+export const canDeleteUpload = (user: UserRecord, upload: {uploaded_by: string}) =>
+  Boolean(user.is_master_admin) || upload.uploaded_by === user.id;
+
+/** Lessons (any course) showing this upload. */
+export function lessonsUsing(uploadId: string): {course: CourseRecord; lesson: LessonRecord}[] {
+  return db.courses.flatMap(course =>
+    course.modules.flatMap(module =>
+      module.lessons
+        .filter(lesson =>
+          lesson.kind === 'video'
+            ? lesson.video_id === uploadId
+            : lesson.kind === 'scorm' && lesson.scorm_package_id === uploadId,
+        )
+        .map(lesson => ({course, lesson})),
     ),
   );
 }

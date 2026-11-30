@@ -11,6 +11,7 @@ export const admin = {
     allGroups: 'Tất cả nhóm',
     learningPaths: 'Learning path',
     courses: 'Khoá học',
+    resources: 'Thư viện tài nguyên',
     staff: 'Staff và phân quyền',
   },
   groups: {

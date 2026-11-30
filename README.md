@@ -68,6 +68,10 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   blocked publish (failed video, empty survey). Uploads go in parts to a fake R2; a video
   "encodes" for 8 s and then plays the demo stream. SCORM zips are really checked
   (`imsmanifest.xml` at the root, one SCO, 1.2 / 2004) and then run the demo package.
+- Resource library (proposed API): `/admin/resources` lists every finished upload, shared by
+  all course admins — filter by kind, state and usage, watch a ready video, see the lessons
+  using a file, upload ahead, delete unused files (uploader or `master`). The lesson dialog
+  picks a ready file from the library instead of uploading it again.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

@@ -12,6 +12,7 @@ import {learnersApi} from '@/features/admin-users/api/learnersApi';
 import {authApi} from '@/features/auth/api/authApi';
 import {catalogApi} from '@/features/admin-catalog/api/catalogApi';
 import {learningPathsApi} from '@/features/admin-catalog/api/learningPathsApi';
+import {resourcesApi} from '@/features/admin-catalog/api/resourcesApi';
 import {
   UPLOAD_RULES,
   type MultipartUpload,
@@ -973,6 +974,85 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     ]);
     await learningPathsApi.remove(path.id);
     await expectApiError(learningPathsApi.get(path.id), 404, 'learning_path_not_found');
+  });
+
+  it('resource library: shared uploads, filters, usage, reuse, preview, delete rules', async () => {
+    await signIn('trang.dang@example.com');
+    const all = await resourcesApi.list({pageSize: 100});
+    // Shared by every course admin, newest first.
+    expect(all.results[0]).toMatchObject({
+      id: 'v-lib-ceo-message',
+      kind: 'video',
+      state: 'ready',
+      duration_seconds: 21,
+      uploaded_by: {id: 'u-master', full_name: 'Vũ Thanh Tùng'},
+      usages: [],
+      can_delete: false,
+    });
+    expect(all.results.some(resource => resource.uploaded_by.id === 'u-huy')).toBe(true);
+    const dates = all.results.map(resource => resource.created_at);
+    expect([...dates].sort().reverse()).toEqual(dates);
+    const journeyVideo = all.results.find(resource => resource.id === 'v-c-cx-journey-m1-l1');
+    expect(journeyVideo?.usages).toEqual([
+      {
+        course: {id: 'c-cx-journey', title: 'Bản đồ hành trình khách hàng', status: 'published'},
+        lesson: {id: 'c-cx-journey-m1-l1', title: 'Điểm chạm và khoảnh khắc sự thật'},
+        can_manage: false,
+      },
+    ]);
+
+    const broken = await resourcesApi.list({status: 'error', usage: 'unused'});
+    expect(broken.results.map(resource => resource.id)).toEqual([
+      'v-lib-roleplay-raw',
+      's-lib-full-course',
+    ]);
+    const encoding = await resourcesApi.list({status: 'processing'});
+    expect(encoding.results.map(resource => resource.id)).toEqual(['v-c-cx-measure-m1-l3']);
+    const heard = await resourcesApi.list({search: 'HEARD', kind: 'video'});
+    expect(heard.results.map(resource => resource.id)).toEqual([
+      'v-c-cx-complaints-m1-l1',
+      'v-lib-heard-old',
+    ]);
+    await expectApiError(resourcesApi.list({kind: 'pdf' as UploadKind}), 400, 'validation_error');
+
+    // Reuse: another admin's ready video in one's own lesson.
+    const welcome = await catalogApi.getCourse('c-cx-welcome');
+    const reused = await catalogApi.addLesson(welcome.modules[0]?.id ?? '', {
+      title: 'Thông điệp từ tổng giám đốc',
+      kind: 'video',
+      video_id: 'v-lib-ceo-message',
+    });
+    expect(reused.video).toMatchObject({id: 'v-lib-ceo-message', state: 'ready'});
+    const unused = await resourcesApi.list({usage: 'unused', kind: 'video'});
+    expect(unused.results.map(resource => resource.id)).not.toContain('v-lib-ceo-message');
+
+    expect(await resourcesApi.videoPreview('v-lib-ceo-message')).toMatchObject({
+      playlist_url: expect.stringContaining('.m3u8'),
+    });
+    await expectApiError(resourcesApi.videoPreview('v-lib-roleplay-raw'), 409, 'video_not_ready');
+
+    // Delete: the uploader or a master admin, once no lesson uses the file.
+    const remove = (kind: UploadKind, id: string) => resourcesApi.remove({kind, id});
+    await expectApiError(remove('video', 'v-lib-ceo-message'), 403, 'permission_denied');
+    await expectApiError(remove('video', 'v-c-cx-101-m1-l1'), 409, 'resource_in_use');
+    await remove('video', 'v-lib-heard-old');
+    await remove('scorm', 's-lib-full-course');
+    await expectApiError(remove('scorm', 's-lib-full-course'), 404, 'scorm_package_not_found');
+    await signIn('master@example.com');
+    await expectApiError(remove('video', 'v-lib-ceo-message'), 409, 'resource_in_use');
+    await catalogApi.deleteLesson(reused.id);
+    await remove('video', 'v-lib-ceo-message');
+
+    // An upload still in progress is not in the library yet.
+    const started = await apiRequest<{video: VideoAsset}>(endpoints.videos, {
+      method: 'POST',
+      body: {filename: 'moi.mp4', content_type: 'video/mp4', size: 1024},
+    });
+    const listed = await resourcesApi.list({pageSize: 100});
+    expect(listed.results.map(resource => resource.id)).not.toContain(started.video.id);
+
+    await signIn('groupadmin@example.com');
+    await expectApiError(resourcesApi.list(), 403, 'permission_denied');
   });
 });
 

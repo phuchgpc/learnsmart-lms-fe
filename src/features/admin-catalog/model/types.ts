@@ -91,6 +91,63 @@ export const CATALOG_IMAGE_RULES = {
   maxBytes: 50 * 1024 * 1024,
 } as const;
 
+/* Resource library (item 22) --------------------------------------------------- */
+
+/** Library filter: `processing` = encoding / validating, `error` = failed / invalid. */
+export const RESOURCE_STATUSES = ['ready', 'processing', 'error'] as const;
+export type ResourceStatus = (typeof RESOURCE_STATUSES)[number];
+
+export const RESOURCE_USAGES = ['used', 'unused'] as const;
+export type ResourceUsageFilter = (typeof RESOURCE_USAGES)[number];
+
+/** A lesson that shows the resource. */
+export interface ResourceUsage {
+  course: {id: string; title: string; status: CourseStatus};
+  lesson: {id: string; title: string};
+  /** The user administers that course (master admins: every course). */
+  can_manage: boolean;
+}
+
+export type ResourceState = Exclude<VideoAssetState | ScormPackageState, 'uploading'>;
+
+/**
+ * A finished upload, shared by every course admin (uploads still `uploading` are not listed).
+ * A type alias so table rows satisfy `Record<string, unknown>`.
+ */
+export type CatalogResource = {
+  id: string;
+  kind: UploadKind;
+  original_name: string;
+  size_bytes: number;
+  state: ResourceState;
+  /** Video, once `ready`. */
+  duration_seconds: number | null;
+  /** SCORM package, once `ready`. */
+  version: '1.2' | '2004' | null;
+  /** Why encoding / validation failed. */
+  error: string | null;
+  uploaded_by: PersonRef;
+  created_at: string;
+  usages: ResourceUsage[];
+  /** Uploader or master admin. A resource still in use cannot be deleted (409). */
+  can_delete: boolean;
+};
+
+export interface ResourceListParams {
+  search?: string;
+  kind?: UploadKind;
+  status?: ResourceStatus;
+  usage?: ResourceUsageFilter;
+  page?: number;
+  pageSize?: number;
+}
+
+/** Short-lived signed stream of a `ready` video, for admins to watch before using it. */
+export interface VideoPreview {
+  playlist_url: string;
+  poster_url: string | null;
+}
+
 /* Course structure ------------------------------------------------------------ */
 
 export interface CatalogSurvey {

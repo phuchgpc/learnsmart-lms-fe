@@ -23,7 +23,6 @@ import {
   videoOf,
 } from '../lib/assets';
 import {
-  canUseUpload,
   findManageableCourse,
   locateLesson,
   locateModule,
@@ -161,26 +160,21 @@ export function lessonProblem(lesson: LessonRecord): string | null {
 }
 
 /** Uploads to attach, checked against the lesson kind. Field errors keyed like the API. */
-function readContent(
-  kind: LessonKind,
-  body: Partial<LessonPatch>,
-  user: UserRecord,
-  existing?: LessonRecord,
-) {
+function readContent(kind: LessonKind, body: Partial<LessonPatch>, existing?: LessonRecord) {
   const errors: Record<string, string[]> = {};
   const content: Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey'> = {};
 
   if (body.video_id !== undefined) {
     const video = findVideo(body.video_id);
     if (kind !== 'video') errors.video_id = ['Chỉ bài học video mới gắn được video.'];
-    else if (!video || !canUseUpload(user, video)) errors.video_id = ['Không tìm thấy video.'];
+    else if (!video) errors.video_id = ['Không tìm thấy video.'];
     else if (video.state === 'uploading') errors.video_id = ['Video chưa tải lên xong.'];
     else content.video_id = video.id;
   }
   if (body.scorm_package_id !== undefined) {
     const pkg = findScormPackage(body.scorm_package_id);
     if (kind !== 'scorm') errors.scorm_package_id = ['Chỉ bài học SCORM mới gắn được gói.'];
-    else if (!pkg || !canUseUpload(user, pkg)) {
+    else if (!pkg) {
       errors.scorm_package_id = ['Không tìm thấy gói SCORM.'];
     } else if (pkg.state === 'uploading') {
       errors.scorm_package_id = ['Gói SCORM chưa tải lên xong.'];
@@ -471,7 +465,7 @@ export const catalogHandlers = [
           ...(!kind ? {kind: ['Loại bài học không hợp lệ.']} : {}),
         });
       }
-      const result = readContent(kind, body, user);
+      const result = readContent(kind, body);
       if (result.error) return result.error;
       const lesson: LessonRecord = {
         id: newId('l'),
@@ -498,7 +492,7 @@ export const catalogHandlers = [
         if (checked.error !== undefined) return validationError({title: [checked.error]});
         title = checked.title;
       }
-      const result = readContent(found.lesson.kind, body, user, found.lesson);
+      const result = readContent(found.lesson.kind, body, found.lesson);
       if (result.error) return result.error;
       Object.assign(found.lesson, result.content, title ? {title} : {});
       changed(found.course);

@@ -1,23 +1,27 @@
-import {useEffect, useEffectEvent, useRef, useState} from 'react';
-import {FileInput} from '@astryxdesign/core/FileInput';
+import {useEffect, useEffectEvent, useState} from 'react';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm, useWatch} from 'react-hook-form';
 import {content} from '@/content/vi';
 import {formatBytes} from '@/lib/format/number';
-import {AppIcon, ProgressMeter} from '@/shared/components';
+import {AppIcon} from '@/shared/components';
 import {FormDialog} from '@/shared/components/data';
 import {FormErrorBanner, FormRadioListField, FormTextField} from '@/shared/components/form';
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {useResetOnOpen} from '@/shared/hooks/useResetOnOpen';
-import {useAddLesson, useUpdateLesson, useUploadContent} from '../api/queries';
-import {ADMIN_LESSON_KINDS, acceptFor, fileProblem, uploadKindOf} from '../config/lessonKinds';
+import {useAddLesson, useUpdateLesson} from '../api/queries';
+import {ADMIN_LESSON_KINDS, uploadKindOf} from '../config/lessonKinds';
+import {useContentUpload} from '../hooks/useContentUpload';
+import {useResourceSearch} from '../hooks/useResourceSearch';
 import {lessonIssue} from '../model/readiness';
 import {lessonInfoSchema, type LessonInfoValues} from '../model/schemas';
-import type {CatalogLesson, CatalogModule} from '../model/types';
+import type {CatalogLesson, CatalogModule, CatalogResource, UploadKind} from '../model/types';
+import {ContentFileField} from './ContentFileField';
 import {LessonIssueBadge} from './LessonIssueBadge';
+import {ResourcePicker} from './ResourcePicker';
 
 const FIELDS = ['title', 'kind'] as const;
 const copy = content.catalog.lesson;
@@ -28,6 +32,13 @@ const KIND_OPTIONS = ADMIN_LESSON_KINDS.map(kind => ({
   description: kind.description,
   startContent: <AppIcon icon={kind.icon} />,
 }));
+
+/** Where the lesson's file comes from: a new upload, or one already in the library. */
+const SOURCES = ['upload', 'library'] as const;
+type FileSource = (typeof SOURCES)[number];
+
+const attach = (kind: UploadKind, id: string) =>
+  kind === 'video' ? {video_id: id} : {scorm_package_id: id};
 
 export type LessonDialogTarget =
   {mode: 'add'; module: CatalogModule} | {mode: 'edit'; lesson: CatalogLesson};
@@ -41,8 +52,9 @@ export interface LessonDialogProps {
 }
 
 /**
- * Add a lesson (kind, title, its file) or edit one (title, replace the file). The file goes
- * straight to storage with progress; closing the dialog cancels the upload.
+ * Add a lesson (kind, title, its file) or edit one (title, replace the file). The file is a new
+ * upload — straight to storage with progress, cancelled when the dialog closes — or a ready
+ * one picked from the library.
  */
 export function LessonDialog({courseId, target, onClose, onSurveyCreated}: LessonDialogProps) {
   const notify = useNotify();
@@ -50,12 +62,6 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
   const editing = target?.mode === 'edit' ? target.lesson : null;
   const addLesson = useAddLesson(courseId);
   const updateLesson = useUpdateLesson(courseId);
-  const uploadContent = useUploadContent();
-
-  const [file, setFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
 
   const form = useForm<LessonInfoValues>({
     resolver: zodResolver(lessonInfoSchema),
@@ -63,71 +69,57 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
   });
   const kind = useWatch({control: form.control, name: 'kind'});
   const uploadKind = uploadKindOf(editing?.kind ?? kind);
+  const current = editing && (editing.video ?? editing.scorm_package);
+
+  const upload = useContentUpload(uploadKind, isOpen);
+  const searchSource = useResourceSearch(uploadKind, current?.id);
+  const [source, setSource] = useState<FileSource>('upload');
+  const [picked, setPicked] = useState<CatalogResource | null>(null);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   useResetOnOpen(isOpen, () => {
-    setFile(null);
-    setFileError(null);
-    setProgress(null);
+    setSource('upload');
+    setPicked(null);
+    setPickError(null);
   });
   // A file picked for another kind of lesson does not carry over.
-  const [fileKind, setFileKind] = useState(uploadKind);
-  if (fileKind !== uploadKind) {
-    setFileKind(uploadKind);
-    setFile(null);
-    setFileError(null);
+  const [pickedKind, setPickedKind] = useState(uploadKind);
+  if (pickedKind !== uploadKind) {
+    setPickedKind(uploadKind);
+    setPicked(null);
+    setPickError(null);
   }
   const resetForm = useEffectEvent(() =>
     form.reset({kind: editing?.kind ?? 'video', title: editing?.title ?? ''}),
   );
   useEffect(() => {
     if (isOpen) resetForm();
-    // Closing the dialog cancels an upload in flight.
-    else abortRef.current?.abort();
   }, [isOpen]);
 
-  const choose = (files: File | File[] | null) => {
-    const chosen = Array.isArray(files) ? (files[0] ?? null) : files;
-    setFile(chosen);
-    setFileError(chosen && uploadKind ? fileProblem(uploadKind, chosen) : null);
-  };
-
-  /** The new upload's id; undefined without a file; null when cancelled by closing. */
-  const upload = async (): Promise<string | null | undefined> => {
-    if (!file || !uploadKind) return undefined;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setProgress(0);
-    try {
-      return await uploadContent.mutateAsync({
-        kind: uploadKind,
-        file,
-        onProgress: setProgress,
-        signal: controller.signal,
-      });
-    } catch (error) {
-      if (controller.signal.aborted) return null;
-      throw error;
-    } finally {
-      abortRef.current = null;
-      setProgress(null);
+  /** The upload to attach: {} keeps the current one; null stops (missing, or cancelled). */
+  const contentToAttach = async (): Promise<object | null> => {
+    if (!uploadKind) return {};
+    if (source === 'library') {
+      if (picked) return attach(uploadKind, picked.id);
+      if (editing) return {};
+      setPickError(copy.validation.pickRequired[uploadKind]);
+      return null;
     }
+    if (!editing && !upload.file) {
+      upload.setError(copy.validation.fileRequired[uploadKind]);
+      return null;
+    }
+    if (upload.error) return null;
+    const uploadedId = await upload.upload();
+    if (uploadedId === null) return null;
+    return uploadedId ? attach(uploadKind, uploadedId) : {};
   };
 
   const {submit, formError, isSubmitting} = useFormSubmit(
     form,
     async values => {
-      if (uploadKind && !editing && !file) {
-        setFileError(copy.validation.fileRequired[uploadKind]);
-        return;
-      }
-      if (fileError) return;
-      const uploadedId = await upload();
-      if (uploadedId === null) return;
-      const attached = uploadedId
-        ? uploadKind === 'video'
-          ? {video_id: uploadedId}
-          : {scorm_package_id: uploadedId}
-        : {};
+      const attached = await contentToAttach();
+      if (attached === null) return;
       const title = values.title.trim();
 
       if (editing) {
@@ -148,9 +140,7 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
     {fields: FIELDS},
   );
 
-  const current = editing && (editing.video ?? editing.scorm_package);
   const currentIssue = editing && lessonIssue(editing);
-  const percent = progress === null ? null : Math.round(progress * 100);
 
   return (
     <FormDialog
@@ -189,23 +179,39 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
         </VStack>
       )}
       {uploadKind && (
-        <FileInput
-          label={editing ? copy.replaceFile[uploadKind] : copy.file[uploadKind]}
-          description={editing ? copy.replaceHint : copy.kinds[uploadKind].description}
-          mode="dropzone"
-          accept={acceptFor(uploadKind)}
-          value={file}
-          onChange={choose}
-          isDisabled={isSubmitting}
-          status={fileError ? {type: 'error', message: fileError} : undefined}
-        />
-      )}
-      {percent !== null && (
-        <ProgressMeter
-          label={copy.progressLabel}
-          value={percent}
-          formatValue={value => copy.uploading(value)}
-        />
+        <VStack gap={3}>
+          <SegmentedControl
+            label={copy.source.label}
+            value={source}
+            onChange={value => setSource(value as FileSource)}
+            isDisabled={isSubmitting}
+          >
+            {SOURCES.map(option => (
+              <SegmentedControlItem key={option} value={option} label={copy.source[option]} />
+            ))}
+          </SegmentedControl>
+          {source === 'upload' ? (
+            <ContentFileField
+              kind={uploadKind}
+              upload={upload}
+              label={editing ? copy.replaceFile[uploadKind] : copy.file[uploadKind]}
+              description={editing ? copy.replaceHint : copy.kinds[uploadKind].description}
+              isDisabled={isSubmitting}
+            />
+          ) : (
+            <ResourcePicker
+              kind={uploadKind}
+              searchSource={searchSource}
+              value={picked}
+              onChange={resource => {
+                setPicked(resource);
+                setPickError(null);
+              }}
+              error={pickError}
+              isDisabled={isSubmitting}
+            />
+          )}
+        </VStack>
       )}
     </FormDialog>
   );

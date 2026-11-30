@@ -202,7 +202,12 @@ export const DEMO_VIDEO = {
 /** Every SCORM lesson runs one demo package (public/mock/scorm), which speaks 1.2 and 2004. */
 export const DEMO_SCORM_ENTRY = '/mock/scorm/cx-demo/index.html';
 
-const UPLOADED = '2026-10-20T03:00:00Z';
+/** Who uploaded a course's files, and when. */
+interface Uploader {
+  by: string;
+  at: string;
+}
+const UPLOADED: Uploader = {by: 'u-trang', at: '2026-10-20T03:00:00Z'};
 const videos: VideoRecord[] = [];
 const scormPackages: ScormPackageRecord[] = [];
 
@@ -223,6 +228,7 @@ function lessonContent(
   kind: LessonKind,
   lessonIndex: number,
   options: LessonSeed[2],
+  upload: Uploader,
 ): Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey'> {
   if (options?.isEmpty) return kind === 'survey' ? {survey: {description: '', questions: []}} : {};
   if (kind === 'video') {
@@ -234,8 +240,8 @@ function lessonContent(
       state,
       ...DEMO_VIDEO,
       error: state === 'failed' ? 'Không đọc được luồng video trong tệp.' : null,
-      uploaded_by: 'u-trang',
-      created_at: UPLOADED,
+      uploaded_by: upload.by,
+      created_at: upload.at,
     });
     return {video_id: `v-${lessonId}`};
   }
@@ -248,8 +254,8 @@ function lessonContent(
       version: lessonIndex % 2 === 0 ? '1.2' : '2004',
       entry_url: DEMO_SCORM_ENTRY,
       error: null,
-      uploaded_by: 'u-trang',
-      created_at: UPLOADED,
+      uploaded_by: upload.by,
+      created_at: upload.at,
     });
     return {scorm_package_id: `s-${lessonId}`};
   }
@@ -262,7 +268,7 @@ function course(
   description: string,
   image: DemoImage,
   modules: [title: string, lessons: LessonSeed[]][],
-  {isDraft = false}: {isDraft?: boolean} = {},
+  {isDraft = false, upload = UPLOADED}: {isDraft?: boolean; upload?: Uploader} = {},
 ): CourseRecord {
   return {
     id,
@@ -283,7 +289,7 @@ function course(
           title: lessonTitle,
           kind,
           order: lessonIndex + 1,
-          ...lessonContent(lessonId, lessonTitle, kind, lessonIndex, options),
+          ...lessonContent(lessonId, lessonTitle, kind, lessonIndex, options, upload),
         };
       }),
     })),
@@ -333,6 +339,7 @@ const courses: CourseRecord[] = [
         ],
       ],
     ],
+    {upload: {by: 'u-huy', at: '2026-10-12T03:00:00Z'}},
   ),
   course(
     'c-cx-voc',
@@ -450,6 +457,7 @@ const courses: CourseRecord[] = [
         ],
       ],
     ],
+    {upload: {by: 'u-master', at: '2026-10-16T03:00:00Z'}},
   ),
   // Draft being written by trang.dang: not ready to publish (failed video, empty survey).
   course(
@@ -468,9 +476,70 @@ const courses: CourseRecord[] = [
       ],
       ['Chương 2: Ghi nhận', [['Khảo sát sau buổi đón tiếp', 'survey', {isEmpty: true}]]],
     ],
-    {isDraft: true},
+    {isDraft: true, upload: {by: 'u-trang', at: '2026-11-27T03:00:00Z'}},
   ),
 ];
+
+/**
+ * Resource library (item 22): uploads no lesson uses (yet) — a replaced cut, files waiting for
+ * a course, and two that failed.
+ */
+videos.push(
+  {
+    id: 'v-lib-heard-old',
+    original_name: 'mo-hinh-heard-ban-cu.mp4',
+    size_bytes: 51_200_000,
+    state: 'ready',
+    ...DEMO_VIDEO,
+    error: null,
+    uploaded_by: 'u-trang',
+    created_at: '2026-10-18T03:00:00Z',
+  },
+  {
+    id: 'v-lib-ceo-message',
+    original_name: 'thong-diep-tu-tong-giam-doc.mp4',
+    size_bytes: 86_000_000,
+    state: 'ready',
+    ...DEMO_VIDEO,
+    error: null,
+    uploaded_by: 'u-master',
+    created_at: '2026-11-28T02:00:00Z',
+  },
+  {
+    id: 'v-lib-roleplay-raw',
+    original_name: 'dong-vai-goi-dien-ban-tho.mp4',
+    size_bytes: 132_000_000,
+    state: 'failed',
+    ...DEMO_VIDEO,
+    error: 'Tệp video bị hỏng, không đọc được từ phút 02:14.',
+    uploaded_by: 'u-trang',
+    created_at: '2026-11-26T08:00:00Z',
+  },
+);
+scormPackages.push(
+  {
+    id: 's-lib-standards-quiz',
+    original_name: 'kiem-tra-nhanh-quy-chuan.zip',
+    size_bytes: 9_400_000,
+    state: 'ready',
+    version: '2004',
+    entry_url: DEMO_SCORM_ENTRY,
+    error: null,
+    uploaded_by: 'u-master',
+    created_at: '2026-11-24T03:00:00Z',
+  },
+  {
+    id: 's-lib-full-course',
+    original_name: 'bo-bai-tap-day-du.zip',
+    size_bytes: 41_000_000,
+    state: 'invalid',
+    version: null,
+    entry_url: DEMO_SCORM_ENTRY,
+    error: 'Gói có nhiều SCO. Hệ thống chỉ hỗ trợ gói một SCO.',
+    uploaded_by: 'u-trang',
+    created_at: '2026-11-25T04:00:00Z',
+  },
+);
 
 /** Hand-picked progress of a named account in one course, last active at `at`. */
 function progress(

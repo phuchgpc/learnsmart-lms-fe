@@ -214,6 +214,11 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/admin-catalog/pages/SurveyEditorPage')),
               },
               {
+                path: patterns.admin.resources,
+                handle: handle({title: catalog.resources.pageTitle, requires: 'content.upload'}),
+                ...page(() => import('@/features/admin-catalog/pages/ResourceLibraryPage')),
+              },
+              {
                 path: patterns.admin.staff,
                 handle: handle({title: staff.pageTitle, requires: 'staff.manage'}),
                 ...page(() => import('@/features/admin-staff/pages/StaffPage')),

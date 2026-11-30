@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {content} from '@/content/vi';
 import type {SurveyQuestionKind} from '@/features/learner/model/types';
-import type {CatalogLesson, SurveyInput} from './types';
+import {UPLOAD_KINDS, type CatalogLesson, type SurveyInput} from './types';
 
 const copy = content.catalog;
 
@@ -26,6 +26,10 @@ export const lessonInfoSchema = z.object({
   title: title(copy.lesson.validation.titleRequired),
 });
 export type LessonInfoValues = z.infer<typeof lessonInfoSchema>;
+
+/** Library upload: the kind decides which files the picker accepts. */
+export const resourceUploadSchema = z.object({kind: z.enum(UPLOAD_KINDS)});
+export type ResourceUploadValues = z.infer<typeof resourceUploadSchema>;
 
 export const learningPathInfoSchema = z.object({
   title: title(copy.paths.info.validation.titleRequired),

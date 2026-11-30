@@ -1,11 +1,11 @@
 import {HttpResponse, http} from 'msw';
 import {UPLOAD_RULES, type UploadKind} from '@/features/admin-catalog/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {ScormPackageRecord, UserRecord, VideoRecord} from '../data/records';
+import type {ScormPackageRecord, VideoRecord} from '../data/records';
 import {DEMO_SCORM_ENTRY, DEMO_VIDEO} from '../data/seed';
 import {commit, db, newId} from '../db';
 import {findScormPackage, findVideo, mockTiming, toScormPackage, toVideoAsset} from '../lib/assets';
-import {canUseUpload, withCatalog} from '../lib/catalogAccess';
+import {withCatalog} from '../lib/catalogAccess';
 import {apiError, apiPath, noContent, nowIso, readJson, throttled} from '../lib/http';
 import {hit} from '../lib/throttle';
 import {inspectScormZip} from '../lib/zip';
@@ -79,18 +79,6 @@ const uploadIncomplete = () =>
 const alreadyCompleted = () =>
   apiError(409, 'upload_already_completed', 'Tệp đã tải lên xong, không huỷ được nữa.');
 
-type Finder<T> = (id: string) => T | undefined;
-
-/** The upload behind `:id` if this user may see it (404 otherwise). */
-function visible<T extends {id: string; uploaded_by: string}>(
-  find: Finder<T>,
-  id: string,
-  user: UserRecord,
-) {
-  const record = find(id);
-  return record && canUseUpload(user, record) ? record : undefined;
-}
-
 const videoNotFound = () => apiError(404, 'video_not_found', 'Không tìm thấy video.');
 const packageNotFound = () => apiError(404, 'scorm_package_not_found', 'Không tìm thấy gói SCORM.');
 
@@ -142,16 +130,16 @@ export const uploadHandlers = [
 
   http.get(
     apiPath(endpoints.video(':id')),
-    withCatalog<{id: string}>(({params, user}) => {
-      const video = visible(findVideo, params.id, user);
+    withCatalog<{id: string}>(({params}) => {
+      const video = findVideo(params.id);
       return video ? HttpResponse.json(toVideoAsset(video)) : videoNotFound();
     }),
   ),
 
   http.post(
     apiPath(endpoints.videoComplete(':id')),
-    withCatalog<{id: string}>(async ({request, params, user}) => {
-      const video = visible(findVideo, params.id, user);
+    withCatalog<{id: string}>(async ({request, params}) => {
+      const video = findVideo(params.id);
       if (!video) return videoNotFound();
       if (video.state !== 'uploading') return alreadyCompleted();
       const {parts} = await readJson<{parts: unknown}>(request);
@@ -169,8 +157,8 @@ export const uploadHandlers = [
 
   http.post(
     apiPath(endpoints.videoAbort(':id')),
-    withCatalog<{id: string}>(({params, user}) => {
-      const video = visible(findVideo, params.id, user);
+    withCatalog<{id: string}>(({params}) => {
+      const video = findVideo(params.id);
       if (!video) return videoNotFound();
       if (video.state !== 'uploading') return alreadyCompleted();
       receivedParts.delete(video.id);
@@ -182,8 +170,8 @@ export const uploadHandlers = [
 
   http.post(
     apiPath(endpoints.videoRetry(':id')),
-    withCatalog<{id: string}>(({params, user}) => {
-      const video = visible(findVideo, params.id, user);
+    withCatalog<{id: string}>(({params}) => {
+      const video = findVideo(params.id);
       if (!video) return videoNotFound();
       if (video.state !== 'failed') {
         return apiError(409, 'video_not_failed', 'Chỉ xử lý lại được video bị lỗi.');
@@ -228,16 +216,16 @@ export const uploadHandlers = [
 
   http.get(
     apiPath(endpoints.scormPackage(':id')),
-    withCatalog<{id: string}>(({params, user}) => {
-      const pkg = visible(findScormPackage, params.id, user);
+    withCatalog<{id: string}>(({params}) => {
+      const pkg = findScormPackage(params.id);
       return pkg ? HttpResponse.json(toScormPackage(pkg)) : packageNotFound();
     }),
   ),
 
   http.post(
     apiPath(endpoints.scormPackageComplete(':id')),
-    withCatalog<{id: string}>(async ({request, params, user}) => {
-      const pkg = visible(findScormPackage, params.id, user);
+    withCatalog<{id: string}>(async ({request, params}) => {
+      const pkg = findScormPackage(params.id);
       if (!pkg) return packageNotFound();
       if (pkg.state !== 'uploading') return alreadyCompleted();
       const {parts} = await readJson<{parts: unknown}>(request);
@@ -256,8 +244,8 @@ export const uploadHandlers = [
 
   http.post(
     apiPath(endpoints.scormPackageAbort(':id')),
-    withCatalog<{id: string}>(({params, user}) => {
-      const pkg = visible(findScormPackage, params.id, user);
+    withCatalog<{id: string}>(({params}) => {
+      const pkg = findScormPackage(params.id);
       if (!pkg) return packageNotFound();
       if (pkg.state !== 'uploading') return alreadyCompleted();
       receivedParts.delete(pkg.id);
