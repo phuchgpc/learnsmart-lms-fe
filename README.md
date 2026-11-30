@@ -53,6 +53,9 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 - Surveys and certificates (phase 3, proposed API): survey lessons are sent once (a copy of the
   answers goes to the outbox) and complete the lesson; finishing every lesson of a course issues
   a certificate, downloaded as a PDF the mock draws in the browser.
+- Dashboard and reports (phase 3, proposed API): the 22 generated learners of Lớp A have
+  deterministic progress, survey answers and certificates, so `groupadmin` sees real numbers on
+  `/admin` (all groups or one), per course, per learner and per survey (CSV export).
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM player

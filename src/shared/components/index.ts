@@ -1,4 +1,5 @@
 export {AppIcon, type AppIconProps} from './AppIcon';
+export {BackLink, type BackLinkProps} from './BackLink';
 export {BrandHomeLink, BrandLogo, BrandMark, type BrandLogoProps} from './BrandMark';
 export {CoverHero, type CoverHeroProps} from './CoverHero';
 export {CoverImage, type CoverImageProps} from './CoverImage';

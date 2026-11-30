@@ -71,7 +71,10 @@ export function toSurveyAnswers(
 }
 
 /** Readable answer for the summary, or null when the question was skipped. */
-export function answerText(question: SurveyQuestion, answers: readonly SurveyAnswer[]) {
+export function answerText(
+  question: Pick<SurveyQuestion, 'id' | 'kind' | 'options'>,
+  answers: readonly SurveyAnswer[],
+) {
   const answer = answers.find(item => item.question_id === question.id);
   if (!answer) return null;
   if (question.kind === 'text') return answer.text || null;

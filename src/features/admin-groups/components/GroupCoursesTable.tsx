@@ -2,6 +2,7 @@ import type {ReactNode} from 'react';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/HStack';
+import {Link} from '@astryxdesign/core/Link';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
@@ -16,13 +17,20 @@ import type {GroupCourse} from '../model/types';
 export interface GroupCoursesTableProps {
   courses: GroupCourse[];
   onEditTopics: (course: GroupCourse) => void;
+  /** The course's progress report; without it the title is plain text. */
+  reportHref?: (courseId: string) => string;
   emptyState: ReactNode;
 }
 
 const copy = content.admin.courses;
 
 /** Courses assigned to the group, with their topics. */
-export function GroupCoursesTable({courses, onEditTopics, emptyState}: GroupCoursesTableProps) {
+export function GroupCoursesTable({
+  courses,
+  onEditTopics,
+  reportHref,
+  emptyState,
+}: GroupCoursesTableProps) {
   const columns: TableColumn<GroupCourse>[] = [
     {
       key: 'course',
@@ -34,7 +42,13 @@ export function GroupCoursesTable({courses, onEditTopics, emptyState}: GroupCour
             <CoverImage src={course.thumbnail_url} fallbackIcon={BookOpen} />
           </StackItem>
           <VStack gap={0.5}>
-            <Text weight="medium">{course.title}</Text>
+            {reportHref ? (
+              <Link href={reportHref(course.id)} weight="medium" color="primary" hasUnderline>
+                {course.title}
+              </Link>
+            ) : (
+              <Text weight="medium">{course.title}</Text>
+            )}
             <Text type="supporting" color="secondary" maxLines={1}>
               {course.description}
             </Text>

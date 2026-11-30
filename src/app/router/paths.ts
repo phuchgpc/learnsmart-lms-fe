@@ -19,7 +19,10 @@ export const patterns = {
     groups: '/admin/groups',
     group: '/admin/groups/:groupId',
     groupLearners: '/admin/groups/:groupId/learners',
+    groupLearner: '/admin/groups/:groupId/learners/:learnerId',
     groupCourses: '/admin/groups/:groupId/courses',
+    groupCourseReport: '/admin/groups/:groupId/courses/:courseId',
+    groupSurvey: '/admin/groups/:groupId/courses/:courseId/surveys/:lessonId',
     groupLibrary: '/admin/groups/:groupId/library',
     learningPaths: '/admin/learning-paths',
     courses: '/admin/courses',
@@ -45,10 +48,19 @@ export const paths = {
   changePassword: patterns.changePassword,
   admin: {
     root: patterns.admin.root,
+    /** Dashboard narrowed to one group (?group=). */
+    dashboard: (groupId?: string) =>
+      groupId ? `${patterns.admin.root}?group=${enc(groupId)}` : patterns.admin.root,
     groups: patterns.admin.groups,
     group: (groupId: string) => `/admin/groups/${enc(groupId)}`,
     groupLearners: (groupId: string) => `/admin/groups/${enc(groupId)}/learners`,
+    groupLearner: (groupId: string, learnerId: string) =>
+      `/admin/groups/${enc(groupId)}/learners/${enc(learnerId)}`,
     groupCourses: (groupId: string) => `/admin/groups/${enc(groupId)}/courses`,
+    groupCourseReport: (groupId: string, courseId: string) =>
+      `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}`,
+    groupSurvey: (groupId: string, courseId: string, lessonId: string) =>
+      `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}/surveys/${enc(lessonId)}`,
     groupLibrary: (groupId: string) => `/admin/groups/${enc(groupId)}/library`,
     learningPaths: patterns.admin.learningPaths,
     courses: patterns.admin.courses,

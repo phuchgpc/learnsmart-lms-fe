@@ -13,11 +13,6 @@ export const admin = {
     courses: 'Khoá học',
     staff: 'Staff & phân quyền',
   },
-  dashboard: {
-    pageTitle: 'Dashboard',
-    description: 'Thống kê học tập theo phạm vi quản lý của bạn.',
-  },
-
   groups: {
     pageTitle: 'Nhóm của tôi',
     description: 'Chọn nhóm để quản lý học viên, khoá học và thư viện.',

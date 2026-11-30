@@ -7,8 +7,7 @@ import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {primaryRole, useAuth} from '@/features/auth';
 import {BrandMark, UserMenu} from '@/shared/components';
-import {useGroups} from '@/features/admin-groups';
-import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
+import {useAdministeredGroups} from '@/features/admin-groups';
 import {adminNavCatalog, adminNavGroups, adminNavOverview} from '@/shared/config/nav.admin';
 import {useNavSections} from '@/shared/hooks/useNav';
 import {useStoredFlag} from '@/shared/hooks/useStoredFlag';
@@ -22,12 +21,7 @@ import {useAccountMenu} from './useAccountMenu';
 export function AdminLayout() {
   const {user} = useAuth();
   const role = user && primaryRole(user);
-  // Live group list (renames show at once); /me's admin_groups until it loads.
-  const groupsQuery = useGroups({pageSize: MAX_PAGE_SIZE});
-  const adminGroups = useMemo(
-    () => groupsQuery.data?.results.filter(group => group.is_admin) ?? user?.adminGroups ?? [],
-    [groupsQuery.data, user?.adminGroups],
-  );
+  const adminGroups = useAdministeredGroups();
   const navConfig = useMemo(
     () => [adminNavOverview, adminNavGroups(adminGroups), ...adminNavCatalog],
     [adminGroups],

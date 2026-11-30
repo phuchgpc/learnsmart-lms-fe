@@ -4,3 +4,4 @@ export {SearchField, type SearchFieldProps} from './SearchField';
 export {StatCard, type StatCardProps} from './StatCard';
 export {TableFooter, type TableFooterProps} from './TableFooter';
 export {ListEmpty, type ListEmptyProps} from './ListEmpty';
+export {StatGrid, type StatGridProps} from './StatGrid';

@@ -91,6 +91,8 @@ export interface LessonProgressRecord {
   position_seconds: number;
   /** Video: seconds actually played (seeking does not count), capped at the duration. */
   watched_seconds: number;
+  /** Last change (admin reports: "last activity"). */
+  updated_at: string;
 }
 
 /** One SCORM attempt per learner and lesson, reused across sessions. */

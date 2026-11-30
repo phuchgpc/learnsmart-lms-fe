@@ -29,6 +29,7 @@ import {
   isLearner,
   lessonProgressOf,
   syncCertificate,
+  touchProgress,
 } from '../lib/learning';
 import {withUser} from '../lib/session';
 
@@ -163,6 +164,7 @@ export const lessonHandlers = [
       if (record.status === 'completed' && record.position_seconds >= duration - 1) {
         record.position_seconds = 0;
       }
+      touchProgress(record);
       syncCertificate(user.id, found.course.id);
       commit();
       return HttpResponse.json(toProgress(record));
@@ -199,6 +201,7 @@ export const lessonHandlers = [
 
       const progress = ensureLessonProgress(user.id, found.lesson.id);
       if (progress.status === 'not_started') progress.status = 'in_progress';
+      touchProgress(progress);
       commit();
 
       const playerUrl = new URL('/scorm-player/index.html', appOrigin());
@@ -269,6 +272,7 @@ export const lessonHandlers = [
     if (record.status !== 'completed') {
       Object.assign(record, lessonProgressFromCmi(attempt.version, attempt.cmi));
     }
+    touchProgress(record);
     const course = courseOfLesson(attempt.lesson_id);
     if (course) syncCertificate(attempt.user_id, course.id);
     commit();

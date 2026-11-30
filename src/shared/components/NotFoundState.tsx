@@ -8,14 +8,22 @@ export interface NotFoundStateProps {
   description: string;
   backHref: string;
   backLabel?: string;
+  /** 1 on a page of its own; 2 inside a page that already has its h1. */
+  headingLevel?: 1 | 2;
 }
 
 /** A resource that does not exist or is not visible to the user (API 404). */
-export function NotFoundState({title, description, backHref, backLabel}: NotFoundStateProps) {
+export function NotFoundState({
+  title,
+  description,
+  backHref,
+  backLabel,
+  headingLevel = 1,
+}: NotFoundStateProps) {
   return (
     <StateMessage
       icon={FileQuestion}
-      headingLevel={1}
+      headingLevel={headingLevel}
       title={title}
       description={description}
       actions={

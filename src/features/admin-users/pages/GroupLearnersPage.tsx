@@ -4,9 +4,11 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {Selector} from '@astryxdesign/core/Selector';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Upload, UserPlus, UsersRound} from 'lucide-react';
+import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
 import {useCurrentGroup} from '@/features/admin-groups/hooks/useCurrentGroup';
+import {usePermissions} from '@/features/auth';
 import {AppIcon, ErrorState, LoadingState, SectionHeader} from '@/shared/components';
 import {ConfirmDialog, ListEmpty, SearchField, TableFooter} from '@/shared/components/data';
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
@@ -34,6 +36,7 @@ type Confirming = {kind: 'remove' | 'block'; learner: GroupLearner} | null;
 /** C3–C7 — a group's learners: find, add, import, rename, block, invite again, remove. */
 export default function GroupLearnersPage() {
   const group = useCurrentGroup();
+  const {can} = usePermissions();
   const copy = content.admin.learners;
   usePageTitle(`${copy.pageTitle} · ${group.name}`);
   const headingId = useId();
@@ -176,6 +179,9 @@ export default function GroupLearnersPage() {
           <LearnersTable
             learners={learners.data.results}
             onAction={handleAction}
+            learnerHref={
+              can('dashboard.view') ? id => paths.admin.groupLearner(group.id, id) : undefined
+            }
             emptyState={
               <ListEmpty
                 icon={UsersRound}

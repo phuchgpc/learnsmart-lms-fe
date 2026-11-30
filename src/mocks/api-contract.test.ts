@@ -4,6 +4,7 @@
  */
 import {setupServer} from 'msw/node';
 import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest';
+import {reportsApi} from '@/features/admin-dashboard/api/reportsApi';
 import {groupsApi} from '@/features/admin-groups/api/groupsApi';
 import {libraryApi} from '@/features/admin-library/api/libraryApi';
 import {learnersApi} from '@/features/admin-users/api/learnersApi';
@@ -384,6 +385,125 @@ describe('surveys & certificates (phase 3, proposed)', () => {
       learnerApi.getCertificateDownload('cert-binh-101'),
       404,
       'certificate_not_found',
+    );
+  });
+});
+
+describe('dashboard & reports (phase 3, proposed)', () => {
+  const surveyLesson = 'c-cx-complaints-m2-l2';
+
+  it('sums every administered group, or one group; learners and members get 403', async () => {
+    await signIn('groupadmin@example.com');
+    const all = await reportsApi.getDashboard();
+    expect(all.groups.map(g => g.name)).toEqual(['Lớp A', 'Lớp B']);
+    expect(all.courses).toHaveLength(6);
+    const {progress} = all;
+    expect(progress.not_started + progress.in_progress + progress.completed).toBe(progress.total);
+    expect(progress.total).toBe(all.courses.reduce((sum, row) => sum + row.progress.total, 0));
+
+    const lopA = await reportsApi.getDashboard({group: 'g-lop-a'});
+    expect(lopA.groups.map(g => g.id)).toEqual(['g-lop-a']);
+    // 25 members (the admin is not one), chi.le + 2 generated learners blocked.
+    expect(lopA.learners.active + lopA.learners.pending + lopA.learners.blocked).toBe(25);
+    expect(lopA.learners.blocked).toBe(3);
+    expect(lopA.courses.every(row => row.progress.total === 22)).toBe(true);
+    expect(lopA.surveys.map(row => row.lesson.id)).toContain(surveyLesson);
+
+    await signIn('an.nguyen@example.com');
+    await expectApiError(reportsApi.getDashboard(), 403, 'permission_denied');
+    await expectApiError(reportsApi.getDashboard({group: 'g-lop-a'}), 403, 'permission_denied');
+  });
+
+  it('counts a survey answer and a finished course as soon as they happen', async () => {
+    await signIn('groupadmin@example.com');
+    const before = await reportsApi.getDashboard({group: 'g-lop-a'});
+    const row = (d: typeof before) => d.courses.find(c => c.course.id === 'c-cx-complaints');
+
+    await signIn('an.nguyen@example.com');
+    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {
+      position_seconds: 21,
+      watched_seconds: 21,
+      duration_seconds: 21,
+    });
+    await learnerApi.submitSurvey(surveyLesson, [
+      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-1']},
+      {question_id: 'cpl-story', text: 'Ổn.', option_ids: []},
+    ]);
+
+    await signIn('groupadmin@example.com');
+    const after = await reportsApi.getDashboard({group: 'g-lop-a'});
+    expect(row(after)?.progress.completed).toBe((row(before)?.progress.completed ?? 0) + 1);
+    expect(after.certificates).toBe(before.certificates + 1);
+    expect(after.survey_responses).toBe(before.survey_responses + 1);
+  });
+
+  it('reports a course per lesson and lists its learners by status', async () => {
+    await signIn('groupadmin@example.com');
+    const report = await reportsApi.getCourseReport('g-lop-a', 'c-cx-complaints');
+    expect(report.lessons.map(l => l.kind)).toEqual(['video', 'scorm', 'video', 'survey']);
+    const survey = report.lessons.at(-1);
+    expect(survey?.responses).toBe(survey?.completed);
+    expect(report.lessons[0]?.responses).toBeNull();
+    expect(report.certificates).toBe(report.progress.completed);
+
+    const done = await reportsApi.listCourseLearners('g-lop-a', 'c-cx-complaints', {
+      status: 'completed',
+    });
+    expect(done.count).toBe(report.progress.completed);
+    expect(done.results.every(r => r.certificate && r.completed_lessons === 4)).toBe(true);
+    const found = await reportsApi.listCourseLearners('g-lop-a', 'c-cx-complaints', {
+      search: 'BINH',
+    });
+    expect(found.results.map(r => r.learner.email)).toEqual(['binh.tran@example.com']);
+    expect(found.results[0]).toMatchObject({status: 'completed', percent: 100});
+
+    await expectApiError(
+      reportsApi.getCourseReport('g-lop-a', 'c-cx-journey'),
+      404,
+      'group_course_not_found',
+    );
+  });
+
+  it("shows one learner's courses by learning path", async () => {
+    await signIn('groupadmin@example.com');
+    const binh = await reportsApi.getLearnerProgress('g-lop-a', 'u-binh');
+    expect(binh.learner.email).toBe('binh.tran@example.com');
+    expect(binh.learning_paths.map(p => p.courses.map(c => c.id))).toEqual([
+      ['c-cx-101'],
+      ['c-cx-complaints'],
+    ]);
+    expect(binh.other_courses.map(c => c.id)).toEqual(['c-cx-standards']);
+    expect(binh.summary).toMatchObject({total: 3, completed: 2, in_progress: 1, certificates: 2});
+    await expectApiError(
+      reportsApi.getLearnerProgress('g-lop-b', 'u-an'),
+      404,
+      'learner_not_found',
+    );
+  });
+
+  it('sums survey answers, lists each response and exports a CSV', async () => {
+    await signIn('groupadmin@example.com');
+    const results = await reportsApi.getSurveyResults('g-lop-a', surveyLesson);
+    expect(results.responses).toBeGreaterThan(0);
+    const [rating, apply, story] = results.questions;
+    expect(rating?.options.reduce((sum, o) => sum + o.count, 0)).toBe(results.responses);
+    expect(apply?.kind).toBe('multiple');
+    expect(story?.latest_texts.length).toBeLessThanOrEqual(5);
+
+    const list = await reportsApi.listSurveyResponses('g-lop-a', surveyLesson, {pageSize: 100});
+    expect(list.count).toBe(results.responses);
+    const times = list.results.map(r => r.submitted_at);
+    expect(times).toEqual([...times].sort().reverse());
+
+    const link = await reportsApi.getSurveyExport('g-lop-a', surveyLesson);
+    const csv = await (await fetch(link.url)).text();
+    expect(csv.split('\r\n')).toHaveLength(results.responses + 1);
+    expect(csv).toContain('Bạn đánh giá khoá học thế nào?');
+
+    await expectApiError(
+      reportsApi.getSurveyResults('g-lop-a', 'c-cx-101-m1-l1'),
+      404,
+      'survey_not_found',
     );
   });
 });

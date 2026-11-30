@@ -64,4 +64,18 @@ export const endpoints = {
   learnerResendInvitation: (userId: Id) => `/learners/${userId}/resend-invitation/`,
   learnersImport: '/learners/import/',
   learnersImportTemplate: '/learners/import-template/',
+
+  // Group admin — dashboard and reports (phase 3: proposed, docs/phase3-api-de-xuat.md §3)
+  dashboard: '/dashboard/',
+  groupCourseReport: (groupId: Id, courseId: Id) =>
+    `/groups/${groupId}/courses/${courseId}/report/`,
+  groupCourseLearners: (groupId: Id, courseId: Id) =>
+    `/groups/${groupId}/courses/${courseId}/learners/`,
+  learnerProgress: (userId: Id) => `/learners/${userId}/progress/`,
+  // A survey is addressed by its lesson id.
+  groupSurvey: (groupId: Id, lessonId: Id) => `/groups/${groupId}/surveys/${lessonId}/`,
+  groupSurveyResponses: (groupId: Id, lessonId: Id) =>
+    `/groups/${groupId}/surveys/${lessonId}/responses/`,
+  groupSurveyExport: (groupId: Id, lessonId: Id) =>
+    `/groups/${groupId}/surveys/${lessonId}/export/`,
 } as const;

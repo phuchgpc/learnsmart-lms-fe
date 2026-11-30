@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react';
 import {Badge} from '@astryxdesign/core/Badge';
 import {HStack} from '@astryxdesign/core/HStack';
+import {Link} from '@astryxdesign/core/Link';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
@@ -17,13 +18,15 @@ import {LearnerStatusBadge} from './LearnerStatusBadge';
 export interface LearnersTableProps {
   learners: GroupLearner[];
   onAction: (action: LearnerAction, learner: GroupLearner) => void;
+  /** The learner's progress page; without it the name is plain text. */
+  learnerHref?: (learnerId: string) => string;
   emptyState: ReactNode;
 }
 
 const copy = content.admin.learners;
 
 /** Learners of a group: who, status, activity, per-row actions. */
-export function LearnersTable({learners, onAction, emptyState}: LearnersTableProps) {
+export function LearnersTable({learners, onAction, learnerHref, emptyState}: LearnersTableProps) {
   const columns: TableColumn<GroupLearner>[] = [
     {
       key: 'learner',
@@ -32,7 +35,13 @@ export function LearnersTable({learners, onAction, emptyState}: LearnersTablePro
       renderCell: learner => (
         <VStack gap={0.5}>
           <HStack gap={2} vAlign="center" wrap="wrap">
-            <Text weight="medium">{learner.full_name}</Text>
+            {learnerHref ? (
+              <Link href={learnerHref(learner.id)} weight="medium" color="primary" hasUnderline>
+                {learner.full_name}
+              </Link>
+            ) : (
+              <Text weight="medium">{learner.full_name}</Text>
+            )}
             {learner.is_group_admin && (
               <Badge
                 variant="neutral"

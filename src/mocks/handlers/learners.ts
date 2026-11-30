@@ -29,7 +29,7 @@ import {hit} from '../lib/throttle';
 
 /** Learners of a group (integration doc §8.2). Every call names the group. */
 
-function toLearner(group: GroupRecord, member: MembershipRecord): GroupLearner | null {
+export function toLearner(group: GroupRecord, member: MembershipRecord): GroupLearner | null {
   const user = findUser(member.user_id);
   if (!user) return null;
   return {

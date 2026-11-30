@@ -52,9 +52,15 @@ export function ensureLessonProgress(userId: string, lessonId: string): LessonPr
     percent: 0,
     position_seconds: 0,
     watched_seconds: 0,
+    updated_at: new Date().toISOString(),
   };
   db.lessonProgress.push(created);
   return created;
+}
+
+/** Marks a learner's activity on the lesson (admin reports). */
+export function touchProgress(record: LessonProgressRecord): void {
+  record.updated_at = new Date().toISOString();
 }
 
 export function lessonStatusOf(userId: string, lessonId: string): LearningStatus {

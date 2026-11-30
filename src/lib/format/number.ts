@@ -17,3 +17,10 @@ export function formatBytes(bytes: number): string {
 export function formatNumber(value: number): string {
   return new Intl.NumberFormat(LOCALE).format(value);
 }
+
+/** A 0–100 value as a percentage: 52 → "52%". */
+export function formatPercent(value: number): string {
+  return new Intl.NumberFormat(LOCALE, {style: 'percent', maximumFractionDigits: 0}).format(
+    value / 100,
+  );
+}

@@ -1,3 +1,4 @@
+import {courseProgress, generatedActivity} from './activity';
 import {coverImage, thumbnailImage, type DemoImage} from './images';
 import {SURVEY_COMPLAINTS, SURVEY_STANDARDS, SURVEY_VOC} from './surveys';
 import type {LessonKind, VideoState} from '@/features/learner/model/types';
@@ -382,28 +383,23 @@ const courses: CourseRecord[] = [
   ),
 ];
 
-/**
- * Lesson progress matching a course percentage: the first lessons done, the next one started
- * (a started video stopped at 8 s).
- */
-function courseProgress(userId: string, courseId: string, percent: number): LessonProgressRecord[] {
-  const lessons = (courses.find(c => c.id === courseId)?.modules ?? []).flatMap(m => m.lessons);
-  const done = Math.round((percent / 100) * lessons.length);
-  const touched = Math.min(lessons.length, percent < 100 ? done + 1 : done);
-  return lessons.slice(0, touched).map((lesson, index) => {
-    const isDone = index < done;
-    const duration = lesson.video?.duration_seconds ?? 0;
-    const position = lesson.video && !isDone ? 8 : 0;
-    return {
-      user_id: userId,
-      lesson_id: lesson.id,
-      status: isDone ? 'completed' : 'in_progress',
-      percent: isDone ? 100 : Math.round((position / (duration || 1)) * 100),
-      position_seconds: position,
-      watched_seconds: isDone ? duration : position,
-    };
-  });
+/** Hand-picked progress of a named account in one course, last active at `at`. */
+function progress(
+  userId: string,
+  courseId: string,
+  percent: number,
+  at: string,
+): LessonProgressRecord[] {
+  const target = courses.find(c => c.id === courseId);
+  return target ? courseProgress(target, userId, percent, at) : [];
 }
+
+/** Generated learners of Lớp A work through Lớp A's courses. */
+const LOP_A_COURSES = ['c-cx-101', 'c-cx-complaints', 'c-cx-standards'];
+const generated = generatedActivity(
+  generatedLearners,
+  courses.filter(c => LOP_A_COURSES.includes(c.id)),
+);
 
 /* Library ------------------------------------------------------------------- */
 
@@ -505,13 +501,14 @@ export function createSeed(): MockDatabase {
       },
     ],
     lessonProgress: [
-      ...courseProgress('u-an', 'c-cx-101', 100),
-      ...courseProgress('u-an', 'c-cx-complaints', 50),
-      ...courseProgress('u-binh', 'c-cx-101', 100),
-      ...courseProgress('u-binh', 'c-cx-complaints', 100),
-      ...courseProgress('u-binh', 'c-cx-standards', 50),
-      ...courseProgress('u-binh', 'c-cx-journey', 25),
-      ...courseProgress('u-groupadmin', 'c-cx-101', 33),
+      ...progress('u-an', 'c-cx-101', 100, '2026-11-12T08:00:00Z'),
+      ...progress('u-an', 'c-cx-complaints', 50, '2026-11-24T02:30:00Z'),
+      ...progress('u-binh', 'c-cx-101', 100, '2026-11-10T07:15:00Z'),
+      ...progress('u-binh', 'c-cx-complaints', 100, '2026-11-18T09:30:00Z'),
+      ...progress('u-binh', 'c-cx-standards', 50, '2026-11-21T03:00:00Z'),
+      ...progress('u-binh', 'c-cx-journey', 25, '2026-11-23T08:20:00Z'),
+      ...progress('u-groupadmin', 'c-cx-101', 33, '2026-11-25T01:10:00Z'),
+      ...generated.progress,
     ],
     scormAttempts: [],
     // binh.tran finished "Xử lý phàn nàn" (survey included); completed courses have certificates.
@@ -530,6 +527,7 @@ export function createSeed(): MockDatabase {
           },
         ],
       },
+      ...generated.responses,
     ],
     certificates: [
       {
@@ -550,6 +548,7 @@ export function createSeed(): MockDatabase {
         course_id: 'c-cx-complaints',
         issued_at: '2026-11-18T09:30:00Z',
       },
+      ...generated.certificates,
     ],
     library: [
       file(

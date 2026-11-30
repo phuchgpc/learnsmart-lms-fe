@@ -1,11 +1,10 @@
-import {Grid} from '@astryxdesign/core/Grid';
 import {Armchair, BookOpen, CircleCheck, Clock, FolderOpen, Lock} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
 import {useLibrary} from '@/features/admin-library';
 import {useLearners} from '@/features/admin-users';
-import {StatCard, type StatCardProps} from '@/shared/components/data';
+import {StatGrid, type StatGridProps} from '@/shared/components/data';
 import {useGroupCourses} from '../api/queries';
 import {useCurrentGroup} from '../hooks/useCurrentGroup';
 
@@ -27,7 +26,7 @@ export default function GroupOverviewPage() {
   const learnersHref = (status?: string) =>
     `${paths.admin.groupLearners(group.id)}${status ? `?status=${status}` : ''}`;
 
-  const stats: (StatCardProps & {key: string})[] = [
+  const stats: StatGridProps['stats'] = [
     {
       key: 'active',
       label: copy.stats.active,
@@ -73,11 +72,5 @@ export default function GroupOverviewPage() {
     },
   ];
 
-  return (
-    <Grid columns={{minWidth: 220, max: 3, repeat: 'fill'}} gap={4} align="stretch">
-      {stats.map(({key, ...stat}) => (
-        <StatCard key={key} {...stat} />
-      ))}
-    </Grid>
-  );
+  return <StatGrid stats={stats} />;
 }

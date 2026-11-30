@@ -4,8 +4,10 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {Selector} from '@astryxdesign/core/Selector';
 import {VStack} from '@astryxdesign/core/VStack';
 import {BookOpen, Tags} from 'lucide-react';
+import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
+import {usePermissions} from '@/features/auth';
 import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
 import {AppIcon, ErrorState, LoadingState, SectionHeader} from '@/shared/components';
 import {ListEmpty, SearchField, TableFooter} from '@/shared/components/data';
@@ -24,6 +26,7 @@ const ALL = 'all';
 /** Courses assigned to the group (by the super admin) and the topics that label them. */
 export default function GroupCoursesPage() {
   const group = useCurrentGroup();
+  const {can} = usePermissions();
   const copy = content.admin.courses;
   usePageTitle(`${copy.pageTitle} · ${group.name}`);
   const headingId = useId();
@@ -91,6 +94,9 @@ export default function GroupCoursesPage() {
         <VStack gap={4}>
           <GroupCoursesTable
             courses={courses.data.results}
+            reportHref={
+              can('dashboard.view') ? id => paths.admin.groupCourseReport(group.id, id) : undefined
+            }
             onEditTopics={setEditing}
             emptyState={
               <ListEmpty

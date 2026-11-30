@@ -96,7 +96,7 @@ export const surveyHandlers = [
         answers,
       });
       const progress = ensureLessonProgress(user.id, found.lesson.id);
-      Object.assign(progress, {status: 'completed', percent: 100});
+      Object.assign(progress, {status: 'completed', percent: 100, updated_at: submittedAt});
       syncCertificate(user.id, found.course.id);
       commit();
 

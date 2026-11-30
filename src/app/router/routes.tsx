@@ -26,7 +26,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, errors} = content;
+const {auth, learner, admin, reports, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -128,7 +128,7 @@ export const routes: RouteObject[] = [
             children: [
               {
                 index: true,
-                handle: handle({title: admin.dashboard.pageTitle, requires: 'dashboard.view'}),
+                handle: handle({title: reports.dashboard.pageTitle, requires: 'dashboard.view'}),
                 ...page(() => import('@/features/admin-dashboard/pages/AdminDashboardPage')),
               },
               {
@@ -153,9 +153,33 @@ export const routes: RouteObject[] = [
                     ...page(() => import('@/features/admin-users/pages/GroupLearnersPage')),
                   },
                   {
+                    path: patterns.admin.groupLearner,
+                    handle: handle({
+                      title: reports.learnerProgress.pageTitle,
+                      requires: 'dashboard.view',
+                    }),
+                    ...page(() => import('@/features/admin-dashboard/pages/LearnerProgressPage')),
+                  },
+                  {
                     path: patterns.admin.groupCourses,
                     handle: handle({title: admin.courses.pageTitle, requires: 'topics.manage'}),
                     ...page(() => import('@/features/admin-groups/pages/GroupCoursesPage')),
+                  },
+                  {
+                    path: patterns.admin.groupCourseReport,
+                    handle: handle({
+                      title: reports.courseReport.pageTitle,
+                      requires: 'dashboard.view',
+                    }),
+                    ...page(() => import('@/features/admin-dashboard/pages/CourseReportPage')),
+                  },
+                  {
+                    path: patterns.admin.groupSurvey,
+                    handle: handle({
+                      title: reports.surveyResults.pageTitle,
+                      requires: 'dashboard.view',
+                    }),
+                    ...page(() => import('@/features/admin-dashboard/pages/SurveyResultsPage')),
                   },
                   {
                     path: patterns.admin.groupLibrary,

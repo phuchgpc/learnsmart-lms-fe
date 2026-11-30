@@ -3,6 +3,7 @@ import {auth} from './auth';
 import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
+import {reports} from './reports';
 import {scormPlayer} from './scormPlayer';
 
 /**
@@ -10,6 +11,6 @@ import {scormPlayer} from './scormPlayer';
  * pages read from `content` and pass strings down as props.
  * Keep the shape stable so a second locale can be added behind the same type later.
  */
-export const content = {common, errors, auth, learner, admin, scormPlayer} as const;
+export const content = {common, errors, auth, learner, admin, reports, scormPlayer} as const;
 
 export type Content = typeof content;
