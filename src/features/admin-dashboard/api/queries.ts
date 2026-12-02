@@ -1,10 +1,5 @@
-import {keepPreviousData, useMutation, useQuery} from '@tanstack/react-query';
-import {openDownloadUrl} from '@/lib/browser/download';
-import type {
-  CourseLearnerListParams,
-  DashboardParams,
-  SurveyResponseListParams,
-} from '../model/types';
+import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import type {CourseLearnerListParams, DashboardParams} from '../model/types';
 import {reportsApi} from './reportsApi';
 
 /**
@@ -21,10 +16,6 @@ export const reportKeys = {
     [...reportKeys.course(groupId, courseId), 'learners', params] as const,
   learner: (groupId: string, userId: string) =>
     [...reportKeys.all, 'learner', groupId, userId] as const,
-  survey: (groupId: string, lessonId: string) =>
-    [...reportKeys.all, 'survey', groupId, lessonId] as const,
-  surveyResponses: (groupId: string, lessonId: string, params: SurveyResponseListParams) =>
-    [...reportKeys.survey(groupId, lessonId), 'responses', params] as const,
 };
 
 export function useDashboard(params: DashboardParams) {
@@ -57,33 +48,5 @@ export function useLearnerProgress(groupId: string, userId: string) {
   return useQuery({
     queryKey: reportKeys.learner(groupId, userId),
     queryFn: () => reportsApi.getLearnerProgress(groupId, userId),
-  });
-}
-
-export function useSurveyResults(groupId: string, lessonId: string) {
-  return useQuery({
-    queryKey: reportKeys.survey(groupId, lessonId),
-    queryFn: () => reportsApi.getSurveyResults(groupId, lessonId),
-  });
-}
-
-export function useSurveyResponses(
-  groupId: string,
-  lessonId: string,
-  params: SurveyResponseListParams,
-  isEnabled = true,
-) {
-  return useQuery({
-    queryKey: reportKeys.surveyResponses(groupId, lessonId, params),
-    queryFn: () => reportsApi.listSurveyResponses(groupId, lessonId, params),
-    placeholderData: keepPreviousData,
-    enabled: isEnabled,
-  });
-}
-
-export function useExportSurvey(groupId: string, lessonId: string) {
-  return useMutation({
-    mutationFn: (_filename: string) => reportsApi.getSurveyExport(groupId, lessonId),
-    onSuccess: ({url}, filename) => openDownloadUrl(url, filename),
   });
 }

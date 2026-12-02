@@ -22,7 +22,8 @@ export const patterns = {
     groupLearner: '/admin/groups/:groupId/learners/:learnerId',
     groupCourses: '/admin/groups/:groupId/courses',
     groupCourseReport: '/admin/groups/:groupId/courses/:courseId',
-    groupSurvey: '/admin/groups/:groupId/courses/:courseId/surveys/:lessonId',
+    groupSurveys: '/admin/groups/:groupId/surveys',
+    groupSurvey: '/admin/groups/:groupId/surveys/:surveyId',
     groupLibrary: '/admin/groups/:groupId/library',
     learningPaths: '/admin/learning-paths',
     learningPath: '/admin/learning-paths/:pathId',
@@ -65,8 +66,9 @@ export const paths = {
     groupCourses: (groupId: string) => `/admin/groups/${enc(groupId)}/courses`,
     groupCourseReport: (groupId: string, courseId: string) =>
       `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}`,
-    groupSurvey: (groupId: string, courseId: string, lessonId: string) =>
-      `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}/surveys/${enc(lessonId)}`,
+    groupSurveys: (groupId: string) => `/admin/groups/${enc(groupId)}/surveys`,
+    groupSurvey: (groupId: string, surveyId: string) =>
+      `/admin/groups/${enc(groupId)}/surveys/${enc(surveyId)}`,
     groupLibrary: (groupId: string) => `/admin/groups/${enc(groupId)}/library`,
     learningPaths: patterns.admin.learningPaths,
     learningPath: (pathId: string) => `/admin/learning-paths/${enc(pathId)}`,

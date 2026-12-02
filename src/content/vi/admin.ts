@@ -41,6 +41,7 @@ export const admin = {
       overview: 'Tổng quan',
       learners: 'Học viên',
       courses: 'Khoá học',
+      surveys: 'Khảo sát',
       library: 'Thư viện',
     },
     edit: {

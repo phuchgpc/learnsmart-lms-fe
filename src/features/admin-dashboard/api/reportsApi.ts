@@ -1,4 +1,3 @@
-import type {DownloadLink} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import {toPageQuery, type Paginated} from '@/lib/api/pagination';
 import {apiRequest} from '@/lib/api/request';
@@ -9,9 +8,6 @@ import type {
   Dashboard,
   DashboardParams,
   LearnerProgress,
-  SurveyResponseItem,
-  SurveyResponseListParams,
-  SurveyResults,
 } from '../model/types';
 
 /**
@@ -42,24 +38,5 @@ export const reportsApi = {
     return apiRequest<LearnerProgress>(endpoints.learnerProgress(userId), {
       query: {group: groupId},
     });
-  },
-
-  /** 404 `survey_not_found` when the lesson is not a survey of the group's courses. */
-  getSurveyResults(groupId: string, lessonId: string) {
-    return apiRequest<SurveyResults>(endpoints.groupSurvey(groupId, lessonId));
-  },
-  listSurveyResponses(
-    groupId: string,
-    lessonId: string,
-    {search, ...page}: SurveyResponseListParams = {},
-  ) {
-    return apiRequest<Paginated<SurveyResponseItem>>(
-      endpoints.groupSurveyResponses(groupId, lessonId),
-      {query: {search, ...toPageQuery(page)}},
-    );
-  },
-  /** Short-lived link to a CSV of every response (UTF-8, opens in Excel). */
-  getSurveyExport(groupId: string, lessonId: string) {
-    return apiRequest<DownloadLink>(endpoints.groupSurveyExport(groupId, lessonId));
   },
 };

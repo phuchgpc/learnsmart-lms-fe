@@ -6,8 +6,8 @@ import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
 import {reports} from './reports';
-import {scormPlayer} from './scormPlayer';
 import {staff} from './staff';
+import {surveys} from './surveys';
 
 /**
  * All user-facing copy (Vietnamese). Components never hard-code display text:
@@ -24,7 +24,7 @@ export const content = {
   certificates,
   reports,
   staff,
-  scormPlayer,
+  surveys,
 } as const;
 
 export type Content = typeof content;

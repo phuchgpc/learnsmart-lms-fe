@@ -1,5 +1,5 @@
 import type {GroupLearner} from '@/features/admin-users/model/types';
-import type {LessonKind, SurveyAnswer, SurveyQuestionKind} from '@/features/learner/model/types';
+import type {LessonKind} from '@/features/learner/model/types';
 import type {PageParams} from '@/lib/api/pagination';
 import type {LearningStatus} from '@/shared/model/learningStatus';
 
@@ -122,38 +122,4 @@ export type LearnerProgress = {
   learning_paths: {id: string; title: string; courses: LearnerCourse[]}[];
   /** Group courses outside every learning path. */
   other_courses: LearnerCourse[];
-};
-
-/* Survey results (one group, one survey lesson) ---------------------------------- */
-
-export type SurveyQuestionResult = {
-  id: string;
-  kind: SurveyQuestionKind;
-  prompt: string;
-  is_required: boolean;
-  /** Responses that answered this question. */
-  answered: number;
-  /** Choice questions: every option with its count (text questions: []). */
-  options: {id: string; label: string; count: number}[];
-  /** Text questions: up to 5 newest answers (choice questions: []). */
-  latest_texts: string[];
-};
-
-export type SurveyResults = {
-  lesson: {id: string; title: string};
-  course: {id: string; title: string};
-  description: string;
-  learners: number;
-  responses: number;
-  questions: SurveyQuestionResult[];
-};
-
-export type SurveyResponseItem = {
-  learner: LearnerRef;
-  submitted_at: string;
-  answers: SurveyAnswer[];
-};
-
-export type SurveyResponseListParams = PageParams & {
-  search?: string;
 };

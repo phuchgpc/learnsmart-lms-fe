@@ -66,7 +66,7 @@ export function SurveyStatsTable({rows, hasGroupColumn, emptyState}: SurveyStats
           size="sm"
           label={copy.open}
           aria-label={copy.openFor(row.lesson.title, row.group.name)}
-          href={paths.admin.groupSurvey(row.group.id, row.course.id, row.lesson.id)}
+          href={paths.admin.groupSurvey(row.group.id, row.lesson.id)}
         />
       ),
     },

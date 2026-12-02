@@ -141,7 +141,7 @@ export default function CourseReportPage() {
         <LessonStatsTable
           lessons={lessons}
           learners={progress.total}
-          surveyHref={lessonId => paths.admin.groupSurvey(group.id, course.id, lessonId)}
+          surveyHref={lessonId => paths.admin.groupSurvey(group.id, lessonId)}
         />
       </VStack>
 

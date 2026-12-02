@@ -1,5 +1,6 @@
 import type {ComponentType} from 'react';
-import type {RouteObject} from 'react-router';
+import {redirect, type RouteObject} from 'react-router';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import {LoadingState} from '@/shared/components/LoadingState';
 import NotFoundPage from '../pages/NotFoundPage';
@@ -26,7 +27,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, catalog, certificates, reports, staff, errors} = content;
+const {auth, learner, admin, catalog, certificates, reports, staff, surveys, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -109,7 +110,10 @@ export const routes: RouteObject[] = [
               {
                 path: patterns.certificates,
                 handle: handle({title: learner.certificates.pageTitle}),
-                ...page(() => import('@/features/learner/pages/CertificatesPage')),
+                // No certificates API yet: only the mock has the page.
+                ...(features.certificates
+                  ? page(() => import('@/features/learner/pages/CertificatesPage'))
+                  : {loader: () => redirect(patterns.home)}),
               },
               {
                 path: patterns.changePassword,
@@ -129,7 +133,10 @@ export const routes: RouteObject[] = [
               {
                 index: true,
                 handle: handle({title: reports.dashboard.pageTitle, requires: 'dashboard.view'}),
-                ...page(() => import('@/features/admin-dashboard/pages/AdminDashboardPage')),
+                // No dashboard API yet: group admins land on their groups instead.
+                ...(features.dashboard
+                  ? page(() => import('@/features/admin-dashboard/pages/AdminDashboardPage'))
+                  : {loader: () => redirect(patterns.admin.groups)}),
               },
               {
                 path: patterns.admin.groups,
@@ -174,12 +181,20 @@ export const routes: RouteObject[] = [
                     ...page(() => import('@/features/admin-dashboard/pages/CourseReportPage')),
                   },
                   {
+                    path: patterns.admin.groupSurveys,
+                    handle: handle({
+                      title: surveys.pageTitle,
+                      requires: 'surveys.view',
+                    }),
+                    ...page(() => import('@/features/admin-surveys/pages/GroupSurveysPage')),
+                  },
+                  {
                     path: patterns.admin.groupSurvey,
                     handle: handle({
-                      title: reports.surveyResults.pageTitle,
-                      requires: 'dashboard.view',
+                      title: surveys.results.pageTitle,
+                      requires: 'surveys.view',
                     }),
-                    ...page(() => import('@/features/admin-dashboard/pages/SurveyResultsPage')),
+                    ...page(() => import('@/features/admin-surveys/pages/GroupSurveyResultsPage')),
                   },
                   {
                     path: patterns.admin.groupLibrary,
