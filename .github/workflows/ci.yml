@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [master, staging]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_URL: http://api.example.test
+      VITE_API_MOCK: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc # keep in sync with ARG NODE_VERSION in Dockerfile
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx prettier --check .
+      - run: npm test
+      - run: npm run build
+      - name: Astryx doctor
+        run: npx astryx doctor --built dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false # no registry yet
+          tags: lms-web:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
