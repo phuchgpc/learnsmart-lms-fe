@@ -36,8 +36,10 @@ API contract: [`docs/LMS-frontend-integration.md`](docs/LMS-frontend-integration
 | `LMS_BACKEND_UPSTREAM`   | Where nginx forwards `/scorm/` (same-origin SCORM), e.g. `http://api:8000` |
 
 - CI (`.github/workflows/ci.yml`, push to `master` / `staging` and pull requests): typecheck, lint,
-  prettier, tests, build, `astryx doctor`, then a Docker build that is **not pushed** (no registry,
-  no deploy yet). Branches: `master` = production, `staging` = test. Enable the commit hook with
+  prettier, tests, build, `astryx doctor`, then a Docker build. On `master` only, CI pushes it to Docker Hub as
+  `automationteaminfra/learnsmart:frontend-latest` and `frontend-<short sha>` (one repository shared
+  with the backend, which pushes `backend-*`); GitHub variables `DOCKERHUB_USERNAME`,
+  `DOCKERHUB_REPOSITORY` and secret `DOCKERHUB_TOKEN`. No deploy job yet. Branches: `master` = production, `staging` = test. Enable the commit hook with
   `make hooks` (Conventional Commits).
 
 ## Mock backend (`VITE_API_MOCK=true`)
