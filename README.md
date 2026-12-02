@@ -20,6 +20,26 @@ npm run dev                  # http://localhost:5173
 
 API contract: [`docs/LMS-frontend-integration.md`](docs/LMS-frontend-integration.md).
 
+## Docker and CI
+
+- Dev: `make init` (or `docker compose up -d`) runs Vite on http://localhost:5173 with hot reload;
+  `make check` runs what CI runs (typecheck, lint, prettier, test, build). No local Node needed.
+  `/scorm/` is proxied to the backend (`VITE_DEV_BACKEND_URL`) so SCORM stays same-origin.
+- Image: `make image` builds `lms-web:local` (nginx, non-root, port 8080). One image serves every
+  environment: the container writes `/env-config.js` at start from these variables.
+
+| Container variable       | Meaning                                                                    |
+| ------------------------ | -------------------------------------------------------------------------- |
+| `LMS_API_URL`            | Backend host, without `/api/v1`                                            |
+| `LMS_OAUTH_CLIENT_ID`    | Public OAuth client (default `lms-default-client`)                         |
+| `LMS_TURNSTILE_SITE_KEY` | Turnstile site key (empty = off)                                           |
+| `LMS_BACKEND_UPSTREAM`   | Where nginx forwards `/scorm/` (same-origin SCORM), e.g. `http://api:8000` |
+
+- CI (`.github/workflows/ci.yml`, push to `master` / `staging` and pull requests): typecheck, lint,
+  prettier, tests, build, `astryx doctor`, then a Docker build that is **not pushed** (no registry,
+  no deploy yet). Branches: `master` = production, `staging` = test. Enable the commit hook with
+  `make hooks` (Conventional Commits).
+
 ## Mock backend (`VITE_API_MOCK=true`)
 
 [Mock Service Worker](https://mswjs.io) answers every endpoint of the integration doc in the
@@ -48,11 +68,11 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   seat limits (Lớp B: 5), 404/403 group rules, Django-like password validation.
 - Changes persist for the tab (sessionStorage). `__mock.reset()` restores the seed;
   `__mock.resetThrottles()` clears rate limits and lockouts.
-- Lessons (phase 2, proposed API): every video plays one demo HLS stream (480p + 720p,
+- Lessons (integration doc §7): every video plays one demo HLS stream (480p + 720p,
   `public/mock/media`) and every SCORM lesson one demo package (`public/mock/scorm`) that
   speaks 1.2 or 2004 depending on the lesson. Video completes at 90% watched; the SCORM quiz
   passes with the right answer. `c-cx-measure` has a video still "processing".
-- Surveys and certificates (phase 3, proposed API): survey lessons are sent once (a copy of the
+- Surveys (doc §7.8) and certificates (mock only): survey lessons are sent once (a copy of the
   answers goes to the outbox) and complete the lesson; finishing every lesson of a course issues
   a certificate, downloaded as a PDF the mock draws in the browser.
 - Dashboard and reports (phase 3, proposed API): the 22 generated learners of Lớp A have
@@ -79,20 +99,34 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   and upload it back.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
-## SCORM player
+## SCORM
 
-A SCO finds the LMS through `window.parent`, so the player must share the package's origin
-(the backend, SAD 5.5). It is a separate page — `scorm-player/index.html` +
-`src/scorm-player/main.ts`, runtime in `src/lib/scorm` — built into `dist/scorm-player/` with
-relative paths for the backend to serve. The SPA embeds it and listens for its progress
-messages. In mock mode the dev server serves it at `/scorm-player/index.html`.
+A SCO finds the LMS through `window.parent`, so the package must load from the SPA's origin. The
+backend serves it at `/scorm/run/<token>/…` and the SPA proxies `/scorm/` to it (Vite dev server,
+the nginx of the Docker image). `ScormLessonPlayer` calls `scorm/launch/`, seeds the run-time
+(`src/lib/scorm`) with the returned `cmi`, defines `window.API` / `window.API_1484_11`, then loads
+the package in an iframe; commits go to `scorm/commit/`, the last one to `scorm/terminate/`.
+
+## Real backend
+
+Everything the backend has today (auth, learner courses / lessons / video progress / SCORM /
+survey, group admin: groups, learners, topics, courses, library, survey results) is wired to it.
+Dashboard, reports, certificates, staff, catalogue / uploads, resource library and certificate
+templates have no endpoints yet: they run only on the mock (`src/config/features.ts` hides
+dashboard and certificates against the real backend). Smoke test of the real API layer against a
+seeded backend (`make seed`):
+
+```bash
+docker run --rm --network host -e HOME=/tmp -e VITE_RUN_BACKEND_IT=1 -e VITE_API_URL=http://localhost:8000 \
+  -v "$PWD":/app -w /app node:22-alpine npx vitest run src/integration
+```
 
 ## Scripts
 
 | Script                                                  | Purpose                                                                           |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `npm run dev`                                           | Dev server                                                                        |
-| `npm run build`                                         | Typecheck + production build (`dist/`, SCORM player in `dist/scorm-player/`)      |
+| `npm run build`                                         | Typecheck + production build (`dist/`)                                            |
 | `npm run typecheck` / `npm run lint` / `npm run format` | Quality checks                                                                    |
 | `npm run theme:build`                                   | Rebuild the Astryx theme after editing `src/themes/learnsmart/learnsmartTheme.ts` |
 | `OPENAPI_SCHEMA=<file or url> npm run gen:api`          | Generate API types into `src/lib/api/schema.d.ts`                                 |

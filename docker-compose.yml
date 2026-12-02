@@ -1,0 +1,32 @@
+# Dev: Vite with hot reload on :5173. `--profile prod` also builds the production image
+# (nginx, runtime config) on :8080 to check it locally.
+services:
+  web:
+    container_name: lms-web
+    image: node:22-alpine # keep in sync with .nvmrc
+    working_dir: /app
+    # Match the host user so the bind mount stays writable (set LMS_UID / LMS_GID if not 1000).
+    user: '${LMS_UID:-1000}:${LMS_GID:-1000}'
+    command: sh -c "[ -x node_modules/.bin/vite ] || npm ci --no-audit --no-fund; npm run dev -- --host 0.0.0.0"
+    environment:
+      HOME: /tmp
+      VITE_DEV_BACKEND_URL: http://host.docker.internal:8000
+    volumes:
+      - .:/app
+    ports:
+      - '${WEB_PORT:-5173}:5173'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+
+  web-prod:
+    profiles: ['prod']
+    container_name: lms-web-prod
+    build: .
+    image: lms-web:local
+    environment:
+      LMS_API_URL: ${LMS_API_URL:-http://localhost:8000}
+      LMS_BACKEND_UPSTREAM: http://host.docker.internal:8000
+    ports:
+      - '8080:8080'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'

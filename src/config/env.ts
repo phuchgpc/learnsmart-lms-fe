@@ -23,7 +23,31 @@ const envSchema = z.object({
   VITE_MOCK_DELAY_MS: z.coerce.number().int().min(0).default(400),
 });
 
-const parsed = envSchema.safeParse(import.meta.env);
+/**
+ * Runtime configuration written by the Docker entrypoint into /env-config.js
+ * (`window.__LMS_ENV__`). Non-empty values win over the build-time `import.meta.env`, so one
+ * image serves every environment. Empty in dev, where `.env.local` applies.
+ */
+export function mergeRuntimeEnv(
+  buildEnv: Record<string, unknown>,
+  runtimeEnv: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const merged = {...buildEnv};
+  for (const [key, value] of Object.entries(runtimeEnv ?? {})) {
+    if (typeof value === 'string' && value !== '') merged[key] = value;
+  }
+  return merged;
+}
+
+declare global {
+  interface Window {
+    __LMS_ENV__?: Record<string, unknown>;
+  }
+}
+
+const parsed = envSchema.safeParse(
+  mergeRuntimeEnv(import.meta.env, typeof window === 'undefined' ? undefined : window.__LMS_ENV__),
+);
 
 if (!parsed.success) {
   throw new Error(

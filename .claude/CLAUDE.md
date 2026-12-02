@@ -8,9 +8,10 @@ Context: `docs/` (SAD + scope/estimate, Vietnamese). Stack: Vite + React 19 + TS
 extends Neutral), Tailwind v4 via the Astryx bridge, React Router, TanStack Query, react-hook-form + zod.
 API contract: `docs/LMS-frontend-integration.md` (OAuth2 password grant at `/o/token/`, REST at `/api/v1/`, errors
 `{code, message, errors, request_id}`, roles `learner` / `group_admin`). Paths in `src/lib/api/endpoints.ts`; feature
-APIs + TanStack hooks in `src/features/*/api`. The backend is still incomplete: `VITE_API_MOCK=true` runs an MSW mock
-backend (`src/mocks`) on the same URLs. **When adding or changing an endpoint, update together:** the API function,
-its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`).
+APIs + TanStack hooks in `src/features/*/api`. The backend covers auth, learner, lessons (video / SCORM / survey), group admin and survey results; the rest (dashboard,
+reports, certificates, staff, catalog, uploads) is mock-only and hidden against the real backend via `src/config/features.ts`.
+`VITE_API_MOCK=true` runs an MSW mock backend (`src/mocks`) on the same URLs, **in the real backend's shapes**. **When adding or changing an endpoint, update together:** the API function,
+its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`). Real-backend smoke test: `src/integration` (see README).
 
 - **Colors**: primary buttons are black (`--color-accent`). LS-orange `#f58220` is a highlight only — use
   theme tokens/utilities (`bg-ls-orange`, `bg-ls-orange-subtle`, `text-ls-orange-strong`, `<Badge variant="brand">`).
@@ -28,6 +29,7 @@ its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`).
 - **Accessibility**: every page starts with one h1 (`Page`/`PageHeader`); icon-only controls need a `label`;
   status never by color alone; keep `jsx-a11y` lint clean; clickable things get `cursor-pointer` (global rule in
   `src/styles/index.css`).
+- **Docker / CI**: dev runs in Docker (`make up`, `make check`; no host Node). The production image is nginx with runtime config (`/env-config.js` from `LMS_*`, read by `src/config/env.ts`); `/scorm/` is proxied to the backend. CI = test + build, no deploy. Branches `master` / `staging`, Conventional Commits (`make hooks`), never push unless asked.
 - **Verify**: `npm run typecheck && npm run lint && npm test && npm run build`. The user tests UI manually — don't run visual tests.
 
 <!-- ASTRYX:START -->

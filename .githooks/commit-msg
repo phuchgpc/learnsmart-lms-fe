@@ -1,0 +1,25 @@
+#!/bin/sh
+# Conventional Commits: <type>(<scope>)?(!)?: <subject>
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+
+case "$first_line" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+
+pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._/-]+\))?!?: .{1,72}$'
+if ! printf '%s' "$first_line" | grep -Eq "$pattern"; then
+  cat >&2 <<'EOF'
+Invalid commit message. Expected Conventional Commits:
+
+  <type>(<scope>): <subject>
+
+  types : feat fix docs style refactor perf test build ci chore revert
+  scope : optional, e.g. core, users, oauth, deploy
+  e.g.  : feat(users): add email login
+          fix(oauth)!: drop client secret requirement
+
+Subject: max 72 chars after the colon, imperative, no trailing period preferred.
+EOF
+  exit 1
+fi

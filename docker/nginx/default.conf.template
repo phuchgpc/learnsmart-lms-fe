@@ -1,0 +1,58 @@
+# Rendered by the nginx image (envsubst on /etc/nginx/templates): only ${LMS_*} are replaced,
+# nginx's own $variables stay untouched because they are not in the environment.
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml text/plain;
+
+    server_tokens off;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+
+    location = /health {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # SCORM packages run in an iframe and look for the LMS API on window.parent, so they must
+    # share the SPA's origin: forward /scorm/ to the backend.
+    location /scorm/ {
+        proxy_pass ${LMS_BACKEND_UPSTREAM};
+        proxy_set_header Host $proxy_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_buffering off;
+        proxy_read_timeout 120s;
+    }
+
+    # Hashed build output: cache for a year.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    # Runtime config and the shell must never be cached.
+    location = /env-config.js {
+        add_header Cache-Control "no-store";
+        try_files $uri =404;
+    }
+    location = /index.html {
+        add_header Cache-Control "no-store";
+    }
+
+    # SPA fallback (client-side routing).
+    location / {
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri $uri/ /index.html;
+    }
+}
