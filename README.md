@@ -39,7 +39,8 @@ API contract: [`docs/LMS-frontend-integration.md`](docs/LMS-frontend-integration
   prettier, tests, build, `astryx doctor`, then a Docker build. On `master` only, CI pushes it to Docker Hub as
   `automationteaminfra/learnsmart:frontend-latest` and `frontend-<short sha>` (one repository shared
   with the backend, which pushes `backend-*`); GitHub variables `DOCKERHUB_USERNAME`,
-  `DOCKERHUB_REPOSITORY` and secret `DOCKERHUB_TOKEN`. No deploy job yet. Branches: `master` = production, `staging` = test. Enable the commit hook with
+  `DOCKERHUB_REPOSITORY` and secret `DOCKERHUB_TOKEN`. A `secret-scan` job (gitleaks over the full
+  git history) must pass before the image is built. No deploy job yet. Branches: `master` = production, `staging` = test. Enable the commit hook with
   `make hooks` (Conventional Commits).
 
 ## Mock backend (`VITE_API_MOCK=true`)

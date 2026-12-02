@@ -31,8 +31,22 @@ jobs:
           path: dist
           retention-days: 7
 
+  secret-scan:
+    # Fails on a committed secret (key, token, password) anywhere in the git history.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, not only the last commit
+      - name: gitleaks
+        run: >-
+          docker run --rm -v "$PWD":/repo zricethezav/gitleaks:v8.21.2
+          git /repo --redact --no-banner --verbose --exit-code 1
+
   build:
-    needs: test
+    needs: [test, secret-scan] # no image is pushed if a secret leaked
     runs-on: ubuntu-latest
     permissions:
       contents: read
