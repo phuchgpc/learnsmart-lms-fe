@@ -1,13 +1,14 @@
 import {HttpResponse, http} from 'msw';
 import {paths} from '@/app/router/paths';
 import type {
+  LessonSurveyAnswer,
   SurveyAnswer,
   SurveyQuestion,
   SurveySubmitResult,
 } from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import {commit, db} from '../db';
-import {apiError, apiPath, nowIso, permissionDenied, readJson, validationError} from '../lib/http';
+import {apiError, apiPath, nowIso, permissionDenied, readJson} from '../lib/http';
 import {appUrl, sendMail} from '../lib/emailLinks';
 import {ensureLessonProgress, findVisibleLesson, isLearner, syncCertificate} from '../lib/learning';
 import {withUser} from '../lib/session';
@@ -21,7 +22,7 @@ type FieldErrors = Record<string, string[]>;
 
 /** Checks every question; returns one clean answer per question, or errors by question id. */
 function readAnswers(questions: SurveyQuestion[], submitted: unknown) {
-  const list = Array.isArray(submitted) ? (submitted as Partial<SurveyAnswer>[]) : [];
+  const list = Array.isArray(submitted) ? (submitted as Partial<LessonSurveyAnswer>[]) : [];
   const errors: FieldErrors = {};
   const answers: SurveyAnswer[] = questions.map(question => {
     const raw = list.find(answer => answer?.question_id === question.id);
@@ -34,7 +35,7 @@ function readAnswers(questions: SurveyQuestion[], submitted: unknown) {
       return {question_id: question.id, text: text || null, option_ids: []};
     }
 
-    const ids = Array.isArray(raw?.option_ids) ? raw.option_ids.map(String) : [];
+    const ids = Array.isArray(raw?.choice_ids) ? raw.choice_ids.map(String) : [];
     const known = new Set(question.options.map(option => option.id));
     if (ids.some(id => !known.has(id))) errors[question.id] = ['Lựa chọn không hợp lệ.'];
     else if (question.kind === 'single' && ids.length > 1) {
@@ -84,9 +85,11 @@ export const surveyHandlers = [
         return apiError(409, 'survey_already_submitted', 'Bạn đã gửi khảo sát này rồi.');
       }
 
-      const body = await readJson<{answers: SurveyAnswer[]}>(request);
+      const body = await readJson<{answers: LessonSurveyAnswer[]}>(request);
       const {answers, errors} = readAnswers(survey.questions, body.answers);
-      if (Object.keys(errors).length) return validationError(errors);
+      if (Object.keys(errors).length) {
+        return apiError(400, 'invalid_answers', 'Câu trả lời không hợp lệ.', errors);
+      }
 
       const submittedAt = nowIso();
       db.surveyResponses.push({
@@ -109,9 +112,11 @@ export const surveyHandlers = [
 
       const result: SurveySubmitResult = {
         submitted_at: submittedAt,
-        answers,
-        status: progress.status,
-        percent: progress.percent,
+        answers: answers.map(answer => ({
+          question_id: answer.question_id,
+          text: answer.text ?? '',
+          choice_ids: answer.option_ids,
+        })),
       };
       return HttpResponse.json(result, {status: 201});
     }),

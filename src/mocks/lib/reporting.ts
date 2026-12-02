@@ -101,8 +101,10 @@ export function surveyResponsesOf(lessonId: string, learners: UserRecord[]) {
 /** A survey lesson of one of the group's courses. */
 export function findGroupSurvey(group: GroupRecord, lessonId: string) {
   for (const course of assignedCourses(group)) {
-    const lesson = lessonsOf(course).find(candidate => candidate.id === lessonId);
-    if (lesson?.survey) return {course, lesson, survey: lesson.survey};
+    for (const module of course.modules) {
+      const lesson = module.lessons.find(candidate => candidate.id === lessonId);
+      if (lesson?.survey) return {course, module, lesson, survey: lesson.survey};
+    }
   }
   return null;
 }

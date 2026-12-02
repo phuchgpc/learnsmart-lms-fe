@@ -1,4 +1,6 @@
 import {useCallback, useEffect, useState, type RefObject} from 'react';
+import {env} from '@/config/env';
+import {tokenStore} from '@/lib/auth/tokenStore';
 
 export type HlsFailure = 'network' | 'media' | 'unsupported';
 
@@ -6,9 +8,19 @@ export type HlsFailure = 'network' | 'media' | 'unsupported';
 const MAX_RECOVERIES = 2;
 
 /**
- * Plays an HLS stream (adaptive bitrate) in a <video>. Browsers with native HLS (Safari, iOS)
- * get the playlist directly; others load hls.js on demand (a separate chunk, only on video
- * lessons). `retry()` starts again after a failure.
+ * The backend gives the playlist as an API path without a host (doc §7.4); the mock serves a
+ * static file and gives its path as is.
+ */
+export function resolvePlaylistUrl(playlistUrl: string): string {
+  return playlistUrl.startsWith('/api/') ? `${env.apiUrl}${playlistUrl}` : playlistUrl;
+}
+
+/**
+ * Plays an HLS stream (adaptive bitrate) in a <video> with hls.js, loaded on demand (a separate
+ * chunk, only on video lessons). The master and rendition playlists need the Bearer token, which
+ * a native player cannot send, so hls.js is used on Safari too (it needs Managed Media Source,
+ * iOS 17.1+); the native player is only a last resort. Segments are presigned R2 URLs and must
+ * NOT get the Authorization header (doc §7.4). `retry()` starts again after a failure.
  */
 export function useHlsSource(videoRef: RefObject<HTMLVideoElement | null>, src: string | null) {
   const [run, setRun] = useState(0);
@@ -20,7 +32,7 @@ export function useHlsSource(videoRef: RefObject<HTMLVideoElement | null>, src: 
     const video = videoRef.current;
     if (!video || !src) return;
 
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    const playNatively = () => {
       video.src = src;
       const onError = () => setFailure({key, kind: 'network'});
       video.addEventListener('error', onError);
@@ -29,18 +41,31 @@ export function useHlsSource(videoRef: RefObject<HTMLVideoElement | null>, src: 
         video.removeAttribute('src');
         video.load();
       };
-    }
+    };
 
     let isCancelled = false;
     let destroy = () => {};
+    const apiPrefix = `${env.apiUrl}/`;
     import('hls.js/light')
       .then(({default: Hls}) => {
         if (isCancelled) return;
         if (!Hls.isSupported()) {
-          setFailure({key, kind: 'unsupported'});
+          if (video.canPlayType('application/vnd.apple.mpegurl')) {
+            destroy = playNatively();
+          } else {
+            setFailure({key, kind: 'unsupported'});
+          }
           return;
         }
-        const hls = new Hls({capLevelToPlayerSize: true});
+        const hls = new Hls({
+          capLevelToPlayerSize: true,
+          xhrSetup: (xhr, url) => {
+            const token = tokenStore.getAccess();
+            if (token && url.startsWith(apiPrefix)) {
+              xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+            }
+          },
+        });
         let recoveries = 0;
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal) return;

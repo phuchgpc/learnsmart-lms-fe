@@ -1,13 +1,29 @@
-import {useEffect, useRef, useState} from 'react';
+import {useLayoutEffect, useRef} from 'react';
 import {CircleAlert} from 'lucide-react';
 import {content} from '@/content/vi';
-import {isPlayerMessage} from '@/lib/scorm/protocol';
-import {useApplyLessonProgress, useRefreshLearnerProgress, useScormLaunch} from '../api/queries';
+import {ScormRuntime, type Scorm12Api, type Scorm2004Api} from '@/lib/scorm/runtime';
+import {learnerApi} from '../api/learnerApi';
+import {useRefreshLearnerProgress, useScormLaunch} from '../api/queries';
 import {PlayerLoading, PlayerMessage} from './LessonPlayer';
 
+declare global {
+  interface Window {
+    API?: Scorm12Api;
+    API_1484_11?: Scorm2004Api;
+  }
+}
+
+/** Content that rarely commits is saved every minute (only when something changed). */
+const AUTOSAVE_MS = 60_000;
+/** Browsers refuse keepalive bodies over 64 KB; bigger final commits go without it. */
+const KEEPALIVE_MAX_BYTES = 60_000;
+/** Progress shown elsewhere (outline, lists) is refetched shortly after a commit. */
+const REFRESH_DELAY_MS = 1500;
+
 /**
- * The player page runs on the backend origin, next to the package (SAD 5.5), so the content
- * cannot reach the app. Sandbox: scripts, forms, pop-ups and downloads, but no navigating the
+ * The SCO is embedded from the backend (`/scorm/run/<token>/…`, proxied so it shares the SPA's
+ * origin) and finds the LMS API on `window.parent`: this component defines it (doc §7.5).
+ * Sandbox: scripts, same origin (required), forms, pop-ups and downloads, no navigating the
  * app away.
  */
 const SANDBOX = [
@@ -20,45 +36,64 @@ const SANDBOX = [
   'allow-downloads',
 ].join(' ');
 
-/** The player's last commit goes out as the iframe closes; refetch progress after it. */
-const FINAL_COMMIT_GRACE_MS = 1500;
-
 export interface ScormLessonPlayerProps {
   lessonId: string;
   title: string;
 }
 
 /**
- * SCORM lesson (fills the player box): launches the attempt, embeds the player page and
- * listens for its progress messages — accepted only from that iframe and its origin.
+ * SCORM lesson (fills the player box): opens the session (`launch`), seeds the run-time with
+ * the returned `cmi`, mounts `window.API` / `window.API_1484_11`, then loads the package.
+ * Commits go to `scorm/commit/`, the last one to `scorm/terminate/`.
  */
 export function ScormLessonPlayer({lessonId, title}: ScormLessonPlayerProps) {
   const copy = content.learner.lesson.player;
   const launch = useScormLaunch(lessonId, true);
-  const apply = useApplyLessonProgress();
   const refresh = useRefreshLearnerProgress();
-  const frameRef = useRef<HTMLIFrameElement>(null);
-  // A start-up failure belongs to one launch; a retry relaunches with a new token (URL).
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const playerUrl = launch.data?.player_url;
+  const timer = useRef<number | undefined>(undefined);
+  const data = launch.data;
 
-  useEffect(() => {
-    if (!playerUrl) return;
-    const origin = new URL(playerUrl, window.location.href).origin;
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== origin || event.source !== frameRef.current?.contentWindow) return;
-      if (!isPlayerMessage(event.data)) return;
-      if (event.data.type === 'commit') apply(lessonId, event.data);
-      else setFailedUrl(playerUrl);
+  // A layout effect runs in the same commit that inserts the iframe, before the browser can
+  // load the package, so the API always exists when the SCO looks for it.
+  useLayoutEffect(() => {
+    if (!data) return;
+    const version = data.version === '1.2' ? '1.2' : '2004';
+    const runtime = new ScormRuntime({
+      version,
+      initialValues: data.cmi,
+      send: (payload, {keepalive}) =>
+        learnerApi.commitScorm(lessonId, payload.cmi, {
+          isFinal: payload.is_final,
+          keepalive: keepalive && JSON.stringify(payload.cmi).length <= KEEPALIVE_MAX_BYTES,
+        }),
+      onCommit: ({ok}) => {
+        if (!ok) return;
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(refresh, REFRESH_DELAY_MS);
+      },
+    });
+    const api = runtime.createApi();
+    if (version === '1.2') window.API = api as Scorm12Api;
+    else window.API_1484_11 = api as Scorm2004Api;
+
+    const autosave = window.setInterval(() => runtime.autosave(), AUTOSAVE_MS);
+    const onPageHide = () => runtime.flush();
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.clearInterval(autosave);
+      runtime.flush();
+      if (window.API === api) delete window.API;
+      if (window.API_1484_11 === api) delete window.API_1484_11;
+      // The last commit goes out as the player closes; refetch progress after it.
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(refresh, REFRESH_DELAY_MS);
     };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [playerUrl, lessonId, apply]);
-
-  useEffect(() => () => void window.setTimeout(refresh, FINAL_COMMIT_GRACE_MS), [refresh]);
+  }, [data, lessonId, refresh]);
 
   if (launch.isPending) return <PlayerLoading />;
-  if (launch.isError || (playerUrl && failedUrl === playerUrl)) {
+  if (launch.isError) {
     return (
       <PlayerMessage
         icon={CircleAlert}
@@ -67,11 +102,12 @@ export function ScormLessonPlayer({lessonId, title}: ScormLessonPlayerProps) {
       />
     );
   }
+  if (!data) return <PlayerLoading />;
   return (
     <iframe
-      ref={frameRef}
-      key={playerUrl}
-      src={playerUrl}
+      key={data.launch_url}
+      // Same origin as the SPA (the backend's /scorm/ is proxied), token inside the path.
+      src={data.launch_url}
       title={copy.scormFrameTitle(title)}
       sandbox={SANDBOX}
       allow="fullscreen; autoplay; clipboard-write"

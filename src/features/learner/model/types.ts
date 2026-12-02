@@ -29,8 +29,8 @@ export interface CourseModule {
 
 export interface CourseDetail extends CourseSummary {
   modules: CourseModule[];
-  /** Issued when the course is completed (phase 3, proposed); null before that. */
-  certificate: {id: string; issued_at: string} | null;
+  /** Not in the backend yet (BE-30): only the mock sends it. */
+  certificate?: {id: string; issued_at: string} | null;
 }
 
 export interface LearningPath {
@@ -51,60 +51,64 @@ export interface CourseListParams {
   pageSize?: number;
 }
 
-/* Lesson content & progress — phase 2 (proposed API, see docs/phase2-api-de-xuat.md) ---------- */
-
-export type VideoState = 'processing' | 'ready' | 'failed';
+/* Lesson content & progress — integration doc §7.4–7.7 --------------------------------------- */
 
 export interface LessonVideo {
-  state: VideoState;
+  /** false while the video is still being encoded. */
+  ready: boolean;
+  /** API path of the HLS master playlist (no host), needs the Bearer token (doc §7.4). */
+  playlist_url: string;
   duration_seconds: number | null;
-  /** HLS master playlist with a short-lived token in the URL (works without headers, so also
-   * in Safari's native player); null until `ready`. */
-  playlist_url: string | null;
-  poster_url: string | null;
   /** Where the learner stopped last time (resume). */
-  position_seconds: number;
+  resume_position_seconds: number;
+  percent: number;
 }
+
+/** "2004_3rd" / "2004_4th" are both played as SCORM 2004. */
+export type ScormPackageVersion = '1.2' | '2004_3rd' | '2004_4th';
 
 export interface LessonScorm {
-  version: '1.2' | '2004';
+  ready: boolean;
+  version: ScormPackageVersion;
+  /** `review` once completed: commits are accepted but nothing is saved. */
+  mode: 'normal' | 'review';
+  /** 0–100: `cmi.progress_measure` (SCORM 2004 that reports it), 100 when completed. */
+  percent: number;
+  launch_endpoint: string;
 }
 
-/** GET /lessons/{id}/ */
+/** GET /lessons/{id}/ — exactly one of `video` / `scorm` / `survey` is set, by `kind`. */
 export interface LessonDetail {
   id: string;
-  course_id: string;
   title: string;
   kind: LessonKind;
+  order: number;
   status: LearningStatus;
-  percent: number;
-  /** Set for kind `video`. */
+  module: {id: string; title: string};
+  course: {id: string; title: string};
   video: LessonVideo | null;
-  /** Set for kind `scorm`. */
   scorm: LessonScorm | null;
-  /** Set for kind `survey` (phase 3). */
   survey: LessonSurvey | null;
 }
 
-/** POST /lessons/{id}/progress/ — video heartbeat (every 30 s, on pause / end / leaving). */
+/** PUT /lessons/{id}/progress/ — the player sends the position about every 10 s. */
 export interface VideoProgressInput {
   position_seconds: number;
-  /** Seconds actually played since the previous report (seeking does not count). */
-  watched_seconds: number;
-  duration_seconds: number;
 }
 
 export interface LessonProgress {
   status: LearningStatus;
   percent: number;
-  position_seconds: number;
+  last_position_seconds: number;
+  max_position_seconds: number;
 }
 
-/** POST /lessons/{id}/scorm/launch/ — the player page (backend origin) to put in an iframe. */
+/** POST /lessons/{id}/scorm/launch/ — the cmi map and the iframe path (same origin, token inside). */
 export interface ScormLaunch {
-  attempt_id: string;
-  player_url: string;
-  expires_at: string;
+  version: ScormPackageVersion;
+  mode: 'normal' | 'review';
+  launch_url: string;
+  cmi: Record<string, string>;
 }
 
 /* Surveys & certificates — phase 3 (proposed API, see docs/phase3-api-de-xuat.md) ----------- */
@@ -134,18 +138,47 @@ export interface SurveyResponse {
   answers: SurveyAnswer[];
 }
 
-export interface LessonSurvey {
-  description: string;
-  questions: SurveyQuestion[];
-  /** The learner's submission (one per learner); null until submitted. */
-  response: SurveyResponse | null;
+/* Learner survey form — integration doc §7.8 ------------------------------------------------ */
+
+export type LessonSurveyQuestionKind = 'text' | 'single' | 'multi';
+
+export interface LessonSurveyQuestion {
+  id: string;
+  text: string;
+  kind: LessonSurveyQuestionKind;
+  is_required: boolean;
+  order: number;
+  /** For `single` / `multi`; empty for `text`. */
+  choices: {id: string; text: string}[];
 }
 
-/** POST /lessons/{id}/survey/ — the saved response and the lesson's new progress. */
-export interface SurveySubmitResult extends SurveyResponse {
-  status: LearningStatus;
-  percent: number;
+/** One answer: `text` for text questions, `choice_ids` for choices. */
+export interface LessonSurveyAnswer {
+  question_id: string;
+  text?: string;
+  choice_ids?: string[];
 }
+
+/** The survey part of GET /lessons/{id}/. */
+export interface LessonSurvey {
+  id: string;
+  title: string;
+  description: string;
+  questions: LessonSurveyQuestion[];
+  /** null until the learner has submitted (one submission per learner). */
+  submitted_at: string | null;
+  answers: LessonSurveyAnswer[] | null;
+  submit_endpoint: string;
+}
+
+/** POST /lessons/{id}/survey/ → 201 */
+export interface SurveySubmitResult {
+  submitted_at: string;
+  answers: LessonSurveyAnswer[];
+}
+
+/** Most characters the backend accepts in a text answer (after trimming). */
+export const SURVEY_TEXT_MAX_LENGTH = 5000;
 
 /** GET /me/certificates/ */
 export interface Certificate {

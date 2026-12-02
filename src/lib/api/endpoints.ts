@@ -30,17 +30,16 @@ export const endpoints = {
   course: (courseId: Id) => `/courses/${courseId}/`,
   learningPaths: '/learning-paths/',
 
-  // Learner — lesson content & progress (phase 2: proposed, docs/phase2-api-de-xuat.md)
+  // Learner — lesson content, video progress, SCORM, survey (doc §7.4–7.8)
   lesson: (lessonId: Id) => `/lessons/${lessonId}/`,
   lessonProgress: (lessonId: Id) => `/lessons/${lessonId}/progress/`,
   scormLaunch: (lessonId: Id) => `/lessons/${lessonId}/scorm/launch/`,
-  // Learner — surveys and certificates (phase 3: proposed, docs/phase3-api-de-xuat.md)
+  scormCommit: (lessonId: Id) => `/lessons/${lessonId}/scorm/commit/`,
+  scormTerminate: (lessonId: Id) => `/lessons/${lessonId}/scorm/terminate/`,
   lessonSurvey: (lessonId: Id) => `/lessons/${lessonId}/survey/`,
+  // Learner — certificates (not in the backend yet: mock only)
   certificates: '/me/certificates/',
   certificateDownload: (certificateId: Id) => `/me/certificates/${certificateId}/download/`,
-  // SCORM player page (backend origin): attempt token in X-Scorm-Token, no OAuth
-  scormAttempt: (attemptId: Id) => `/scorm/attempts/${attemptId}/`,
-  scormCommit: (attemptId: Id) => `/scorm/attempts/${attemptId}/commit/`,
 
   // Group admin — groups, topics, assigned courses, library
   groups: '/groups/',
@@ -72,12 +71,12 @@ export const endpoints = {
   groupCourseLearners: (groupId: Id, courseId: Id) =>
     `/groups/${groupId}/courses/${courseId}/learners/`,
   learnerProgress: (userId: Id) => `/learners/${userId}/progress/`,
-  // A survey is addressed by its lesson id.
-  groupSurvey: (groupId: Id, lessonId: Id) => `/groups/${groupId}/surveys/${lessonId}/`,
-  groupSurveyResponses: (groupId: Id, lessonId: Id) =>
-    `/groups/${groupId}/surveys/${lessonId}/responses/`,
-  groupSurveyExport: (groupId: Id, lessonId: Id) =>
-    `/groups/${groupId}/surveys/${lessonId}/export/`,
+
+  // Group admin — survey results (doc §8.6); the survey is addressed by its own id.
+  groupSurveys: (groupId: Id) => `/groups/${groupId}/surveys/`,
+  groupSurvey: (groupId: Id, surveyId: Id) => `/groups/${groupId}/surveys/${surveyId}/`,
+  groupSurveyAnswers: (groupId: Id, surveyId: Id, questionId: Id) =>
+    `/groups/${groupId}/surveys/${surveyId}/questions/${questionId}/answers/`,
 
   // Master admin — staff and module permissions (proposed, docs/staff-api-de-xuat.md)
   staff: '/staff/',

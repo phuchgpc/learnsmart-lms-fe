@@ -2,7 +2,7 @@ import {useRef} from 'react';
 import {Clapperboard, CircleAlert, Hourglass, WifiOff} from 'lucide-react';
 import {content} from '@/content/vi';
 import {cn} from '@/lib/cn';
-import {useHlsSource, type HlsFailure} from '../hooks/useHlsSource';
+import {resolvePlaylistUrl, useHlsSource, type HlsFailure} from '../hooks/useHlsSource';
 import {useVideoProgress} from '../hooks/useVideoProgress';
 import type {LessonDetail, LessonVideo} from '../model/types';
 import {PlayerMessage} from './LessonPlayer';
@@ -22,19 +22,16 @@ export function VideoLessonPlayer({lesson}: VideoLessonPlayerProps) {
   const copy = content.learner.lesson.player;
   const {video} = lesson;
 
-  if (video.state === 'processing') {
+  // The backend has no "failed" state: a video that is not ready is still being processed.
+  if (!video.ready) {
     return <PlayerMessage icon={Hourglass} {...copy.videoProcessing} />;
-  }
-  if (video.state === 'failed' || !video.playlist_url) {
-    return <PlayerMessage icon={CircleAlert} {...copy.videoFailed} />;
   }
   return (
     <HlsVideo
       lessonId={lesson.id}
       title={lesson.title}
-      src={video.playlist_url}
-      poster={video.poster_url}
-      resumeAt={video.position_seconds}
+      src={resolvePlaylistUrl(video.playlist_url)}
+      resumeAt={video.resume_position_seconds}
     />
   );
 }
@@ -43,11 +40,10 @@ interface HlsVideoProps {
   lessonId: string;
   title: string;
   src: string;
-  poster: string | null;
   resumeAt: number;
 }
 
-function HlsVideo({lessonId, title, src, poster, resumeAt}: HlsVideoProps) {
+function HlsVideo({lessonId, title, src, resumeAt}: HlsVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const {failure, retry} = useHlsSource(videoRef, src);
   useVideoProgress(videoRef, {lessonId, resumeAt});
@@ -64,7 +60,6 @@ function HlsVideo({lessonId, title, src, poster, resumeAt}: HlsVideoProps) {
         controls
         playsInline
         preload="metadata"
-        poster={poster ?? undefined}
         aria-label={content.learner.lesson.player.videoLabel(title)}
         className={cn('size-full bg-black', failed && 'hidden')}
       />

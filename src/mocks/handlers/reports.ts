@@ -7,16 +7,25 @@ import type {
   LearnerCourse,
   LearnerProgress,
   LessonStats,
-  SurveyQuestionResult,
-  SurveyResponseItem,
-  SurveyResults,
   SurveyStats,
 } from '@/features/admin-dashboard/model/types';
 import type {LearnerStatus} from '@/features/admin-users/model/types';
-import type {DownloadLink, SurveyQuestion} from '@/features/learner/model/types';
+import type {
+  SurveyListItem,
+  SurveyQuestionResult,
+  SurveySummary,
+  SurveyTextAnswer,
+} from '@/features/admin-surveys/model/types';
+import type {SurveyQuestion} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import {LEARNING_STATUSES, type LearningStatus} from '@/shared/model/learningStatus';
-import type {GroupRecord, SurveyResponseRecord, UserRecord} from '../data/records';
+import type {
+  CourseRecord,
+  GroupRecord,
+  LessonRecord,
+  SurveyResponseRecord,
+  UserRecord,
+} from '../data/records';
 import {db, findUser, membership} from '../db';
 import {resolveGroup} from '../lib/groupAccess';
 import {
@@ -51,9 +60,7 @@ import {toLearner} from './learners';
  * admins. Every number covers the group's current learners (not blocked, not the admin).
  */
 
-const LINK_TTL_MS = 5 * 60_000;
 /** Byte order mark: Excel then reads the CSV as UTF-8 (Vietnamese). */
-const BOM = '\uFEFF';
 const STATUS_RANK: Record<LearnerStatus, number> = {active: 0, pending: 1, blocked: 2};
 
 const courseNotAssigned = () =>
@@ -138,27 +145,52 @@ function buildDashboard(groups: GroupRecord[]): Dashboard {
 
 function questionResult(
   question: SurveyQuestion,
+  order: number,
   responses: SurveyResponseRecord[],
 ): SurveyQuestionResult {
   const answers = responses
     .map(response => response.answers.find(answer => answer.question_id === question.id))
     .filter(answer => answer !== undefined);
-  const texts = answers.map(answer => answer.text).filter((text): text is string => Boolean(text));
+  const hasText = (answer: {text: string | null}) => Boolean(answer.text);
   return {
     id: question.id,
-    kind: question.kind,
-    prompt: question.prompt,
+    text: question.prompt,
+    kind: question.kind === 'multiple' ? 'multi' : question.kind,
     is_required: question.is_required,
+    order,
     answered:
       question.kind === 'text'
-        ? texts.length
+        ? answers.filter(hasText).length
         : answers.filter(answer => answer.option_ids.length > 0).length,
-    options: question.options.map(option => ({
-      id: option.id,
-      label: option.label,
-      count: answers.filter(answer => answer.option_ids.includes(option.id)).length,
-    })),
-    latest_texts: question.kind === 'text' ? texts.slice(0, 5) : [],
+    choices:
+      question.kind === 'text'
+        ? []
+        : question.options.map(option => {
+            const count = answers.filter(answer => answer.option_ids.includes(option.id)).length;
+            return {
+              id: option.id,
+              text: option.label,
+              count,
+              percent: responses.length ? Math.round((count / responses.length) * 100) : 0,
+            };
+          }),
+  };
+}
+
+function surveyListItem(
+  course: CourseRecord,
+  module: {id: string; title: string},
+  lesson: LessonRecord,
+  learners: UserRecord[],
+): SurveyListItem {
+  return {
+    id: lesson.id,
+    title: lesson.title,
+    lesson: {id: lesson.id, title: lesson.title},
+    module: {id: module.id, title: module.title},
+    course: {id: course.id, title: course.title},
+    respondents: surveyResponsesOf(lesson.id, learners).length,
+    members: learners.length,
   };
 }
 
@@ -167,42 +199,6 @@ const learnerRef = (user: UserRecord) => ({
   full_name: user.full_name,
   email: user.email,
 });
-
-/* CSV export -------------------------------------------------------------------- */
-
-const exportTime = new Intl.DateTimeFormat('vi-VN', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-  timeZone: 'Asia/Ho_Chi_Minh',
-});
-
-/** Quotes when needed; a leading = + - @ is defused so Excel never runs it as a formula. */
-function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
-function surveyCsv(questions: SurveyQuestion[], responses: SurveyResponseRecord[]): string {
-  const header = ['Họ tên', 'Email', 'Thời gian gửi', ...questions.map(q => q.prompt)];
-  const rows = responses.map(response => {
-    const user = findUser(response.user_id);
-    const answers = questions.map(question => {
-      const answer = response.answers.find(item => item.question_id === question.id);
-      if (question.kind === 'text') return answer?.text ?? '';
-      return question.options
-        .filter(option => answer?.option_ids.includes(option.id))
-        .map(option => option.label)
-        .join('; ');
-    });
-    return [
-      user?.full_name ?? '',
-      user?.email ?? '',
-      exportTime.format(new Date(response.submitted_at)),
-      ...answers,
-    ];
-  });
-  return `${BOM}${[header, ...rows].map(cells => cells.map(csvCell).join(',')).join('\r\n')}`;
-}
 
 /* Handlers ------------------------------------------------------------------------ */
 
@@ -323,73 +319,73 @@ export const reportHandlers = [
     }),
   ),
 
+  // Survey results (doc §8.6). The mock's survey id is its lesson id.
   http.get(
-    apiPath(endpoints.groupSurvey(':groupId', ':lessonId')),
-    withUser<{groupId: string; lessonId: string}>(({params, user}) => {
+    apiPath(endpoints.groupSurveys(':groupId')),
+    withUser<{groupId: string}>(({params, request, user}) => {
       const {group, error} = resolveGroup(params.groupId, user, 'admin');
       if (error) return error;
-      const found = findGroupSurvey(group, params.lessonId);
-      if (!found) return surveyNotFound();
-
+      const course = queryParams(request).get('course');
       const learners = reportLearners(group);
-      const responses = surveyResponsesOf(found.lesson.id, learners);
-      const results: SurveyResults = {
-        lesson: {id: found.lesson.id, title: found.lesson.title},
-        course: {id: found.course.id, title: found.course.title},
-        description: found.survey.description,
-        learners: learners.length,
-        responses: responses.length,
-        questions: found.survey.questions.map(question => questionResult(question, responses)),
-      };
-      return HttpResponse.json(results);
-    }),
-  ),
-
-  http.get(
-    apiPath(endpoints.groupSurveyResponses(':groupId', ':lessonId')),
-    withUser<{groupId: string; lessonId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
-      if (error) return error;
-      const found = findGroupSurvey(group, params.lessonId);
-      if (!found) return surveyNotFound();
-
-      const search = queryParams(request).get('search');
-      const items = surveyResponsesOf(found.lesson.id, reportLearners(group))
-        .map(response => ({response, learner: findUser(response.user_id)}))
-        .filter(
-          (item): item is {response: SurveyResponseRecord; learner: UserRecord} =>
-            item.learner !== undefined &&
-            matches(search, item.learner.full_name, item.learner.email),
-        )
-        .map(({response, learner}): SurveyResponseItem => ({
-          learner: learnerRef(learner),
-          submitted_at: response.submitted_at,
-          answers: response.answers,
-        }));
+      const items: SurveyListItem[] = [];
+      for (const found of assignedCourses(group)) {
+        if (course && found.id !== course) continue;
+        for (const module of found.modules) {
+          for (const lesson of module.lessons) {
+            if (!lesson.survey) continue;
+            items.push(surveyListItem(found, module, lesson, learners));
+          }
+        }
+      }
       return paginate(request, items);
     }),
   ),
 
-  // Short-lived link to the CSV (the real backend: a generated file on R2, presigned).
   http.get(
-    apiPath(endpoints.groupSurveyExport(':groupId', ':lessonId')),
-    withUser<{groupId: string; lessonId: string}>(({params, user}) => {
+    apiPath(endpoints.groupSurvey(':groupId', ':surveyId')),
+    withUser<{groupId: string; surveyId: string}>(({params, user}) => {
       const {group, error} = resolveGroup(params.groupId, user, 'admin');
       if (error) return error;
-      const found = findGroupSurvey(group, params.lessonId);
+      const found = findGroupSurvey(group, params.surveyId);
       if (!found) return surveyNotFound();
 
-      const responses = surveyResponsesOf(found.lesson.id, reportLearners(group));
-      const csv = new Blob([surveyCsv(found.survey.questions, responses)], {
-        type: 'text/csv;charset=utf-8',
-      });
-      const url = URL.createObjectURL(csv);
-      setTimeout(() => URL.revokeObjectURL(url), LINK_TTL_MS);
-      const link: DownloadLink = {
-        url,
-        expires_at: new Date(Date.now() + LINK_TTL_MS).toISOString(),
+      const learners = reportLearners(group);
+      const responses = surveyResponsesOf(found.lesson.id, learners);
+      const summary: SurveySummary = {
+        ...surveyListItem(found.course, found.module, found.lesson, learners),
+        questions: found.survey.questions.map((question, index) =>
+          questionResult(question, index + 1, responses),
+        ),
       };
-      return HttpResponse.json(link);
+      return HttpResponse.json(summary);
+    }),
+  ),
+
+  http.get(
+    apiPath(endpoints.groupSurveyAnswers(':groupId', ':surveyId', ':questionId')),
+    withUser<{groupId: string; surveyId: string; questionId: string}>(({params, request, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      if (error) return error;
+      const found = findGroupSurvey(group, params.surveyId);
+      if (!found) return surveyNotFound();
+      const question = found.survey.questions.find(item => item.id === params.questionId);
+      if (!question) {
+        return apiError(404, 'question_not_found', 'Không tìm thấy câu hỏi.');
+      }
+      if (question.kind !== 'text') {
+        return apiError(400, 'question_not_text', 'Câu hỏi này không phải tự luận.');
+      }
+
+      const items = surveyResponsesOf(found.lesson.id, reportLearners(group)).flatMap(
+        (response): SurveyTextAnswer[] => {
+          const learner = findUser(response.user_id);
+          const text = response.answers.find(item => item.question_id === question.id)?.text;
+          return learner && text
+            ? [{learner: learnerRef(learner), text, submitted_at: response.submitted_at}]
+            : [];
+        },
+      );
+      return paginate(request, items);
     }),
   ),
 ];

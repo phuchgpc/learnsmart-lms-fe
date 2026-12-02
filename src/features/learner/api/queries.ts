@@ -1,8 +1,9 @@
 import {keepPreviousData, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {useCallback} from 'react';
+import {hasErrorCode} from '@/lib/api/errors';
 import {openDownloadUrl} from '@/lib/browser/download';
 import type {LearningStatus} from '@/shared/model/learningStatus';
-import type {CourseListParams, LessonDetail, SurveyAnswer} from '../model/types';
+import type {CourseListParams, LessonDetail, LessonSurveyAnswer} from '../model/types';
 import {learnerApi} from './learnerApi';
 
 export const learnerKeys = {
@@ -60,18 +61,24 @@ export function useScormLaunch(lessonId: string, isEnabled: boolean) {
 }
 
 /**
- * Applies a lesson's new progress (from a video report or a SCORM commit): the lesson at once;
- * when its status changed, the course outline, course lists and paths are refetched too.
+ * Applies a lesson's new progress (from a video report): the lesson at once; when its status
+ * changed, the course outline, course lists and paths are refetched too.
  */
 export function useApplyLessonProgress() {
   const queryClient = useQueryClient();
   return useCallback(
-    (lessonId: string, progress: {status: LearningStatus; percent: number}) => {
+    (lessonId: string, progress: {status: LearningStatus; percent?: number}) => {
       const key = learnerKeys.lesson(lessonId);
       const previous = queryClient.getQueryData<LessonDetail>(key)?.status;
-      queryClient.setQueryData<LessonDetail>(key, lesson =>
-        lesson ? {...lesson, status: progress.status, percent: progress.percent} : lesson,
-      );
+      queryClient.setQueryData<LessonDetail>(key, lesson => {
+        if (!lesson) return lesson;
+        const {percent} = progress;
+        return {
+          ...lesson,
+          status: progress.status,
+          video: lesson.video && percent !== undefined ? {...lesson.video, percent} : lesson.video,
+        };
+      });
       if (previous !== progress.status) {
         void queryClient.invalidateQueries({
           queryKey: learnerKeys.all,
@@ -97,14 +104,19 @@ export function useSubmitSurvey(lessonId: string) {
   const queryClient = useQueryClient();
   const apply = useApplyLessonProgress();
   return useMutation({
-    mutationFn: (answers: SurveyAnswer[]) => learnerApi.submitSurvey(lessonId, answers),
-    onSuccess: ({submitted_at, answers, status, percent}) => {
+    mutationFn: (answers: LessonSurveyAnswer[]) => learnerApi.submitSurvey(lessonId, answers),
+    onSuccess: ({submitted_at, answers}) => {
       queryClient.setQueryData<LessonDetail>(learnerKeys.lesson(lessonId), lesson =>
-        lesson?.survey
-          ? {...lesson, survey: {...lesson.survey, response: {submitted_at, answers}}}
-          : lesson,
+        lesson?.survey ? {...lesson, survey: {...lesson.survey, submitted_at, answers}} : lesson,
       );
-      apply(lessonId, {status, percent});
+      // Submitting completes the lesson (doc §7.8).
+      apply(lessonId, {status: 'completed'});
+    },
+    // Already sent (409): show the read-only answers.
+    onError: error => {
+      if (hasErrorCode(error, 'survey_already_submitted')) {
+        void queryClient.invalidateQueries({queryKey: learnerKeys.lesson(lessonId)});
+      }
     },
   });
 }

@@ -2,16 +2,13 @@ import {HttpResponse, http} from 'msw';
 import type {
   LessonDetail,
   LessonProgress,
+  LessonSurvey,
   ScormLaunch,
   VideoProgressInput,
 } from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import {
-  SCORM_TOKEN_HEADER,
-  type ScormAttemptState,
-  type ScormCommitResult,
-} from '@/lib/scorm/protocol';
-import type {CommitPayload} from '@/lib/scorm/runtime';
+import {scorm12Defaults} from '@/lib/scorm/model12';
+import {scorm2004Defaults} from '@/lib/scorm/model2004';
 import {lessonProgressFromCmi} from '@/lib/scorm/status';
 import {
   formatDuration2004,
@@ -19,8 +16,13 @@ import {
   parseDuration2004,
   parseTimespan12,
 } from '@/lib/scorm/time';
-import type {LessonProgressRecord, LessonRecord, ScormAttemptRecord} from '../data/records';
-import {commit, db, findUser} from '../db';
+import type {
+  LessonProgressRecord,
+  LessonRecord,
+  ScormAttemptRecord,
+  UserRecord,
+} from '../data/records';
+import {commit, db} from '../db';
 import {scormPackageOf, videoOf} from '../lib/assets';
 import {apiError, apiPath, nowIso, permissionDenied, readJson, validationError} from '../lib/http';
 import {
@@ -35,87 +37,160 @@ import {
 import {withUser} from '../lib/session';
 
 /**
- * Phase 2 (proposed API, docs/phase2-api-de-xuat.md): lesson content, video progress and the
- * SCORM launch / attempt / commit loop.
+ * Learner lesson API (integration doc §7.4–7.8): lesson page, video position, and the SCORM
+ * launch / commit / terminate loop. The "server" keeps the cmi map per learner and lesson.
  */
 
-/** A video counts as watched from 90% (seeking does not count). */
+/** A video counts as watched from 90 % of the furthest point reached (doc §7.7). */
 const VIDEO_COMPLETE_RATIO = 0.9;
-const LAUNCH_TTL_MS = 4 * 60 * 60 * 1000;
-
-/** The SPA's origin: the mock serves the player page itself (the real backend hosts it). */
-const appOrigin = () => (typeof location === 'undefined' ? 'http://localhost' : location.origin);
 
 const lessonNotFound = () => apiError(404, 'lesson_not_found', 'Không tìm thấy bài học.');
-
-function toProgress(record: LessonProgressRecord | undefined): LessonProgress {
-  return {
-    status: record?.status ?? 'not_started',
-    percent: record?.percent ?? 0,
-    position_seconds: record?.position_seconds ?? 0,
-  };
-}
-
-function toDetail(userId: string, courseId: string, lesson: LessonRecord): LessonDetail {
-  const progress = toProgress(lessonProgressOf(userId, lesson.id));
-  const video = videoOf(lesson);
-  const isReady = video?.state === 'ready';
-  const pkg = scormPackageOf(lesson);
-  return {
-    id: lesson.id,
-    course_id: courseId,
-    title: lesson.title,
-    kind: lesson.kind,
-    status: progress.status,
-    percent: progress.percent,
-    video: video
-      ? {
-          // An upload still in progress looks like encoding to learners.
-          state: video.state === 'uploading' ? 'processing' : video.state,
-          duration_seconds: isReady ? video.duration_seconds : null,
-          playlist_url: isReady ? video.playlist_url : null,
-          poster_url: video.poster_url,
-          position_seconds: progress.position_seconds,
-        }
-      : null,
-    scorm: pkg?.version ? {version: pkg.version} : null,
-    survey: lesson.survey
-      ? {...lesson.survey, response: surveyResponseOf(userId, lesson.id)}
-      : null,
-  };
-}
-
-function surveyResponseOf(userId: string, lessonId: string) {
-  const record = db.surveyResponses.find(r => r.user_id === userId && r.lesson_id === lessonId);
-  return record ? {submitted_at: record.submitted_at, answers: record.answers} : null;
-}
 
 const isSeconds = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
-/** Attempt named in the URL, when the player's token matches. */
-function attemptFor(request: Request, attemptId: string): ScormAttemptRecord | null {
-  const attempt = db.scormAttempts.find(candidate => candidate.id === attemptId);
-  const token = request.headers.get(SCORM_TOKEN_HEADER);
-  return attempt && token === attempt.token ? attempt : null;
+/** `watched_seconds` of the record holds the furthest position (the real backend's max). */
+function toVideoProgress(record: LessonProgressRecord | undefined): LessonProgress {
+  return {
+    status: record?.status ?? 'not_started',
+    percent: record?.percent ?? 0,
+    last_position_seconds: Math.floor(record?.position_seconds ?? 0),
+    max_position_seconds: Math.floor(record?.watched_seconds ?? 0),
+  };
 }
 
-const invalidAttempt = () =>
-  apiError(401, 'scorm_session_invalid', 'Phiên học đã hết hạn. Hãy mở lại bài học.');
-
-function lessonOfAttempt(attempt: ScormAttemptRecord): LessonRecord | undefined {
-  return db.courses
-    .flatMap(course => course.modules.flatMap(module => module.lessons))
-    .find(lesson => lesson.id === attempt.lesson_id);
+function surveyPart(userId: string, lesson: LessonRecord): LessonSurvey | null {
+  if (!lesson.survey) return null;
+  const record = db.surveyResponses.find(r => r.user_id === userId && r.lesson_id === lesson.id);
+  const questions = lesson.survey.questions;
+  return {
+    id: `survey-${lesson.id}`,
+    title: lesson.title,
+    description: lesson.survey.description,
+    questions: questions.map((question, index) => ({
+      id: question.id,
+      text: question.prompt,
+      kind: question.kind === 'multiple' ? 'multi' : question.kind,
+      is_required: question.is_required,
+      order: index + 1,
+      choices: question.options.map(option => ({id: option.id, text: option.label})),
+    })),
+    submitted_at: record?.submitted_at ?? null,
+    answers: record
+      ? record.answers.map(answer => ({
+          question_id: answer.question_id,
+          text: answer.text ?? '',
+          choice_ids: answer.option_ids,
+        }))
+      : null,
+    submit_endpoint: `/api/v1${endpoints.lessonSurvey(lesson.id)}`,
+  };
 }
 
-const sessionSeconds = (payload: CommitPayload) => {
+function toDetail(
+  userId: string,
+  course: {
+    id: string;
+    title: string;
+    modules: {id: string; title: string; lessons: LessonRecord[]}[];
+  },
+  lesson: LessonRecord,
+): LessonDetail {
+  const module = course.modules.find(candidate => candidate.lessons.includes(lesson));
+  const record = lessonProgressOf(userId, lesson.id);
+  const video = videoOf(lesson);
+  const pkg = scormPackageOf(lesson);
+  return {
+    id: lesson.id,
+    title: lesson.title,
+    kind: lesson.kind,
+    order: lesson.order,
+    status: record?.status ?? 'not_started',
+    module: {id: module?.id ?? '', title: module?.title ?? ''},
+    course: {id: course.id, title: course.title},
+    video: video
+      ? {
+          ready: video.state === 'ready',
+          playlist_url: video.playlist_url,
+          duration_seconds: video.state === 'ready' ? video.duration_seconds : null,
+          resume_position_seconds: Math.floor(record?.position_seconds ?? 0),
+          percent: record?.percent ?? 0,
+        }
+      : null,
+    scorm: pkg?.version
+      ? {
+          ready: pkg.state === 'ready',
+          version: pkg.version === '1.2' ? '1.2' : '2004_3rd',
+          mode: record?.status === 'completed' ? 'review' : 'normal',
+          percent: record?.percent ?? 0,
+          launch_endpoint: `/api/v1${endpoints.scormLaunch(lesson.id)}`,
+        }
+      : null,
+    survey: surveyPart(userId, lesson),
+  };
+}
+
+/** The attempt of this learner and lesson (created on the first launch). */
+function attemptOf(userId: string, lessonId: string) {
+  return db.scormAttempts.find(a => a.user_id === userId && a.lesson_id === lessonId);
+}
+
+const sessionSeconds = (attempt: ScormAttemptRecord, values: Record<string, string>) => {
   const reported =
-    payload.version === '1.2'
-      ? parseTimespan12(payload.cmi['cmi.core.session_time'] ?? '')
-      : parseDuration2004(payload.cmi['cmi.session_time'] ?? '');
-  return reported ?? payload.elapsed_seconds;
+    attempt.version === '1.2'
+      ? parseTimespan12(values['cmi.core.session_time'] ?? '')
+      : parseDuration2004(values['cmi.session_time'] ?? '');
+  return reported ?? 0;
 };
+
+/** Validates a commit body `{values: {element: string}}`; null when it is malformed. */
+async function readValues(request: Request): Promise<Record<string, string> | null> {
+  const body = await readJson<{values?: Record<string, unknown>}>(request);
+  const values = body.values ?? {};
+  if (typeof values !== 'object' || Object.values(values).some(v => typeof v !== 'string')) {
+    return null;
+  }
+  return values as Record<string, string>;
+}
+
+/** A commit (or the final one): saves values and updates the lesson's progress. */
+async function applyCommit({
+  request,
+  params,
+  user,
+  isFinal,
+}: {
+  request: Request;
+  params: {lessonId: string};
+  user: UserRecord;
+  isFinal: boolean;
+}) {
+  if (!isLearner(user)) return permissionDenied();
+  const found = findVisibleLesson(user, params.lessonId);
+  if (!found) return lessonNotFound();
+  if (found.lesson.kind !== 'scorm') {
+    return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
+  }
+  const attempt = attemptOf(user.id, found.lesson.id);
+  if (!attempt) {
+    return apiError(409, 'scorm_not_playable', 'Hãy mở bài học trước khi lưu tiến độ.');
+  }
+  const values = await readValues(request);
+  if (!values) return validationError({values: ['Dữ liệu SCORM không hợp lệ.']});
+
+  const record = ensureLessonProgress(user.id, found.lesson.id);
+  // Review mode (already completed): accepted, nothing is saved (doc §7.5).
+  if (record.status !== 'completed') {
+    attempt.cmi = {...attempt.cmi, ...values};
+    if (isFinal) attempt.total_seconds += sessionSeconds(attempt, values);
+    Object.assign(record, lessonProgressFromCmi(attempt.version, attempt.cmi));
+    touchProgress(record);
+    const course = courseOfLesson(attempt.lesson_id);
+    if (course) syncCertificate(user.id, course.id);
+    commit();
+  }
+  return HttpResponse.json({status: record.status, percent: record.percent});
+}
 
 export const lessonHandlers = [
   http.get(
@@ -124,12 +199,12 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
-      return HttpResponse.json(toDetail(user.id, found.course.id, found.lesson));
+      return HttpResponse.json(toDetail(user.id, found.course, found.lesson));
     }),
   ),
 
-  // Video heartbeat: position + newly watched seconds; completes at 90% watched.
-  http.post(
+  // Video position: tracks the furthest point; completes at 90 % of the duration.
+  http.put(
     apiPath(endpoints.lessonProgress(':lessonId')),
     withUser<{lessonId: string}>(async ({params, request, user}) => {
       if (!isLearner(user)) return permissionDenied();
@@ -144,37 +219,29 @@ export const lessonHandlers = [
       }
 
       const body = await readJson<VideoProgressInput>(request);
-      const errors: Record<string, string[]> = {};
-      for (const field of ['position_seconds', 'watched_seconds', 'duration_seconds'] as const) {
-        if (!isSeconds(body[field])) errors[field] = ['Phải là số giây không âm.'];
+      if (!isSeconds(body.position_seconds) || body.position_seconds > 604_800) {
+        return validationError({position_seconds: ['Phải là số giây từ 0 đến 604800.']});
       }
-      if (Object.keys(errors).length) return validationError(errors);
 
       const duration = video.duration_seconds;
       const record = ensureLessonProgress(user.id, found.lesson.id);
-      record.watched_seconds = Math.min(
-        duration,
-        record.watched_seconds + Math.min(body.watched_seconds as number, duration),
-      );
-      record.position_seconds = Math.min(duration, body.position_seconds as number);
+      const position = Math.min(duration, body.position_seconds);
+      record.position_seconds = position;
+      record.watched_seconds = Math.max(record.watched_seconds, position);
       if (record.status !== 'completed') {
         const ratio = record.watched_seconds / duration;
         const isDone = ratio >= VIDEO_COMPLETE_RATIO;
         record.status = isDone ? 'completed' : 'in_progress';
         record.percent = isDone ? 100 : Math.floor(ratio * 100);
       }
-      // Finished videos start from the beginning next time.
-      if (record.status === 'completed' && record.position_seconds >= duration - 1) {
-        record.position_seconds = 0;
-      }
       touchProgress(record);
       syncCertificate(user.id, found.course.id);
       commit();
-      return HttpResponse.json(toProgress(record));
+      return HttpResponse.json(toVideoProgress(record));
     }),
   ),
 
-  // Creates (or reuses) the learner's attempt and returns the player URL with a fresh token.
+  // Opens (or resumes) the learner's attempt: cmi map + the path the iframe loads.
   http.post(
     apiPath(endpoints.scormLaunch(':lessonId')),
     withUser<{lessonId: string}>(({params, user}) => {
@@ -184,20 +251,18 @@ export const lessonHandlers = [
       if (found.lesson.kind !== 'scorm') {
         return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
       }
-      const scorm = scormPackageOf(found.lesson);
-      if (scorm?.state !== 'ready' || !scorm.version) {
-        return apiError(409, 'scorm_not_ready', 'Gói SCORM của bài học chưa sẵn sàng.');
+      const pkg = scormPackageOf(found.lesson);
+      if (pkg?.state !== 'ready' || !pkg.version) {
+        return apiError(409, 'scorm_not_playable', 'Gói SCORM của bài học chưa sẵn sàng.');
       }
 
-      let attempt = db.scormAttempts.find(
-        candidate => candidate.user_id === user.id && candidate.lesson_id === found.lesson.id,
-      );
+      let attempt = attemptOf(user.id, found.lesson.id);
       if (!attempt) {
         attempt = {
           id: `att-${crypto.randomUUID().slice(0, 8)}`,
           user_id: user.id,
           lesson_id: found.lesson.id,
-          version: scorm.version,
+          version: pkg.version,
           token: '',
           cmi: {},
           total_seconds: 0,
@@ -205,87 +270,54 @@ export const lessonHandlers = [
         };
         db.scormAttempts.push(attempt);
       }
-      attempt.token = crypto.randomUUID();
-
       const progress = ensureLessonProgress(user.id, found.lesson.id);
+      const isReview = progress.status === 'completed';
       if (progress.status === 'not_started') progress.status = 'in_progress';
       touchProgress(progress);
       commit();
 
-      const playerUrl = new URL('/scorm-player/index.html', appOrigin());
-      playerUrl.searchParams.set('attempt', attempt.id);
-      playerUrl.searchParams.set('token', attempt.token);
+      const {cmi, version} = attempt;
+      const suspended =
+        (cmi['cmi.core.exit'] ?? cmi['cmi.exit']) === 'suspend' ||
+        Boolean(cmi['cmi.suspend_data'] || cmi['cmi.core.lesson_location'] || cmi['cmi.location']);
+      const common = {
+        learner: {id: user.id, name: user.full_name},
+        saved: cmi,
+        entry: suspended ? ('resume' as const) : ('ab-initio' as const),
+      };
+      const initial =
+        version === '1.2'
+          ? scorm12Defaults({
+              ...common,
+              totalTime: formatTimespan12(attempt.total_seconds),
+              masteryScore: '80',
+            })
+          : scorm2004Defaults({
+              ...common,
+              totalTime: formatDuration2004(attempt.total_seconds),
+              scaledPassingScore: '0.8',
+            });
       const launch: ScormLaunch = {
-        attempt_id: attempt.id,
-        player_url: playerUrl.href,
-        expires_at: new Date(Date.now() + LAUNCH_TTL_MS).toISOString(),
+        version: version === '1.2' ? '1.2' : '2004_3rd',
+        mode: isReview ? 'review' : 'normal',
+        // Every mock package runs one demo package, served as a static file of the SPA origin.
+        launch_url: pkg.entry_url,
+        cmi: initial,
       };
       return HttpResponse.json(launch);
     }),
   ),
 
-  // Player start-up (token auth): learner, saved data and the package entry.
-  http.get(apiPath(endpoints.scormAttempt(':attemptId')), ({params, request}) => {
-    const attempt = attemptFor(request, String(params.attemptId));
-    const lesson = attempt && lessonOfAttempt(attempt);
-    const learner = attempt && findUser(attempt.user_id);
-    const pkg = lesson && scormPackageOf(lesson);
-    if (!attempt || !pkg || !learner) return invalidAttempt();
-
-    const {cmi, version} = attempt;
-    const suspended =
-      (cmi['cmi.core.exit'] ?? cmi['cmi.exit']) === 'suspend' ||
-      Boolean(cmi['cmi.suspend_data'] || cmi['cmi.core.lesson_location'] || cmi['cmi.location']);
-    const state: ScormAttemptState = {
-      attempt_id: attempt.id,
-      version,
-      entry_url: pkg.entry_url,
-      learner: {id: learner.id, name: learner.full_name},
-      entry: suspended ? 'resume' : 'ab-initio',
-      total_time:
-        version === '1.2'
-          ? formatTimespan12(attempt.total_seconds)
-          : formatDuration2004(attempt.total_seconds),
-      cmi,
-      passing_score: version === '1.2' ? '80' : '0.8',
-      parent_origin: appOrigin(),
-    };
-    return HttpResponse.json(state);
-  }),
-
-  // Player commit (token auth): saves the data and updates the lesson's progress.
-  http.post(apiPath(endpoints.scormCommit(':attemptId')), async ({params, request}) => {
-    const attempt = attemptFor(request, String(params.attemptId));
-    if (!attempt) return invalidAttempt();
-    const payload = await readJson<CommitPayload>(request);
-    const cmi = payload.cmi;
-    if (
-      !cmi ||
-      typeof cmi !== 'object' ||
-      Object.values(cmi).some(value => typeof value !== 'string')
-    ) {
-      return validationError({cmi: ['Dữ liệu SCORM không hợp lệ.']});
-    }
-
-    attempt.cmi = {...attempt.cmi, ...cmi};
-    if (payload.is_final) {
-      attempt.total_seconds += sessionSeconds({
-        version: attempt.version,
-        cmi,
-        elapsed_seconds: isSeconds(payload.elapsed_seconds) ? payload.elapsed_seconds : 0,
-        is_final: true,
-      });
-    }
-
-    const record = ensureLessonProgress(attempt.user_id, attempt.lesson_id);
-    if (record.status !== 'completed') {
-      Object.assign(record, lessonProgressFromCmi(attempt.version, attempt.cmi));
-    }
-    touchProgress(record);
-    const course = courseOfLesson(attempt.lesson_id);
-    if (course) syncCertificate(attempt.user_id, course.id);
-    commit();
-    const result: ScormCommitResult = {status: record.status, percent: record.percent};
-    return HttpResponse.json(result);
-  }),
+  http.post(
+    apiPath(endpoints.scormCommit(':lessonId')),
+    withUser<{lessonId: string}>(({params, request, user}) =>
+      applyCommit({request, params, user, isFinal: false}),
+    ),
+  ),
+  http.post(
+    apiPath(endpoints.scormTerminate(':lessonId')),
+    withUser<{lessonId: string}>(({params, request, user}) =>
+      applyCommit({request, params, user, isFinal: true}),
+    ),
+  ),
 ];

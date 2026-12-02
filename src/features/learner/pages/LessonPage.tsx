@@ -151,14 +151,22 @@ export default function LessonPage() {
           onRetry={() => void lessonQuery.refetch()}
         />
       ) : (
-        <PlayerFrame ref={playerRef}>
-          <LessonContent
-            lesson={lessonQuery.data}
-            isPending={lessonQuery.isPending}
-            hasError={lessonQuery.isError}
-            onRetry={() => void lessonQuery.refetch()}
-          />
-        </PlayerFrame>
+        <VStack gap={3}>
+          {lessonQuery.data?.kind === 'scorm' && lessonQuery.data.scorm ? (
+            <ProgressMeter
+              label={content.learner.lesson.scormProgressLabel(lessonQuery.data.title)}
+              value={lessonQuery.data.scorm.percent}
+            />
+          ) : null}
+          <PlayerFrame ref={playerRef}>
+            <LessonContent
+              lesson={lessonQuery.data}
+              isPending={lessonQuery.isPending}
+              hasError={lessonQuery.isError}
+              onRetry={() => void lessonQuery.refetch()}
+            />
+          </PlayerFrame>
+        </VStack>
       )}
     </LearningLayout>
   );

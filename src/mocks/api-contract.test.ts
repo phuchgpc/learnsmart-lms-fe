@@ -7,6 +7,7 @@ import {afterAll, afterEach, beforeAll, describe, expect, it} from 'vitest';
 import {reportsApi} from '@/features/admin-dashboard/api/reportsApi';
 import {groupsApi} from '@/features/admin-groups/api/groupsApi';
 import {staffApi} from '@/features/admin-staff/api/staffApi';
+import {surveysApi} from '@/features/admin-surveys/api/surveysApi';
 import {libraryApi} from '@/features/admin-library/api/libraryApi';
 import {learnersApi} from '@/features/admin-users/api/learnersApi';
 import {authApi} from '@/features/auth/api/authApi';
@@ -22,13 +23,10 @@ import {
   type VideoAsset,
 } from '@/features/admin-catalog/model/types';
 import {learnerApi} from '@/features/learner/api/learnerApi';
-import {apiUrl} from '@/lib/api/authFetch';
 import {endpoints} from '@/lib/api/endpoints';
 import {ApiError} from '@/lib/api/errors';
 import {apiRequest} from '@/lib/api/request';
 import {tokenStore} from '@/lib/auth/tokenStore';
-import {scorm12Defaults} from '@/lib/scorm/model12';
-import {SCORM_TOKEN_HEADER, type ScormAttemptState} from '@/lib/scorm/protocol';
 import {ScormRuntime, type Scorm12Api} from '@/lib/scorm/runtime';
 import {MOCK_PASSWORD} from './data/seed';
 import {resetDb} from './db';
@@ -219,93 +217,93 @@ describe('learner (§7)', () => {
   });
 });
 
-describe('lesson content & progress (phase 2, proposed)', () => {
-  it('serves a video lesson and counts watched seconds until 90%', async () => {
+describe('lesson content & progress (doc §7.4–7.7)', () => {
+  it('serves a video lesson, keeps the furthest position and completes at 90%', async () => {
     await signIn('an.nguyen@example.com');
     const lesson = await learnerApi.getLesson('c-cx-complaints-m2-l1');
-    expect(lesson).toMatchObject({kind: 'video', status: 'in_progress', scorm: null});
-    expect(lesson.video).toMatchObject({state: 'ready', duration_seconds: 21, position_seconds: 8});
+    expect(lesson).toMatchObject({
+      kind: 'video',
+      status: 'in_progress',
+      scorm: null,
+      survey: null,
+      course: {id: 'c-cx-complaints'},
+    });
+    expect(lesson.module.id).toBeTruthy();
+    expect(lesson.video).toMatchObject({
+      ready: true,
+      duration_seconds: 21,
+      resume_position_seconds: 8,
+    });
     expect(lesson.video?.playlist_url).toMatch(/\.m3u8$/);
 
-    const input = {position_seconds: 13, watched_seconds: 5, duration_seconds: 21};
-    expect(await learnerApi.reportVideoProgress(lesson.id, input)).toEqual({
+    expect(await learnerApi.reportVideoProgress(lesson.id, {position_seconds: 13})).toEqual({
       status: 'in_progress',
       percent: 61,
-      position_seconds: 13,
+      last_position_seconds: 13,
+      max_position_seconds: 13,
     });
-    // Seeking to the end does not count; watching does. Done from 90%, restarts next time.
-    const done = await learnerApi.reportVideoProgress(lesson.id, {
-      position_seconds: 21,
-      watched_seconds: 10,
-      duration_seconds: 21,
+    // Going back moves the resume point, not the furthest point.
+    expect(await learnerApi.reportVideoProgress(lesson.id, {position_seconds: 5})).toMatchObject({
+      percent: 61,
+      last_position_seconds: 5,
+      max_position_seconds: 13,
     });
-    expect(done).toEqual({status: 'completed', percent: 100, position_seconds: 0});
+    const done = await learnerApi.reportVideoProgress(lesson.id, {position_seconds: 19});
+    expect(done).toMatchObject({status: 'completed', percent: 100});
     expect((await learnerApi.getCourse('c-cx-complaints')).percent).toBe(75);
 
     await expectApiError(
-      learnerApi.reportVideoProgress(lesson.id, {...input, watched_seconds: -1}),
+      learnerApi.reportVideoProgress(lesson.id, {position_seconds: -1}),
       400,
       'validation_error',
     );
     await expectApiError(
-      learnerApi.reportVideoProgress('c-cx-complaints-m1-l2', input),
+      learnerApi.reportVideoProgress('c-cx-complaints-m1-l2', {position_seconds: 1}),
       400,
       'lesson_not_video',
     );
     await expectApiError(learnerApi.getLesson('c-cx-journey-m1-l1'), 404, 'lesson_not_found');
   });
 
-  it('shows a video that is still encoding as processing, without a stream', async () => {
+  it('shows a video that is still encoding as not ready', async () => {
     await signIn('binh.tran@example.com');
     const lesson = await learnerApi.getLesson('c-cx-measure-m1-l3');
-    expect(lesson.video).toMatchObject({state: 'processing', playlist_url: null});
+    expect(lesson.video).toMatchObject({ready: false, duration_seconds: null});
+    await expectApiError(
+      learnerApi.reportVideoProgress(lesson.id, {position_seconds: 1}),
+      409,
+      'video_not_ready',
+    );
   });
 
-  it('launches SCORM, runs the 1.2 API in the player and records the result', async () => {
+  it('launches SCORM, runs the 1.2 API on the SPA side and records the result', async () => {
     await signIn('groupadmin@example.com');
     const lessonId = 'c-cx-101-m1-l3';
     expect(await learnerApi.getLesson(lessonId)).toMatchObject({
       kind: 'scorm',
       status: 'not_started',
-      scorm: {version: '1.2'},
+      scorm: {ready: true, version: '1.2', mode: 'normal'},
     });
+    await expectApiError(
+      learnerApi.commitScorm(lessonId, {'cmi.core.lesson_status': 'incomplete'}),
+      409,
+      'scorm_not_playable',
+    );
 
     const launch = await learnerApi.launchScorm(lessonId);
-    const playerUrl = new URL(launch.player_url);
-    expect(playerUrl.pathname).toBe('/scorm-player/index.html');
-    const attemptId = playerUrl.searchParams.get('attempt') as string;
-    const token = playerUrl.searchParams.get('token') as string;
-    expect(attemptId).toBe(launch.attempt_id);
+    expect(launch).toMatchObject({version: '1.2', mode: 'normal'});
+    expect(launch.launch_url).toBeTruthy();
+    expect(launch.cmi).toMatchObject({
+      'cmi.core.entry': 'ab-initio',
+      'cmi.core.student_name': 'Trần Văn Quản Lý',
+    });
     expect((await learnerApi.getLesson(lessonId)).status).toBe('in_progress');
-
-    // The player authenticates with the attempt token only (plain fetch, no OAuth).
-    const playerFetch = (path: string, init: RequestInit = {}, playerToken = token) =>
-      fetch(apiUrl(path), {
-        ...init,
-        headers: {[SCORM_TOKEN_HEADER]: playerToken, 'Content-Type': 'application/json'},
-      });
-    expect((await playerFetch(endpoints.scormAttempt(attemptId), {}, 'stale')).status).toBe(401);
-    const state = (await (
-      await playerFetch(endpoints.scormAttempt(attemptId))
-    ).json()) as ScormAttemptState;
-    expect(state).toMatchObject({version: '1.2', entry: 'ab-initio', cmi: {}});
-    expect(state.learner.name).toBe('Trần Văn Quản Lý');
 
     const runtime = new ScormRuntime({
       version: '1.2',
-      initialValues: scorm12Defaults({
-        learner: state.learner,
-        saved: state.cmi,
-        entry: state.entry,
-        totalTime: state.total_time,
-      }),
-      send: async payload => {
-        const response = await playerFetch(endpoints.scormCommit(attemptId), {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        if (!response.ok) throw new Error(String(response.status));
-      },
+      initialValues: launch.cmi,
+      send: (payload, {keepalive}) =>
+        learnerApi.commitScorm(lessonId, payload.cmi, {isFinal: payload.is_final, keepalive}),
     });
     const api = runtime.createApi() as Scorm12Api;
     api.LMSInitialize('');
@@ -318,56 +316,60 @@ describe('lesson content & progress (phase 2, proposed)', () => {
     expect((await learnerApi.getLesson(lessonId)).status).toBe('completed');
     expect((await learnerApi.getCourse('c-cx-101')).percent).toBe(67);
 
-    // Next session resumes with the saved data and the accumulated time.
-    const again = await learnerApi.launchScorm(lessonId);
-    expect(again.attempt_id).toBe(attemptId);
-    const resumed = (await (
-      await playerFetch(
-        endpoints.scormAttempt(attemptId),
-        {},
-        new URL(again.player_url).searchParams.get('token') as string,
-      )
-    ).json()) as ScormAttemptState;
-    expect(resumed).toMatchObject({entry: 'resume', total_time: '0000:01:30.00'});
-    expect(resumed.cmi['cmi.core.lesson_location']).toBe('4');
+    // Completed lessons open in review mode; nothing is saved any more.
+    const review = await learnerApi.launchScorm(lessonId);
+    expect(review.mode).toBe('review');
+    expect((await learnerApi.getLesson(lessonId)).scorm?.mode).toBe('review');
+    expect(review.cmi).toMatchObject({'cmi.core.total_time': '0000:01:30.00'});
+    expect(review.cmi['cmi.core.lesson_location']).toBe('4');
+    await learnerApi.commitScorm(lessonId, {'cmi.core.lesson_location': '9'});
+    expect((await learnerApi.launchScorm(lessonId)).cmi['cmi.core.lesson_location']).toBe('4');
   });
 });
 
-describe('surveys & certificates (phase 3, proposed)', () => {
+describe('surveys (doc §7.8) & certificates (mock only)', () => {
   const surveyLesson = 'c-cx-complaints-m2-l2';
 
   it('submits a survey once, checks each question, mails a copy and completes the lesson', async () => {
     await signIn('an.nguyen@example.com');
     const lesson = await learnerApi.getLesson(surveyLesson);
     expect(lesson.kind).toBe('survey');
-    expect(lesson.survey?.questions.map(q => q.kind)).toEqual(['single', 'multiple', 'text']);
-    expect(lesson.survey?.response).toBeNull();
+    expect(lesson.survey?.questions.map(q => q.kind)).toEqual(['single', 'multi', 'text']);
+    expect(lesson.survey).toMatchObject({submitted_at: null, answers: null});
 
     const invalid = await expectApiError(
       learnerApi.submitSurvey(surveyLesson, []),
       400,
-      'validation_error',
+      'invalid_answers',
     );
     expect(Object.keys(invalid.fields)).toEqual(['cpl-rating', 'cpl-story']);
 
-    const answers = [
-      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-2']},
-      {question_id: 'cpl-apply', text: null, option_ids: ['cpl-apply-1']},
-      {question_id: 'cpl-story', text: 'Nghe hết rồi mới giải thích.', option_ids: []},
+    const body = [
+      {question_id: 'cpl-rating', choice_ids: ['cpl-rating-2']},
+      {question_id: 'cpl-apply', choice_ids: ['cpl-apply-1']},
+      {question_id: 'cpl-story', text: 'Nghe hết rồi mới giải thích.'},
     ];
-    expect(await learnerApi.submitSurvey(surveyLesson, answers)).toMatchObject({
-      status: 'completed',
-      percent: 100,
-      answers,
-    });
+    // The response lists every answer in the full shape (empty text / choice_ids).
+    const answers = [
+      {question_id: 'cpl-rating', text: '', choice_ids: ['cpl-rating-2']},
+      {question_id: 'cpl-apply', text: '', choice_ids: ['cpl-apply-1']},
+      {question_id: 'cpl-story', text: 'Nghe hết rồi mới giải thích.', choice_ids: []},
+    ];
+    const result = await learnerApi.submitSurvey(surveyLesson, body);
+    expect(result).toMatchObject({answers});
+    expect(result.submitted_at).toBeTruthy();
+    expect((await learnerApi.getLesson(surveyLesson)).status).toBe('completed');
     expect(outbox.at(-1)).toMatchObject({
       to: 'an.nguyen@example.com',
       subject: 'Câu trả lời khảo sát: Đánh giá cuối khoá',
     });
     expect(outbox.at(-1)?.body).toContain('Hữu ích');
-    expect((await learnerApi.getLesson(surveyLesson)).survey?.response?.answers).toEqual(answers);
+    expect((await learnerApi.getLesson(surveyLesson)).survey).toMatchObject({
+      submitted_at: result.submitted_at,
+      answers,
+    });
     await expectApiError(
-      learnerApi.submitSurvey(surveyLesson, answers),
+      learnerApi.submitSurvey(surveyLesson, body),
       409,
       'survey_already_submitted',
     );
@@ -376,14 +378,10 @@ describe('surveys & certificates (phase 3, proposed)', () => {
   it('issues a certificate when the last lesson completes, lists it and links the PDF', async () => {
     await signIn('an.nguyen@example.com');
     expect((await learnerApi.getCourse('c-cx-complaints')).certificate).toBeNull();
-    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {
-      position_seconds: 21,
-      watched_seconds: 21,
-      duration_seconds: 21,
-    });
+    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {position_seconds: 21});
     await learnerApi.submitSurvey(surveyLesson, [
-      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-1']},
-      {question_id: 'cpl-story', text: 'Ổn.', option_ids: []},
+      {question_id: 'cpl-rating', choice_ids: ['cpl-rating-1']},
+      {question_id: 'cpl-story', text: 'Ổn.'},
     ]);
 
     const course = await learnerApi.getCourse('c-cx-complaints');
@@ -433,14 +431,10 @@ describe('dashboard & reports (phase 3, proposed)', () => {
     const row = (d: typeof before) => d.courses.find(c => c.course.id === 'c-cx-complaints');
 
     await signIn('an.nguyen@example.com');
-    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {
-      position_seconds: 21,
-      watched_seconds: 21,
-      duration_seconds: 21,
-    });
+    await learnerApi.reportVideoProgress('c-cx-complaints-m2-l1', {position_seconds: 21});
     await learnerApi.submitSurvey(surveyLesson, [
-      {question_id: 'cpl-rating', text: null, option_ids: ['cpl-rating-1']},
-      {question_id: 'cpl-story', text: 'Ổn.', option_ids: []},
+      {question_id: 'cpl-rating', choice_ids: ['cpl-rating-1']},
+      {question_id: 'cpl-story', text: 'Ổn.'},
     ]);
 
     await signIn('groupadmin@example.com');
@@ -494,30 +488,39 @@ describe('dashboard & reports (phase 3, proposed)', () => {
     );
   });
 
-  it('sums survey answers, lists each response and exports a CSV', async () => {
+  it('lists the group surveys, sums a survey and pages the text answers (doc §8.6)', async () => {
     await signIn('groupadmin@example.com');
-    const results = await reportsApi.getSurveyResults('g-lop-a', surveyLesson);
-    expect(results.responses).toBeGreaterThan(0);
-    const [rating, apply, story] = results.questions;
-    expect(rating?.options.reduce((sum, o) => sum + o.count, 0)).toBe(results.responses);
-    expect(apply?.kind).toBe('multiple');
-    expect(story?.latest_texts.length).toBeLessThanOrEqual(5);
+    const list = await surveysApi.list('g-lop-a');
+    expect(list.results.map(item => item.lesson.id)).toContain(surveyLesson);
+    const item = list.results.find(row => row.lesson.id === surveyLesson);
+    expect(item).toMatchObject({course: {id: 'c-cx-complaints'}});
+    expect(item?.respondents).toBeGreaterThan(0);
+    expect(item?.members).toBeGreaterThanOrEqual(item?.respondents ?? 0);
 
-    const list = await reportsApi.listSurveyResponses('g-lop-a', surveyLesson, {pageSize: 100});
-    expect(list.count).toBe(results.responses);
-    const times = list.results.map(r => r.submitted_at);
+    const summary = await surveysApi.get('g-lop-a', item?.id ?? '');
+    expect(summary.respondents).toBe(item?.respondents);
+    const [rating, apply, story] = summary.questions;
+    expect(rating?.choices.reduce((sum, choice) => sum + choice.count, 0)).toBe(
+      summary.respondents,
+    );
+    expect(apply?.kind).toBe('multi');
+    expect(story).toMatchObject({kind: 'text', choices: []});
+
+    const answers = await surveysApi.listTextAnswers('g-lop-a', summary.id, story?.id ?? '');
+    expect(answers.count).toBe(story?.answered);
+    expect(answers.results[0]).toMatchObject({
+      learner: {full_name: expect.any(String), email: expect.any(String)},
+      text: expect.any(String),
+    });
+    const times = answers.results.map(answer => answer.submitted_at);
     expect(times).toEqual([...times].sort().reverse());
 
-    const link = await reportsApi.getSurveyExport('g-lop-a', surveyLesson);
-    const csv = await (await fetch(link.url)).text();
-    expect(csv.split('\r\n')).toHaveLength(results.responses + 1);
-    expect(csv).toContain('Bạn đánh giá khoá học thế nào?');
-
     await expectApiError(
-      reportsApi.getSurveyResults('g-lop-a', 'c-cx-101-m1-l1'),
-      404,
-      'survey_not_found',
+      surveysApi.listTextAnswers('g-lop-a', summary.id, rating?.id ?? ''),
+      400,
+      'question_not_text',
     );
+    await expectApiError(surveysApi.get('g-lop-a', 'c-cx-101-m1-l1'), 404, 'survey_not_found');
   });
 });
 

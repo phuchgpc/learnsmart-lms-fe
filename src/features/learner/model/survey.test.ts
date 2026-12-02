@@ -1,31 +1,37 @@
 import {describe, expect, it} from 'vitest';
-import {answerText, surveyDefaults, surveyFieldMap, surveySchema, toSurveyAnswers} from './survey';
-import type {SurveyQuestion} from './types';
+import {
+  lessonAnswerText,
+  surveyDefaults,
+  surveyFieldMap,
+  surveySchema,
+  toSurveyAnswers,
+} from './survey';
+import type {LessonSurveyQuestion} from './types';
 
-const questions: SurveyQuestion[] = [
+const questions: LessonSurveyQuestion[] = [
   {
     id: 'rating',
     kind: 'single',
-    prompt: 'Đánh giá?',
+    text: 'Đánh giá?',
     is_required: true,
-    options: [
-      {id: 'r1', label: 'Tốt'},
-      {id: 'r2', label: 'Chưa tốt'},
+    order: 1,
+    choices: [
+      {id: 'r1', text: 'Tốt'},
+      {id: 'r2', text: 'Chưa tốt'},
     ],
-    max_length: null,
   },
   {
     id: 'parts',
-    kind: 'multiple',
-    prompt: 'Phần nào?',
+    kind: 'multi',
+    text: 'Phần nào?',
     is_required: false,
-    options: [
-      {id: 'p1', label: 'A'},
-      {id: 'p2', label: 'B'},
+    order: 2,
+    choices: [
+      {id: 'p1', text: 'A'},
+      {id: 'p2', text: 'B'},
     ],
-    max_length: null,
   },
-  {id: 'note', kind: 'text', prompt: 'Góp ý?', is_required: true, options: [], max_length: 10},
+  {id: 'note', kind: 'text', text: 'Góp ý?', is_required: true, order: 3, choices: []},
 ];
 
 const messages = {
@@ -41,32 +47,40 @@ describe('survey form helpers', () => {
     expect(surveyFieldMap(questions)).toEqual({q0: 'rating', q1: 'parts', q2: 'note'});
   });
 
-  it('validates required answers and text length like the server', () => {
+  it('requires required questions only', () => {
     const schema = surveySchema(questions, messages);
-    const empty = schema.safeParse(surveyDefaults(questions));
-    expect(empty.success).toBe(false);
-    expect(empty.error?.issues.map(issue => [issue.path[0], issue.message])).toEqual([
-      ['q0', 'chooseOne'],
-      ['q2', 'required'],
-    ]);
-    expect(schema.safeParse({q0: 'r1', q1: [], q2: '  ' + 'x'.repeat(11)}).success).toBe(false);
-    expect(schema.safeParse({q0: 'r1', q1: [], q2: ' ok '}).success).toBe(true);
+    const result = schema.safeParse({q0: '', q1: [], q2: '  '});
+    expect(result.success).toBe(false);
+    const paths = result.error?.issues.map(issue => issue.path[0]).sort();
+    expect(paths).toEqual(['q0', 'q2']);
+    expect(schema.safeParse({q0: 'r1', q1: [], q2: 'Hay'}).success).toBe(true);
   });
 
-  it('converts form values to API answers and back to readable text', () => {
-    const answers = toSurveyAnswers(questions, {q0: 'r2', q1: ['p1', 'p2'], q2: ' Rất hay '});
-    expect(answers).toEqual([
-      {question_id: 'rating', text: null, option_ids: ['r2']},
-      {question_id: 'parts', text: null, option_ids: ['p1', 'p2']},
-      {question_id: 'note', text: 'Rất hay', option_ids: []},
+  it('caps a text answer at the backend limit', () => {
+    const schema = surveySchema(questions, messages);
+    const result = schema.safeParse({q0: 'r1', q1: [], q2: 'x'.repeat(5001)});
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe('max 5000');
+  });
+
+  it('builds the request body with choice_ids and leaves skipped optional answers out', () => {
+    expect(toSurveyAnswers(questions, {q0: 'r1', q1: [], q2: '  Rất bổ ích '})).toEqual([
+      {question_id: 'rating', choice_ids: ['r1']},
+      {question_id: 'note', text: 'Rất bổ ích'},
     ]);
-    expect(questions.map(question => answerText(question, answers))).toEqual([
-      'Chưa tốt',
-      'A, B',
-      'Rất hay',
+    expect(toSurveyAnswers(questions, {q0: 'r2', q1: ['p1', 'p2'], q2: ''})).toEqual([
+      {question_id: 'rating', choice_ids: ['r2']},
+      {question_id: 'parts', choice_ids: ['p1', 'p2']},
     ]);
-    expect(answerText(questions[1]!, toSurveyAnswers(questions, {q0: '', q1: [], q2: ''}))).toBe(
-      null,
-    );
+  });
+
+  it('shows submitted answers as text', () => {
+    const answers = [
+      {question_id: 'parts', choice_ids: ['p1', 'p2']},
+      {question_id: 'note', text: 'Hay'},
+    ];
+    expect(lessonAnswerText(questions[1]!, answers)).toBe('A, B');
+    expect(lessonAnswerText(questions[2]!, answers)).toBe('Hay');
+    expect(lessonAnswerText(questions[0]!, answers)).toBeNull();
   });
 });

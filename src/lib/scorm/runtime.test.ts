@@ -239,3 +239,26 @@ describe('lessonProgressFromCmi', () => {
     });
   });
 });
+
+describe('commit payload', () => {
+  it('leaves out seeded keywords and read-only elements', async () => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const runtime = new ScormRuntime({
+      version: '1.2',
+      initialValues: {
+        'cmi.core._children': 'student_id',
+        'cmi.objectives._count': '0',
+        'cmi.core.student_id': 'u1',
+        'cmi.core.lesson_status': 'not attempted',
+      },
+      send,
+    });
+    const api = runtime.createApi() as Scorm12Api;
+    api.LMSInitialize('');
+    api.LMSSetValue('cmi.core.lesson_status', 'completed');
+    api.LMSCommit('');
+    await Promise.resolve();
+    const cmi = send.mock.calls[0]?.[0].cmi as Record<string, string>;
+    expect(Object.keys(cmi)).toEqual(['cmi.core.lesson_status']);
+  });
+});

@@ -1,10 +1,11 @@
 import {z} from 'zod';
-import type {SurveyAnswer, SurveyQuestion} from './types';
+import {SURVEY_TEXT_MAX_LENGTH} from './types';
+import type {LessonSurveyAnswer, LessonSurveyQuestion, SurveyAnswer, SurveyQuestion} from './types';
 
 /**
- * Survey form ↔ API. Form fields are named by position (`q0`, `q1`…) so question ids never
- * clash with react-hook-form's dotted paths; `fieldMap` routes server errors (keyed by
- * question id) back to them.
+ * Survey form ↔ API (integration doc §7.8). Form fields are named by position (`q0`, `q1`…) so
+ * question ids never clash with react-hook-form's dotted paths; `fieldMap` routes server errors
+ * (keyed by question id) back to them.
  */
 export type SurveyValues = Record<string, string | string[]>;
 
@@ -17,20 +18,17 @@ export interface SurveyMessages {
   tooLong: (max: number) => string;
 }
 
-export function surveyDefaults(questions: readonly SurveyQuestion[]): SurveyValues {
+export function surveyDefaults(questions: readonly LessonSurveyQuestion[]): SurveyValues {
   return Object.fromEntries(
-    questions.map((question, index) => [
-      surveyField(index),
-      question.kind === 'multiple' ? [] : '',
-    ]),
+    questions.map((question, index) => [surveyField(index), question.kind === 'multi' ? [] : '']),
   );
 }
 
 /** Same rules as the server: required answers, text length, one choice for `single`. */
-export function surveySchema(questions: readonly SurveyQuestion[], messages: SurveyMessages) {
+export function surveySchema(questions: readonly LessonSurveyQuestion[], messages: SurveyMessages) {
   const shape = Object.fromEntries(
     questions.map((question, index) => {
-      if (question.kind === 'multiple') {
+      if (question.kind === 'multi') {
         const list = z.array(z.string());
         return [surveyField(index), question.is_required ? list.min(1, messages.chooseAny) : list];
       }
@@ -41,9 +39,12 @@ export function surveySchema(questions: readonly SurveyQuestion[], messages: Sur
           question.is_required ? value.min(1, messages.chooseOne) : value,
         ];
       }
-      let text = z.string().trim();
-      if (question.max_length)
-        text = text.max(question.max_length, messages.tooLong(question.max_length));
+      const text = z
+        .string()
+        .trim()
+        .max(SURVEY_TEXT_MAX_LENGTH, {
+          error: messages.tooLong(SURVEY_TEXT_MAX_LENGTH),
+        });
       return [surveyField(index), question.is_required ? text.min(1, messages.required) : text];
     }),
   );
@@ -51,26 +52,47 @@ export function surveySchema(questions: readonly SurveyQuestion[], messages: Sur
 }
 
 /** Server error key (question id) for each form field. */
-export function surveyFieldMap(questions: readonly SurveyQuestion[]): Record<string, string> {
+export function surveyFieldMap(questions: readonly LessonSurveyQuestion[]): Record<string, string> {
   return Object.fromEntries(questions.map((question, index) => [surveyField(index), question.id]));
 }
 
+/** Skipped optional questions are left out of the body (doc §7.8). */
 export function toSurveyAnswers(
-  questions: readonly SurveyQuestion[],
+  questions: readonly LessonSurveyQuestion[],
   values: SurveyValues,
-): SurveyAnswer[] {
-  return questions.map((question, index) => {
+): LessonSurveyAnswer[] {
+  const answers: LessonSurveyAnswer[] = [];
+  questions.forEach((question, index) => {
     const value = values[surveyField(index)];
     if (question.kind === 'text') {
       const text = typeof value === 'string' ? value.trim() : '';
-      return {question_id: question.id, text: text || null, option_ids: []};
+      if (text) answers.push({question_id: question.id, text});
+      return;
     }
     const ids = Array.isArray(value) ? value : value ? [value] : [];
-    return {question_id: question.id, text: null, option_ids: ids};
+    if (ids.length) answers.push({question_id: question.id, choice_ids: ids});
   });
+  return answers;
 }
 
-/** Readable answer for the summary, or null when the question was skipped. */
+/** Readable answer for the read-only summary, or null when the question was skipped. */
+export function lessonAnswerText(
+  question: Pick<LessonSurveyQuestion, 'id' | 'kind' | 'choices'>,
+  answers: readonly LessonSurveyAnswer[],
+) {
+  const answer = answers.find(item => item.question_id === question.id);
+  if (!answer) return null;
+  if (question.kind === 'text') return answer.text || null;
+  const labels = question.choices
+    .filter(choice => answer.choice_ids?.includes(choice.id))
+    .map(choice => choice.text);
+  return labels.length ? labels.join(', ') : null;
+}
+
+/**
+ * Same for the admin reports (mock-only shape, see admin-dashboard): `option_ids` / `options`.
+ * Goes away with the per-learner response list, which the backend does not provide.
+ */
 export function answerText(
   question: Pick<SurveyQuestion, 'id' | 'kind' | 'options'>,
   answers: readonly SurveyAnswer[],

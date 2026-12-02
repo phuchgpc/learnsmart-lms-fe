@@ -1,6 +1,7 @@
 import {endpoints} from '@/lib/api/endpoints';
 import {toPageQuery, type Paginated} from '@/lib/api/pagination';
 import {apiRequest} from '@/lib/api/request';
+import type {LearningStatus} from '@/shared/model/learningStatus';
 import type {
   Certificate,
   CourseDetail,
@@ -10,8 +11,8 @@ import type {
   LearningPath,
   LessonDetail,
   LessonProgress,
+  LessonSurveyAnswer,
   ScormLaunch,
-  SurveyAnswer,
   SurveySubmitResult,
   VideoProgressInput,
 } from '../model/types';
@@ -33,36 +34,46 @@ export const learnerApi = {
     return apiRequest<Paginated<LearningPath>>(endpoints.learningPaths);
   },
 
-  /* Phase 2 — proposed (docs/phase2-api-de-xuat.md) */
-
-  /** Lesson with its content (video stream / SCORM version) and own progress. 404 `lesson_not_found`. */
+  /** Lesson page (doc §7.6): the content part for its kind. 404 `lesson_not_found`. */
   getLesson(lessonId: string) {
     return apiRequest<LessonDetail>(endpoints.lesson(lessonId));
   },
 
-  /** Video heartbeat. `keepalive` when the page may be closing. */
+  /** Video position (doc §7.7), about every 10 s. `keepalive` when the page may be closing. */
   reportVideoProgress(lessonId: string, input: VideoProgressInput, {keepalive = false} = {}) {
     return apiRequest<LessonProgress>(endpoints.lessonProgress(lessonId), {
-      method: 'POST',
+      method: 'PUT',
       body: input,
       keepalive,
     });
   },
 
-  /** Starts (or resumes) the SCORM attempt; the player URL carries a 4-hour token. */
+  /** Opens a SCORM session (doc §7.5): `cmi` to seed the runtime, `launch_url` for the iframe. */
   launchScorm(lessonId: string) {
     return apiRequest<ScormLaunch>(endpoints.scormLaunch(lessonId), {method: 'POST'});
   },
 
-  /* Phase 3 — proposed (docs/phase3-api-de-xuat.md) */
+  /** Saves SCORM values; 204. 400 `invalid_cmi` rejects the whole commit. */
+  commitScorm(
+    lessonId: string,
+    values: Record<string, string>,
+    {isFinal = false, keepalive = false} = {},
+  ) {
+    return apiRequest<{status: LearningStatus; percent: number}>(
+      isFinal ? endpoints.scormTerminate(lessonId) : endpoints.scormCommit(lessonId),
+      {method: 'POST', body: {values}, keepalive},
+    );
+  },
 
-  /** Once per learner. 400 `validation_error` with errors by question id; 409 if already sent. */
-  submitSurvey(lessonId: string, answers: SurveyAnswer[]) {
+  /** Once per learner (doc §7.8). 400 `invalid_answers` (errors by question id); 409 if sent. */
+  submitSurvey(lessonId: string, answers: LessonSurveyAnswer[]) {
     return apiRequest<SurveySubmitResult>(endpoints.lessonSurvey(lessonId), {
       method: 'POST',
       body: {answers},
     });
   },
+
+  /* Phase 3 — not in the backend yet (mock only) */
 
   listCertificates() {
     return apiRequest<Paginated<Certificate>>(endpoints.certificates);

@@ -1,3 +1,4 @@
+import {features} from '@/config/features';
 import type {CurrentUser, UserRole} from './types';
 
 /**
@@ -8,6 +9,7 @@ export const PERMISSIONS = [
   'learn',
   'admin.access',
   'dashboard.view',
+  'surveys.view',
   'users.manage',
   'groups.manage',
   'topics.manage',
@@ -31,7 +33,9 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
   learner: ['learn'],
   group_admin: [
     'admin.access',
-    'dashboard.view',
+    // The reports API is not built yet: the screens only exist on the mock backend.
+    ...(features.dashboard ? (['dashboard.view'] as const) : []),
+    'surveys.view',
     'users.manage',
     'groups.manage',
     'topics.manage',

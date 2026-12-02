@@ -19,7 +19,7 @@ import {
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {useSubmitSurvey} from '../api/queries';
 import {
-  answerText,
+  lessonAnswerText,
   surveyDefaults,
   surveyField,
   surveyFieldMap,
@@ -27,7 +27,12 @@ import {
   toSurveyAnswers,
   type SurveyValues,
 } from '../model/survey';
-import type {LessonDetail, LessonSurvey, SurveyQuestion, SurveyResponse} from '../model/types';
+import {
+  SURVEY_TEXT_MAX_LENGTH,
+  type LessonDetail,
+  type LessonSurvey,
+  type LessonSurveyQuestion,
+} from '../model/types';
 
 export interface SurveyLessonContentProps {
   lesson: LessonDetail | undefined;
@@ -41,8 +46,8 @@ export function SurveyLessonContent({lesson, isPending, error, onRetry}: SurveyL
   if (isPending) return <LoadingState />;
   if (error || !lesson?.survey)
     return <ErrorState error={error} headingLevel={2} onRetry={onRetry} />;
-  return lesson.survey.response ? (
-    <SurveySummary survey={lesson.survey} response={lesson.survey.response} />
+  return lesson.survey.submitted_at ? (
+    <SurveySummary survey={lesson.survey} submittedAt={lesson.survey.submitted_at} />
   ) : (
     <SurveyForm key={lesson.id} lessonId={lesson.id} survey={lesson.survey} />
   );
@@ -104,7 +109,7 @@ function SurveyForm({lessonId, survey}: {lessonId: string; survey: LessonSurvey}
 }
 
 interface QuestionFieldProps {
-  question: SurveyQuestion;
+  question: LessonSurveyQuestion;
   name: string;
   form: ReturnType<typeof useForm<SurveyValues>>;
 }
@@ -113,25 +118,25 @@ function QuestionField({question, name, form}: QuestionFieldProps) {
   const common = {
     control: form.control,
     name,
-    label: question.prompt,
+    label: question.text,
     isRequired: question.is_required,
     isOptional: !question.is_required,
   };
-  const options = question.options.map(option => ({value: option.id, label: option.label}));
+  const options = question.choices.map(choice => ({value: choice.id, label: choice.text}));
 
   if (question.kind === 'single') return <FormRadioListField {...common} options={options} />;
-  if (question.kind === 'multiple') return <FormCheckboxListField {...common} options={options} />;
+  if (question.kind === 'multi') return <FormCheckboxListField {...common} options={options} />;
   return (
     <FormTextAreaField
       {...common}
       rows={4}
-      maxLength={question.max_length ?? undefined}
+      maxLength={SURVEY_TEXT_MAX_LENGTH}
       placeholder={content.learner.survey.textPlaceholder}
     />
   );
 }
 
-function SurveySummary({survey, response}: {survey: LessonSurvey; response: SurveyResponse}) {
+function SurveySummary({survey, submittedAt}: {survey: LessonSurvey; submittedAt: string}) {
   const copy = content.learner.survey;
   return (
     <VStack gap={8}>
@@ -139,18 +144,18 @@ function SurveySummary({survey, response}: {survey: LessonSurvey; response: Surv
         <StatusIcon status="completed" />
         <VStack gap={1}>
           <Heading level={2}>{copy.submittedTitle}</Heading>
-          <Text color="secondary">{copy.submittedAt(formatDateTime(response.submitted_at))}</Text>
+          <Text color="secondary">{copy.submittedAt(formatDateTime(submittedAt))}</Text>
         </VStack>
       </HStack>
       <VStack gap={4}>
         <Heading level={3}>{copy.yourAnswers}</Heading>
         <VStack as="ol" gap={5}>
           {survey.questions.map((question, index) => {
-            const answer = answerText(question, response.answers);
+            const answer = lessonAnswerText(question, survey.answers ?? []);
             return (
               <VStack as="li" key={question.id} gap={1}>
                 <Text weight="semibold">
-                  {index + 1}. {question.prompt}
+                  {index + 1}. {question.text}
                 </Text>
                 <Text color={answer ? 'primary' : 'secondary'} textWrap="pretty">
                   {answer ?? copy.noAnswer}

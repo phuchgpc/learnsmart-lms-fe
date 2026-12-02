@@ -110,11 +110,16 @@ export class DataModel {
     return ok(undefined);
   }
 
-  /** Values the SCO may write (rw / wo), for commits. */
+  /**
+   * Values the SCO may write (rw / wo), for commits. The LMS seeds keywords (`._children`,
+   * `._count`) and read-only elements: the backend rejects them with `invalid_cmi`
+   * (`not_writable`), so only elements with a writable spec go out.
+   */
   writableValues(): Record<string, string> {
     const result: Record<string, string> = {};
     for (const [element, value] of this.values) {
-      if (this.specs.get(normalize(element))?.access !== 'ro') result[element] = value;
+      const access = this.specs.get(normalize(element))?.access;
+      if (access && access !== 'ro') result[element] = value;
     }
     return result;
   }
