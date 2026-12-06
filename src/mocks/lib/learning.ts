@@ -2,6 +2,8 @@ import type {LearningStatus} from '@/shared/model/learningStatus';
 import type {
   CertificateRecord,
   CourseRecord,
+  CourseSettingsRecord,
+  GroupRecord,
   LessonProgressRecord,
   LessonRecord,
   UserRecord,
@@ -70,12 +72,16 @@ export function lessonStatusOf(userId: string, lessonId: string): LearningStatus
   return lessonProgressOf(userId, lessonId)?.status ?? 'not_started';
 }
 
-/** Course progress = share of completed lessons; started as soon as any lesson is. */
+/** Course progress = share of completed required lessons; started as soon as any lesson is. */
 export function courseProgressOf(
   userId: string,
   course: CourseRecord,
+  optionalLessonIds: ReadonlySet<string> = new Set(),
 ): {status: LearningStatus; percent: number} {
-  const statuses = course.modules.flatMap(m => m.lessons).map(l => lessonStatusOf(userId, l.id));
+  const lessons = course.modules.flatMap(m => m.lessons);
+  const required = lessons.filter(lesson => !optionalLessonIds.has(lesson.id));
+  const counted = required.length > 0 ? required : lessons;
+  const statuses = counted.map(l => lessonStatusOf(userId, l.id));
   const completed = statuses.filter(status => status === 'completed').length;
   const percent = statuses.length ? Math.round((completed / statuses.length) * 100) : 0;
   if (statuses.length > 0 && completed === statuses.length) return {status: 'completed', percent};
@@ -105,4 +111,57 @@ export function courseOfLesson(lessonId: string): CourseRecord | undefined {
   return db.courses.find(course =>
     course.modules.some(module => module.lessons.some(lesson => lesson.id === lessonId)),
   );
+}
+
+/* Group rules (learning mode, optional lessons) ---------------------------------------- */
+
+/** The group's rules for a course; free with every lesson required when never set. */
+export function settingsOf(groupId: string, courseId: string): CourseSettingsRecord {
+  return (
+    db.courseSettings.find(row => row.group_id === groupId && row.course_id === courseId) ?? {
+      group_id: groupId,
+      course_id: courseId,
+      learning_mode: 'free',
+      optional_lesson_ids: [],
+    }
+  );
+}
+
+/**
+ * The group whose rules apply to a learner's course: the requested one when it grants the
+ * course, else the first of the learner's groups that does.
+ */
+export function ruleGroupOf(
+  user: UserRecord,
+  courseId: string,
+  groupId?: string | null,
+): GroupRecord | undefined {
+  const groups = activeGroupIds(user.id)
+    .map(id => db.groups.find(group => group.id === id))
+    .filter((group): group is GroupRecord => Boolean(group))
+    .filter(group => db.assignments.some(a => a.group_id === group.id && a.course_id === courseId));
+  return groups.find(group => group.id === groupId) ?? groups[0];
+}
+
+/** Optional / locked flags of every lesson of a course for one learner under a group's rules. */
+export function lessonFlagsOf(
+  userId: string,
+  course: CourseRecord,
+  settings: CourseSettingsRecord,
+): Map<string, {is_optional: boolean; is_locked: boolean}> {
+  const optional = new Set(settings.optional_lesson_ids);
+  const flags = new Map<string, {is_optional: boolean; is_locked: boolean}>();
+  let isBlocked = false;
+  const modules = [...course.modules].sort((a, b) => a.order - b.order);
+  for (const module of modules) {
+    for (const lesson of [...module.lessons].sort((a, b) => a.order - b.order)) {
+      const isOptional = optional.has(lesson.id);
+      flags.set(lesson.id, {
+        is_optional: isOptional,
+        is_locked: settings.learning_mode === 'sequential' && !isOptional && isBlocked,
+      });
+      if (!isOptional && lessonStatusOf(userId, lesson.id) !== 'completed') isBlocked = true;
+    }
+  }
+  return flags;
 }
