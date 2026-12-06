@@ -37,7 +37,7 @@ export const endpoints = {
   scormCommit: (lessonId: Id) => `/lessons/${lessonId}/scorm/commit/`,
   scormTerminate: (lessonId: Id) => `/lessons/${lessonId}/scorm/terminate/`,
   lessonSurvey: (lessonId: Id) => `/lessons/${lessonId}/survey/`,
-  // Learner — certificates (not in the backend yet: mock only)
+  // Learner — certificates
   certificates: '/me/certificates/',
   certificateDownload: (certificateId: Id) => `/me/certificates/${certificateId}/download/`,
 
@@ -49,6 +49,11 @@ export const endpoints = {
   groupTopic: (groupId: Id, topicId: Id) => `/groups/${groupId}/topics/${topicId}/`,
   groupCourses: (groupId: Id) => `/groups/${groupId}/courses/`,
   groupCourse: (groupId: Id, courseId: Id) => `/groups/${groupId}/courses/${courseId}/`,
+  groupCourseSettings: (groupId: Id, courseId: Id) =>
+    `/groups/${groupId}/courses/${courseId}/settings/`,
+  groupCertificates: (groupId: Id) => `/groups/${groupId}/certificates/`,
+  groupCertificateDownload: (groupId: Id, certificateId: Id) =>
+    `/groups/${groupId}/certificates/${certificateId}/download/`,
   library: (groupId: Id) => `/groups/${groupId}/library/`,
   libraryUploadUrl: (groupId: Id) => `/groups/${groupId}/library/upload-url/`,
   libraryFile: (groupId: Id, fileId: Id) => `/groups/${groupId}/library/${fileId}/`,
@@ -58,13 +63,15 @@ export const endpoints = {
   // Group admin — learners of a group (always scoped by `group`)
   learners: '/learners/',
   learner: (userId: Id) => `/learners/${userId}/`,
+  learnerStaff: (userId: Id) => `/learners/${userId}/staff/`,
   learnerBlock: (userId: Id) => `/learners/${userId}/block/`,
   learnerUnblock: (userId: Id) => `/learners/${userId}/unblock/`,
   learnerResendInvitation: (userId: Id) => `/learners/${userId}/resend-invitation/`,
   learnersImport: '/learners/import/',
   learnersImportTemplate: '/learners/import-template/',
 
-  // Group admin — dashboard and reports (phase 3: proposed, docs/phase3-api-de-xuat.md §3)
+  // Group admin / course staff — course reports (shipped); dashboard and learner progress are
+  // not in the backend yet (mock only).
   dashboard: '/dashboard/',
   groupCourseReport: (groupId: Id, courseId: Id) =>
     `/groups/${groupId}/courses/${courseId}/report/`,

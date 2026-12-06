@@ -11,8 +11,11 @@ const MAX_RECOVERIES = 2;
  * The backend gives the playlist as an API path without a host (doc §7.4); the mock serves a
  * static file and gives its path as is.
  */
-export function resolvePlaylistUrl(playlistUrl: string): string {
-  return playlistUrl.startsWith('/api/') ? `${env.apiUrl}${playlistUrl}` : playlistUrl;
+export function resolvePlaylistUrl(playlistUrl: string, groupId?: string): string {
+  const url = playlistUrl.startsWith('/api/') ? `${env.apiUrl}${playlistUrl}` : playlistUrl;
+  if (!groupId || !playlistUrl.startsWith('/api/')) return url;
+  // The lock check of a sequential group needs to know which group's rules apply.
+  return `${url}${url.includes('?') ? '&' : '?'}group=${encodeURIComponent(groupId)}`;
 }
 
 /**

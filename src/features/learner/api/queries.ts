@@ -9,9 +9,13 @@ import {learnerApi} from './learnerApi';
 export const learnerKeys = {
   all: ['learner'] as const,
   courses: (params: CourseListParams) => [...learnerKeys.all, 'courses', params] as const,
-  course: (courseId: string) => [...learnerKeys.all, 'course', courseId] as const,
+  course: (courseId: string, group?: string) =>
+    [...learnerKeys.all, 'course', courseId, group ?? null] as const,
   learningPaths: () => [...learnerKeys.all, 'learning-paths'] as const,
-  lesson: (lessonId: string) => [...learnerKeys.all, 'lesson', lessonId] as const,
+  lesson: (lessonId: string, group?: string) =>
+    [...learnerKeys.all, 'lesson', lessonId, group ?? null] as const,
+  /** Every cached copy of one lesson, whatever the group. */
+  lessonAny: (lessonId: string) => [...learnerKeys.all, 'lesson', lessonId] as const,
   certificates: () => [...learnerKeys.all, 'certificates'] as const,
 };
 
@@ -29,10 +33,10 @@ export function useCourses(params: CourseListParams = {}) {
   });
 }
 
-export function useCourse(courseId: string) {
+export function useCourse(courseId: string, group?: string) {
   return useQuery({
-    queryKey: learnerKeys.course(courseId),
-    queryFn: () => learnerApi.getCourse(courseId),
+    queryKey: learnerKeys.course(courseId, group),
+    queryFn: () => learnerApi.getCourse(courseId, group),
   });
 }
 
@@ -40,17 +44,19 @@ export function useLearningPaths() {
   return useQuery({queryKey: learnerKeys.learningPaths(), queryFn: learnerApi.listLearningPaths});
 }
 
-export function useLesson(lessonId: string) {
+export function useLesson(lessonId: string, group?: string) {
   return useQuery({
-    queryKey: learnerKeys.lesson(lessonId),
-    queryFn: () => learnerApi.getLesson(lessonId),
+    queryKey: learnerKeys.lesson(lessonId, group),
+    queryFn: () => learnerApi.getLesson(lessonId, group),
+    // A locked lesson stays locked until another one is completed: no retries.
+    retry: (count, error) => !hasErrorCode(error, 'lesson_locked') && count < 3,
   });
 }
 
-export function useScormLaunch(lessonId: string, isEnabled: boolean) {
+export function useScormLaunch(lessonId: string, group: string | undefined, isEnabled: boolean) {
   return useQuery({
     queryKey: scormLaunchKey(lessonId),
-    queryFn: () => learnerApi.launchScorm(lessonId),
+    queryFn: () => learnerApi.launchScorm(lessonId, group),
     enabled: isEnabled,
     gcTime: 0,
     staleTime: Infinity,
@@ -68,9 +74,9 @@ export function useApplyLessonProgress() {
   const queryClient = useQueryClient();
   return useCallback(
     (lessonId: string, progress: {status: LearningStatus; percent?: number}) => {
-      const key = learnerKeys.lesson(lessonId);
-      const previous = queryClient.getQueryData<LessonDetail>(key)?.status;
-      queryClient.setQueryData<LessonDetail>(key, lesson => {
+      const key = learnerKeys.lessonAny(lessonId);
+      const previous = queryClient.getQueriesData<LessonDetail>({queryKey: key})[0]?.[1]?.status;
+      queryClient.setQueriesData<LessonDetail>({queryKey: key}, lesson => {
         if (!lesson) return lesson;
         const {percent} = progress;
         return {
@@ -100,14 +106,17 @@ export function useRefreshLearnerProgress() {
 }
 
 /** Sends the survey; the saved answers show at once and progress elsewhere refreshes. */
-export function useSubmitSurvey(lessonId: string) {
+export function useSubmitSurvey(lessonId: string, group?: string) {
   const queryClient = useQueryClient();
   const apply = useApplyLessonProgress();
   return useMutation({
-    mutationFn: (answers: LessonSurveyAnswer[]) => learnerApi.submitSurvey(lessonId, answers),
+    mutationFn: (answers: LessonSurveyAnswer[]) =>
+      learnerApi.submitSurvey(lessonId, answers, group),
     onSuccess: ({submitted_at, answers}) => {
-      queryClient.setQueryData<LessonDetail>(learnerKeys.lesson(lessonId), lesson =>
-        lesson?.survey ? {...lesson, survey: {...lesson.survey, submitted_at, answers}} : lesson,
+      queryClient.setQueriesData<LessonDetail>(
+        {queryKey: learnerKeys.lessonAny(lessonId)},
+        lesson =>
+          lesson?.survey ? {...lesson, survey: {...lesson.survey, submitted_at, answers}} : lesson,
       );
       // Submitting completes the lesson (doc §7.8).
       apply(lessonId, {status: 'completed'});
@@ -115,7 +124,7 @@ export function useSubmitSurvey(lessonId: string) {
     // Already sent (409): show the read-only answers.
     onError: error => {
       if (hasErrorCode(error, 'survey_already_submitted')) {
-        void queryClient.invalidateQueries({queryKey: learnerKeys.lesson(lessonId)});
+        void queryClient.invalidateQueries({queryKey: learnerKeys.lessonAny(lessonId)});
       }
     },
   });

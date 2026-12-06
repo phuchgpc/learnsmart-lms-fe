@@ -49,14 +49,27 @@ export function SurveyLessonContent({lesson, isPending, error, onRetry}: SurveyL
   return lesson.survey.submitted_at ? (
     <SurveySummary survey={lesson.survey} submittedAt={lesson.survey.submitted_at} />
   ) : (
-    <SurveyForm key={lesson.id} lessonId={lesson.id} survey={lesson.survey} />
+    <SurveyForm
+      key={lesson.id}
+      lessonId={lesson.id}
+      groupId={lesson.group_id}
+      survey={lesson.survey}
+    />
   );
 }
 
-function SurveyForm({lessonId, survey}: {lessonId: string; survey: LessonSurvey}) {
+function SurveyForm({
+  lessonId,
+  groupId,
+  survey,
+}: {
+  lessonId: string;
+  groupId?: string;
+  survey: LessonSurvey;
+}) {
   const copy = content.learner.survey;
   const {questions} = survey;
-  const submitSurvey = useSubmitSurvey(lessonId);
+  const submitSurvey = useSubmitSurvey(lessonId, groupId);
 
   const resolver = useMemo(
     () => zodResolver(surveySchema(questions, copy.validation)) as Resolver<SurveyValues>,

@@ -21,9 +21,14 @@ export function flattenLessons(course: CourseDetail): OutlineLesson[] {
   );
 }
 
-/** Where to (re)start: the lesson in progress, else the first unfinished, else the first. */
+const isOpen = (lesson: LessonSummary) => !lesson.is_locked;
+
+/**
+ * Where to (re)start: the open lesson in progress, else the first open unfinished one, else
+ * the first open one. Locked lessons (sequential group) are never offered.
+ */
 export function nextLesson(course: CourseDetail): OutlineLesson | undefined {
-  const lessons = flattenLessons(course);
+  const lessons = flattenLessons(course).filter(isOpen);
   return (
     lessons.find(lesson => lesson.status === 'in_progress') ??
     lessons.find(lesson => lesson.status !== 'completed') ??
@@ -31,26 +36,44 @@ export function nextLesson(course: CourseDetail): OutlineLesson | undefined {
   );
 }
 
+/** Previous / next lesson to open: locked lessons are skipped. */
 export function lessonNeighbours(course: CourseDetail, lessonId: string) {
   const lessons = flattenLessons(course);
   const index = lessons.findIndex(lesson => lesson.id === lessonId);
   return {
     current: lessons[index],
-    previous: index > 0 ? lessons[index - 1] : undefined,
-    next: index >= 0 ? lessons[index + 1] : undefined,
+    previous: index > 0 ? lessons.slice(0, index).findLast(isOpen) : undefined,
+    next: index >= 0 ? lessons.slice(index + 1).find(isOpen) : undefined,
+  };
+}
+
+/** Required lessons first: optional ones do not count toward completion. */
+export function moduleCounts(lessons: readonly LessonSummary[]) {
+  const required = lessons.filter(lesson => !lesson.is_optional);
+  return {
+    required: required.length,
+    requiredDone: required.filter(lesson => lesson.status === 'completed').length,
+    optional: lessons.length - required.length,
   };
 }
 
 export interface CourseCounts {
   modules: number;
+  /** Every lesson, optional ones included. */
   lessons: number;
+  /** Completed lessons, optional ones included. */
   completed: number;
+  /** Lessons that count toward the course percent and the certificate. */
+  required: number;
+  requiredCompleted: number;
+  optional: number;
   byKind: Record<LessonKind, number>;
 }
 
 export function countLessons(course: CourseDetail): CourseCounts {
   const lessons = flattenLessons(course);
   const byKind: Record<LessonKind, number> = {video: 0, scorm: 0, survey: 0};
+  const required = moduleCounts(lessons);
   lessons.forEach(lesson => {
     byKind[lesson.kind] += 1;
   });
@@ -58,6 +81,9 @@ export function countLessons(course: CourseDetail): CourseCounts {
     modules: course.modules.length,
     lessons: lessons.length,
     completed: lessons.filter(lesson => lesson.status === 'completed').length,
+    required: required.required,
+    requiredCompleted: required.requiredDone,
+    optional: required.optional,
     byKind,
   };
 }

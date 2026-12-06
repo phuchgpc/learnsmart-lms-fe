@@ -38,6 +38,7 @@ export function toLearner(group: GroupRecord, member: MembershipRecord): GroupLe
     full_name: user.full_name,
     status: user.password === null ? 'pending' : member.blocked ? 'blocked' : 'active',
     is_group_admin: group.admin_id === user.id,
+    is_staff: Boolean(member.is_staff),
     last_login: user.last_login,
     joined_at: member.joined_at,
   };
@@ -290,6 +291,34 @@ export const learnerManagementHandlers = [
         return noContent();
       }),
     ),
+  ),
+
+  http.post(
+    apiPath(endpoints.learnerStaff(':userId')),
+    withUser<{userId: string}>(async ({request, params, user}) => {
+      const {group: groupId} = await readJson<{group: string}>(request);
+      const target = resolveTarget(groupId, params.userId, user, {protectAdmin: true});
+      if (target.error) return target.error;
+      if (target.member.blocked) {
+        return apiError(400, 'cannot_be_staff', 'Học viên đang bị khoá, không thể làm nhân sự.');
+      }
+      target.member.is_staff = true;
+      commit();
+      return HttpResponse.json(toLearner(target.group, target.member));
+    }),
+  ),
+
+  http.delete(
+    apiPath(endpoints.learnerStaff(':userId')),
+    withUser<{userId: string}>(({request, params, user}) => {
+      const target = resolveTarget(queryParams(request).get('group'), params.userId, user, {
+        protectAdmin: true,
+      });
+      if (target.error) return target.error;
+      target.member.is_staff = false;
+      commit();
+      return HttpResponse.json(toLearner(target.group, target.member));
+    }),
   ),
 
   http.post(

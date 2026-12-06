@@ -1,11 +1,13 @@
+import {Badge} from '@astryxdesign/core/Badge';
 import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {Maximize} from 'lucide-react';
-import {useParams} from 'react-router';
+import {Button} from '@astryxdesign/core/Button';
+import {Lock, Maximize} from 'lucide-react';
+import {useParams, useSearchParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
@@ -17,6 +19,7 @@ import {
   NotFoundState,
   PageFrame,
   ProgressMeter,
+  StateMessage,
   StatusBadge,
 } from '@/shared/components';
 import {useFullscreen} from '@/shared/hooks/useFullscreen';
@@ -29,7 +32,7 @@ import {LessonPager} from '../components/LessonPager';
 import {PlayerFrame} from '../components/LessonPlayer';
 import {SurveyLessonContent} from '../components/SurveyLesson';
 import {useCompletionNotice} from '../hooks/useCompletionNotice';
-import {lessonNeighbours} from '../model/progress';
+import {lessonNeighbours, nextLesson} from '../model/progress';
 
 /**
  * B4 — lesson page: course table of contents + the lesson: a player that fills the rest of the
@@ -39,8 +42,10 @@ import {lessonNeighbours} from '../model/progress';
 export default function LessonPage() {
   const {courseId = '', lessonId = ''} = useParams();
   const copy = content.learner;
-  const {data: course, isPending, error, refetch} = useCourse(courseId);
-  const lessonQuery = useLesson(lessonId);
+  const [searchParams] = useSearchParams();
+  const group = searchParams.get('group') ?? undefined;
+  const {data: course, isPending, error, refetch} = useCourse(courseId, group);
+  const lessonQuery = useLesson(lessonId, group);
   const lessonStatus = lessonQuery.data?.status;
   useCompletionNotice(lessonId, lessonStatus, copy.lesson.completedToast);
   useCompletionNotice(courseId, course?.status, copy.lesson.courseCompletedToast);
@@ -83,8 +88,11 @@ export default function LessonPage() {
     );
   }
 
-  const lessonHref = (lesson: {id: string}) => paths.lesson(course.id, lesson.id);
+  const lessonHref = (lesson: {id: string}) => paths.lesson(course.id, lesson.id, course.group_id);
   const isSurvey = current.kind === 'survey';
+  // 403 `lesson_locked`: an earlier required lesson is not completed (sequential group).
+  const isLocked = hasErrorCode(lessonQuery.error, 'lesson_locked') || current.is_locked;
+  const openLesson = nextLesson(course);
 
   return (
     <LearningLayout
@@ -118,6 +126,7 @@ export default function LessonPage() {
               </Text>
             </HStack>
             <StatusBadge status={lessonStatus ?? current.status} />
+            {current.is_optional && <Badge variant="neutral" label={copy.lesson.optionalBadge} />}
           </HStack>
           <Heading level={1} weight="bold" textWrap="balance">
             {current.title}
@@ -143,7 +152,26 @@ export default function LessonPage() {
         </HStack>
       }
     >
-      {isSurvey ? (
+      {isLocked ? (
+        <StateMessage
+          icon={Lock}
+          headingLevel={2}
+          title={copy.lesson.locked.title}
+          description={copy.lesson.locked.description}
+          actions={
+            <>
+              {openLesson && openLesson.id !== current.id && (
+                <Button
+                  variant="primary"
+                  href={lessonHref(openLesson)}
+                  label={copy.lesson.locked.openNext}
+                />
+              )}
+              <Button variant="secondary" href={courseHref} label={copy.lesson.backToCourse} />
+            </>
+          }
+        />
+      ) : isSurvey ? (
         <SurveyLessonContent
           lesson={lessonQuery.data}
           isPending={lessonQuery.isPending}

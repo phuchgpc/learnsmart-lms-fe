@@ -29,8 +29,9 @@ export function VideoLessonPlayer({lesson}: VideoLessonPlayerProps) {
   return (
     <HlsVideo
       lessonId={lesson.id}
+      groupId={lesson.group_id}
       title={lesson.title}
-      src={resolvePlaylistUrl(video.playlist_url)}
+      src={resolvePlaylistUrl(video.playlist_url, lesson.group_id)}
       resumeAt={video.resume_position_seconds}
     />
   );
@@ -38,15 +39,16 @@ export function VideoLessonPlayer({lesson}: VideoLessonPlayerProps) {
 
 interface HlsVideoProps {
   lessonId: string;
+  groupId: string;
   title: string;
   src: string;
   resumeAt: number;
 }
 
-function HlsVideo({lessonId, title, src, resumeAt}: HlsVideoProps) {
+function HlsVideo({lessonId, groupId, title, src, resumeAt}: HlsVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const {failure, retry} = useHlsSource(videoRef, src);
-  useVideoProgress(videoRef, {lessonId, resumeAt});
+  useVideoProgress(videoRef, {lessonId, groupId, resumeAt});
 
   const failed = failure && FAILURE_COPY[failure];
   // The <video> stays mounted on failure (hidden): tracking listens to this one element.

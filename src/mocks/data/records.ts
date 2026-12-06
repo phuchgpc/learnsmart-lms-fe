@@ -1,6 +1,5 @@
 /** In-memory records of the mock backend (server-side shapes, not API responses). */
 import type {ScormPackageState, VideoAssetState} from '@/features/admin-catalog/model/types';
-import type {CertificateFields, PageOrientation} from '@/features/admin-certificates/model/types';
 import type {LessonKind, SurveyAnswer, SurveyQuestion} from '@/features/learner/model/types';
 import type {ScormVersion} from '@/lib/scorm/runtime';
 import type {LearningStatus} from '@/shared/model/learningStatus';
@@ -38,6 +37,16 @@ export interface MembershipRecord {
   user_id: string;
   blocked: boolean;
   joined_at: string;
+  /** Course staff of the group: settings and reports only. */
+  is_staff?: boolean;
+}
+
+/** A group's rules for one of its courses (absent = free, every lesson required). */
+export interface CourseSettingsRecord {
+  group_id: string;
+  course_id: string;
+  learning_mode: 'free' | 'sequential';
+  optional_lesson_ids: string[];
 }
 
 export interface TopicRecord {
@@ -172,17 +181,6 @@ export interface CertificateRecord {
   issued_at: string;
 }
 
-/** A course's own certificate template (none = the default template). */
-export interface CertificateTemplateRecord {
-  course_id: string;
-  /** Mock: a downscaled JPEG data URL, so it survives a reload. */
-  background_url: string;
-  orientation: PageOrientation;
-  fields: CertificateFields;
-  updated_at: string;
-  updated_by: string;
-}
-
 export interface LibraryRecord {
   id: string;
   group_id: string;
@@ -231,8 +229,8 @@ export interface MockDatabase {
   scormAttempts: ScormAttemptRecord[];
   surveyResponses: SurveyResponseRecord[];
   certificates: CertificateRecord[];
-  certificateTemplates: CertificateTemplateRecord[];
   library: LibraryRecord[];
+  courseSettings: CourseSettingsRecord[];
   staff: StaffRecord[];
   courseAdmins: CourseAdminRecord[];
   emailLinks: EmailLinkRecord[];

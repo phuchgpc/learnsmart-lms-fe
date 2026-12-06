@@ -7,7 +7,7 @@ import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {primaryRole, useAuth} from '@/features/auth';
 import {BrandMark, UserMenu} from '@/shared/components';
-import {useAdministeredGroups} from '@/features/admin-groups';
+import {useManagedGroups} from '@/features/admin-groups';
 import {adminNavCatalog, adminNavGroups, adminNavOverview} from '@/shared/config/nav.admin';
 import {useNavSections} from '@/shared/hooks/useNav';
 import {useStoredFlag} from '@/shared/hooks/useStoredFlag';
@@ -21,7 +21,7 @@ import {useAccountMenu} from './useAccountMenu';
 export function AdminLayout() {
   const {user} = useAuth();
   const role = user && primaryRole(user);
-  const adminGroups = useAdministeredGroups();
+  const adminGroups = useManagedGroups();
   const navConfig = useMemo(
     () => [adminNavOverview, adminNavGroups(adminGroups), ...adminNavCatalog],
     [adminGroups],

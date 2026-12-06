@@ -1,3 +1,4 @@
+import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Item} from '@astryxdesign/core/Item';
@@ -27,9 +28,19 @@ export function CertificateList({certificates, onDownload, pendingId}: Certifica
           as="li"
           startContent={<IconTile icon={Award} size="lg" />}
           label={certificate.course_title}
-          description={copy.issuedOn(formatDate(certificate.issued_at))}
+          description={
+            certificate.status === 'pending'
+              ? copy.pendingHint
+              : copy.completedOn(formatDate(certificate.completed_on))
+          }
           endContent={
-            <HStack gap={2} wrap="wrap" hAlign="end">
+            <HStack gap={2} wrap="wrap" hAlign="end" vAlign="center">
+              {certificate.status !== 'ready' && (
+                <Badge
+                  variant={certificate.status === 'failed' ? 'error' : 'neutral'}
+                  label={copy.status[certificate.status]}
+                />
+              )}
               <Button
                 variant="ghost"
                 label={copy.openCourse}
@@ -40,6 +51,7 @@ export function CertificateList({certificates, onDownload, pendingId}: Certifica
                 label={copy.download}
                 aria-label={copy.downloadFor(certificate.course_title)}
                 icon={<AppIcon icon={Download} />}
+                isDisabled={certificate.status !== 'ready'}
                 isLoading={pendingId === certificate.id}
                 onClick={() => onDownload(certificate)}
               />

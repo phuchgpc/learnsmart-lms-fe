@@ -48,7 +48,26 @@ export const learner = {
     },
     outline: 'Nội dung khoá học',
     downloadCertificate: 'Tải chứng chỉ',
-    moduleProgress: (done: number, total: number) => `${done}/${total} bài`,
+    moduleProgress: (done: number, total: number, optional = 0) =>
+      total === 0
+        ? `${optional} bài tùy chọn`
+        : `${done}/${total} bài${optional ? ` · ${optional} tùy chọn` : ''}`,
+    learningMode: {
+      free: 'Học tự do',
+      sequential: 'Học tuần tự',
+    },
+    learningModeHint: {
+      free: 'Bạn có thể học các bài theo thứ tự tuỳ ý.',
+      sequential: 'Hoàn thành các bài bắt buộc phía trước để mở bài tiếp theo.',
+    },
+    optionalBadge: 'Tùy chọn',
+    optionalHint: 'Bài tùy chọn không tính vào tiến độ và chứng chỉ.',
+    lockedHint: 'Hoàn thành các bài bắt buộc phía trước để mở bài này',
+    lockedLabel: (title: string) => `${title} (đang khoá)`,
+    groupSelectorLabel: 'Nhóm áp dụng',
+    groupSelectorHint: 'Bạn thuộc nhiều nhóm; quy tắc học của mỗi nhóm có thể khác nhau.',
+    certificatePending: 'Đang tạo chứng chỉ…',
+    certificateFailed: 'Chứng chỉ chưa tạo được',
     notFound: {
       title: 'Không tìm thấy khoá học',
       description: 'Khoá học không tồn tại hoặc chưa được giao cho bạn.',
@@ -110,6 +129,12 @@ export const learner = {
       title: 'Không tìm thấy bài học',
       description: 'Bài học không tồn tại trong khoá học này.',
     },
+    locked: {
+      title: 'Bài học chưa mở',
+      description: 'Hoàn thành các bài bắt buộc phía trước để mở bài này.',
+      openNext: 'Đến bài đang mở',
+    },
+    optionalBadge: 'Tùy chọn',
   },
   survey: {
     question: (index: number, total: number) => `Câu ${index}/${total}`,
@@ -132,6 +157,14 @@ export const learner = {
     description: 'Chứng chỉ được cấp khi bạn hoàn thành toàn bộ bài học của khoá.',
     listLabel: 'Danh sách chứng chỉ',
     issuedOn: (date: string) => `Cấp ngày ${date}`,
+    completedOn: (date: string) => `Hoàn thành ngày ${date}`,
+    status: {
+      pending: 'Đang tạo',
+      ready: 'Sẵn sàng',
+      failed: 'Chưa tạo được',
+    },
+    pendingHint: 'Chứng chỉ đang được tạo, vui lòng quay lại sau ít phút.',
+    notReady: 'Chứng chỉ chưa sẵn sàng. Vui lòng thử lại sau ít phút.',
     download: 'Tải PDF',
     downloadFor: (title: string) => `Tải chứng chỉ ${title}`,
     openCourse: 'Xem khoá học',

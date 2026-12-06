@@ -1,13 +1,4 @@
-import {
-  Award,
-  BookOpen,
-  LayoutDashboard,
-  LayoutGrid,
-  Library,
-  Route,
-  ShieldCheck,
-  UsersRound,
-} from 'lucide-react';
+import {BookOpen, LayoutDashboard, LayoutGrid, Library, Route, UsersRound} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import type {NavSectionConfig} from './navTypes';
@@ -32,13 +23,13 @@ export const adminNavOverview: NavSectionConfig = {
       label: copy.allGroups,
       to: paths.admin.groups,
       icon: LayoutGrid,
-      requires: 'groups.manage',
+      requires: 'courses.manage',
       match: 'exact',
     },
   ],
 };
 
-/** One item per group the user administers; stays selected on the group's tabs. */
+/** One item per group the user administers or is course staff of; stays selected on the group's tabs. */
 export function adminNavGroups(groups: readonly {id: string; name: string}[]): NavSectionConfig {
   return {
     key: 'groups',
@@ -48,7 +39,7 @@ export function adminNavGroups(groups: readonly {id: string; name: string}[]): N
       label: group.name,
       to: paths.admin.group(group.id),
       icon: UsersRound,
-      requires: 'groups.manage',
+      requires: 'courses.manage',
     })),
   };
 }
@@ -79,26 +70,6 @@ export const adminNavCatalog: NavSectionConfig[] = [
         to: paths.admin.resources,
         icon: Library,
         requires: 'content.upload',
-      },
-      {
-        key: 'certificates',
-        label: copy.certificates,
-        to: paths.admin.certificates,
-        icon: Award,
-        requires: 'certificates.manage',
-      },
-    ],
-  },
-  {
-    key: 'system',
-    title: copy.sections.system,
-    items: [
-      {
-        key: 'staff',
-        label: copy.staff,
-        to: paths.admin.staff,
-        icon: ShieldCheck,
-        requires: 'staff.manage',
       },
     ],
   },

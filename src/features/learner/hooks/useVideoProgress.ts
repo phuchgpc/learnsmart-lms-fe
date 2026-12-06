@@ -16,7 +16,7 @@ const tenth = (value: number) => Math.round(value * 10) / 10;
  */
 export function useVideoProgress(
   videoRef: RefObject<HTMLVideoElement | null>,
-  {lessonId, resumeAt}: {lessonId: string; resumeAt: number},
+  {lessonId, groupId, resumeAt}: {lessonId: string; groupId?: string; resumeAt: number},
 ) {
   const apply = useApplyLessonProgress();
   // Resume applies to the first load only, whatever the cache says later.
@@ -37,7 +37,7 @@ export function useVideoProgress(
       if (position === reportedPosition) return;
       reportedPosition = position;
       learnerApi
-        .reportVideoProgress(lessonId, {position_seconds: position}, {keepalive})
+        .reportVideoProgress(lessonId, {position_seconds: position}, {keepalive, group: groupId})
         .then(progress => apply(lessonId, progress))
         .catch(() => {
           reportedPosition = -1; // sent again with the next report
@@ -86,5 +86,5 @@ export function useVideoProgress(
       stopHeartbeat();
       report(true);
     };
-  }, [videoRef, lessonId, apply]);
+  }, [videoRef, lessonId, groupId, apply]);
 }

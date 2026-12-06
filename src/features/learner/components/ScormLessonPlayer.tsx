@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef} from 'react';
-import {CircleAlert} from 'lucide-react';
+import {CircleAlert, Lock} from 'lucide-react';
 import {content} from '@/content/vi';
+import {hasErrorCode} from '@/lib/api/errors';
 import {ScormRuntime, type Scorm12Api, type Scorm2004Api} from '@/lib/scorm/runtime';
 import {learnerApi} from '../api/learnerApi';
 import {useRefreshLearnerProgress, useScormLaunch} from '../api/queries';
@@ -38,6 +39,7 @@ const SANDBOX = [
 
 export interface ScormLessonPlayerProps {
   lessonId: string;
+  groupId?: string;
   title: string;
 }
 
@@ -46,9 +48,9 @@ export interface ScormLessonPlayerProps {
  * the returned `cmi`, mounts `window.API` / `window.API_1484_11`, then loads the package.
  * Commits go to `scorm/commit/`, the last one to `scorm/terminate/`.
  */
-export function ScormLessonPlayer({lessonId, title}: ScormLessonPlayerProps) {
+export function ScormLessonPlayer({lessonId, groupId, title}: ScormLessonPlayerProps) {
   const copy = content.learner.lesson.player;
-  const launch = useScormLaunch(lessonId, true);
+  const launch = useScormLaunch(lessonId, groupId, true);
   const refresh = useRefreshLearnerProgress();
   const timer = useRef<number | undefined>(undefined);
   const data = launch.data;
@@ -65,6 +67,7 @@ export function ScormLessonPlayer({lessonId, title}: ScormLessonPlayerProps) {
         learnerApi.commitScorm(lessonId, payload.cmi, {
           isFinal: payload.is_final,
           keepalive: keepalive && JSON.stringify(payload.cmi).length <= KEEPALIVE_MAX_BYTES,
+          group: groupId,
         }),
       onCommit: ({ok}) => {
         if (!ok) return;
@@ -90,10 +93,14 @@ export function ScormLessonPlayer({lessonId, title}: ScormLessonPlayerProps) {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(refresh, REFRESH_DELAY_MS);
     };
-  }, [data, lessonId, refresh]);
+  }, [data, lessonId, groupId, refresh]);
 
   if (launch.isPending) return <PlayerLoading />;
   if (launch.isError) {
+    if (hasErrorCode(launch.error, 'lesson_locked')) {
+      const locked = content.learner.lesson.locked;
+      return <PlayerMessage icon={Lock} title={locked.title} description={locked.description} />;
+    }
     return (
       <PlayerMessage
         icon={CircleAlert}

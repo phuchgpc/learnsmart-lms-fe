@@ -8,7 +8,10 @@ import {
   certificateOf,
   courseProgressOf,
   isLearner,
+  lessonFlagsOf,
   lessonStatusOf,
+  ruleGroupOf,
+  settingsOf,
   visibleCourses,
 } from '../lib/learning';
 import {withUser} from '../lib/session';
@@ -25,11 +28,19 @@ function toSummary(user: UserRecord, course: CourseRecord): CourseSummary {
   };
 }
 
-function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
+function toDetail(user: UserRecord, course: CourseRecord, groupId: string | null): CourseDetail {
   const certificate = certificateOf(user.id, course.id);
+  const group = ruleGroupOf(user, course.id, groupId);
+  const settings = settingsOf(group?.id ?? '', course.id);
+  const flags = lessonFlagsOf(user.id, course, settings);
   return {
     ...toSummary(user, course),
-    certificate: certificate ? {id: certificate.id, issued_at: certificate.issued_at} : null,
+    ...courseProgressOf(user.id, course, new Set(settings.optional_lesson_ids)),
+    group_id: group?.id ?? '',
+    learning_mode: settings.learning_mode,
+    certificate: certificate
+      ? {id: certificate.id, issued_at: certificate.issued_at, status: 'ready'}
+      : null,
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,
@@ -40,6 +51,8 @@ function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
         kind: lesson.kind,
         order: lesson.order,
         status: lessonStatusOf(user.id, lesson.id),
+        is_optional: flags.get(lesson.id)?.is_optional ?? false,
+        is_locked: flags.get(lesson.id)?.is_locked ?? false,
       })),
     })),
   };
@@ -61,11 +74,14 @@ export const courseHandlers = [
 
   http.get(
     apiPath(endpoints.course(':courseId')),
-    withUser<{courseId: string}>(({params, user}) => {
+    withUser<{courseId: string}>(({request, params, user}) => {
       if (!isLearner(user)) return permissionDenied();
-      const course = visibleCourses(user).find(candidate => candidate.id === params.courseId);
+      const groupId = queryParams(request).get('group');
+      const course = visibleCourses(user, groupId).find(
+        candidate => candidate.id === params.courseId,
+      );
       if (!course) return apiError(404, 'course_not_found', 'Không tìm thấy khoá học.');
-      return HttpResponse.json(toDetail(user, course));
+      return HttpResponse.json(toDetail(user, course, groupId));
     }),
   ),
 

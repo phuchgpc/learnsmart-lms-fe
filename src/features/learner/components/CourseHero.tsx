@@ -4,7 +4,15 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {ArrowRight, Award, BookOpen, Layers, type LucideIcon} from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  BookOpen,
+  Layers,
+  ListOrdered,
+  Shuffle,
+  type LucideIcon,
+} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon, CoverImage, ProgressMeter, StatusBadge} from '@/shared/components';
 import {LESSON_KIND_ORDER, LESSON_KINDS} from '../config/lessonKinds';
@@ -15,7 +23,7 @@ export interface CourseHeroProps {
   course: CourseDetail;
   /** Where the main button goes (next lesson to study); none when the course is empty. */
   startHref?: string;
-  /** Shown once the course has a certificate. */
+  /** Shown once the course has a certificate (disabled while it is being generated). */
   onDownloadCertificate?: () => void;
   isDownloadingCertificate?: boolean;
 }
@@ -32,6 +40,10 @@ export function CourseHero({
   const facts: {icon: LucideIcon; text: string}[] = [
     {icon: Layers, text: copy.modules(counts.modules)},
     {icon: BookOpen, text: copy.lessons(counts.lessons)},
+    {
+      icon: course.learning_mode === 'sequential' ? ListOrdered : Shuffle,
+      text: copy.learningMode[course.learning_mode],
+    },
     ...LESSON_KIND_ORDER.filter(kind => counts.byKind[kind] > 0).map(kind => ({
       icon: LESSON_KINDS[kind].icon,
       text: copy.kindCount(counts.byKind[kind], LESSON_KINDS[kind].label),
@@ -74,8 +86,15 @@ export function CourseHero({
               <Button
                 variant="secondary"
                 size="lg"
-                label={copy.downloadCertificate}
+                label={
+                  course.certificate.status === 'pending'
+                    ? copy.certificatePending
+                    : course.certificate.status === 'failed'
+                      ? copy.certificateFailed
+                      : copy.downloadCertificate
+                }
                 icon={<AppIcon icon={Award} />}
+                isDisabled={course.certificate.status !== 'ready'}
                 isLoading={isDownloadingCertificate}
                 onClick={onDownloadCertificate}
               />

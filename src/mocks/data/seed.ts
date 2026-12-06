@@ -713,7 +713,6 @@ export function createSeed(): MockDatabase {
       },
       ...generated.certificates,
     ],
-    certificateTemplates: [],
     library: [
       file(
         'f-1',
@@ -774,6 +773,7 @@ export function createSeed(): MockDatabase {
       {user_id: 'u-huy', course_id: 'c-cx-journey'},
       {user_id: 'u-ha', course_id: 'c-cx-standards'},
     ],
+    courseSettings: [],
     emailLinks: [],
   };
 }

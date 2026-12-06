@@ -24,13 +24,24 @@ import type {
 } from '../data/records';
 import {commit, db} from '../db';
 import {scormPackageOf, videoOf} from '../lib/assets';
-import {apiError, apiPath, nowIso, permissionDenied, readJson, validationError} from '../lib/http';
+import {
+  apiError,
+  apiPath,
+  nowIso,
+  permissionDenied,
+  queryParams,
+  readJson,
+  validationError,
+} from '../lib/http';
 import {
   courseOfLesson,
   ensureLessonProgress,
   findVisibleLesson,
   isLearner,
+  lessonFlagsOf,
   lessonProgressOf,
+  ruleGroupOf,
+  settingsOf,
   syncCertificate,
   touchProgress,
 } from '../lib/learning';
@@ -89,6 +100,8 @@ function surveyPart(userId: string, lesson: LessonRecord): LessonSurvey | null {
 
 function toDetail(
   userId: string,
+  groupId: string,
+  isOptional: boolean,
   course: {
     id: string;
     title: string;
@@ -106,6 +119,8 @@ function toDetail(
     kind: lesson.kind,
     order: lesson.order,
     status: record?.status ?? 'not_started',
+    is_optional: isOptional,
+    group_id: groupId,
     module: {id: module?.id ?? '', title: module?.title ?? ''},
     course: {id: course.id, title: course.title},
     video: video
@@ -195,11 +210,26 @@ async function applyCommit({
 export const lessonHandlers = [
   http.get(
     apiPath(endpoints.lesson(':lessonId')),
-    withUser<{lessonId: string}>(({params, user}) => {
+    withUser<{lessonId: string}>(({request, params, user}) => {
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
-      return HttpResponse.json(toDetail(user.id, found.course, found.lesson));
+      const group = ruleGroupOf(user, found.course.id, queryParams(request).get('group'));
+      const flags = lessonFlagsOf(
+        user.id,
+        found.course,
+        settingsOf(group?.id ?? '', found.course.id),
+      ).get(found.lesson.id);
+      if (flags?.is_locked) {
+        return apiError(
+          403,
+          'lesson_locked',
+          'Hoàn thành các bài bắt buộc phía trước để mở bài này.',
+        );
+      }
+      return HttpResponse.json(
+        toDetail(user.id, group?.id ?? '', flags?.is_optional ?? false, found.course, found.lesson),
+      );
     }),
   ),
 

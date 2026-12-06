@@ -2,7 +2,7 @@ import {HttpResponse, http} from 'msw';
 import type {MeDto} from '@/features/auth/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {UserRecord} from '../data/records';
-import {commit, db, findUserByEmail, rolesOf} from '../db';
+import {commit, db, findUserByEmail, isStaffOf, rolesOf} from '../db';
 import {checkLink, consumeLink, issueLink} from '../lib/emailLinks';
 import {
   apiError,
@@ -28,6 +28,9 @@ function toMe(user: UserRecord): MeDto {
     roles: rolesOf(user),
     admin_groups: db.groups
       .filter(group => group.admin_id === user.id)
+      .map(({id, name}) => ({id, name})),
+    staff_groups: db.groups
+      .filter(group => isStaffOf(group, user.id) && group.admin_id !== user.id)
       .map(({id, name}) => ({id, name})),
     is_staff: user.is_staff,
     created_at: user.created_at,

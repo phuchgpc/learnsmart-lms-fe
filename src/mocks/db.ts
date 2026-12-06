@@ -8,7 +8,7 @@ import type {GroupRecord, MockDatabase, UserRecord} from './data/records';
  * restores the seed.
  */
 /** Bump when the seed changes so open tabs drop stale saved data. */
-const STORAGE_KEY = 'learnsmart.mock-db.v10';
+const STORAGE_KEY = 'learnsmart.mock-db.v11';
 
 function storage(): Storage | null {
   try {
@@ -72,6 +72,12 @@ export function membership(groupId: string, userId: string) {
 
 export function isGroupAdminOf(group: GroupRecord, userId: string): boolean {
   return group.admin_id === userId;
+}
+
+/** Course staff of the group (an active member flagged by the group admin). */
+export function isStaffOf(group: GroupRecord, userId: string): boolean {
+  const m = membership(group.id, userId);
+  return Boolean(m?.is_staff && !m.blocked);
 }
 
 /** Admin of the group or an active (not blocked) member. */

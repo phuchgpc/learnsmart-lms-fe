@@ -2,7 +2,7 @@ import {HttpResponse, http} from 'msw';
 import {GROUP_COVER_RULES, type Group, type GroupCourse} from '@/features/admin-groups/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {GroupRecord, UserRecord} from '../data/records';
-import {canSeeGroup, commit, db, isGroupAdminOf, newId, seatsUsed} from '../db';
+import {canSeeGroup, commit, db, isGroupAdminOf, isStaffOf, newId, seatsUsed} from '../db';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -31,6 +31,7 @@ function toGroup(group: GroupRecord, user: UserRecord): Group {
     seats_used: used,
     seats_left: Math.max(group.seat_limit - used, 0),
     is_admin: isGroupAdminOf(group, user.id),
+    is_staff: isStaffOf(group, user.id),
     created_at: group.created_at,
   };
 }
@@ -200,7 +201,7 @@ export const groupHandlers = [
   http.get(
     apiPath(endpoints.groupCourses(':groupId')),
     withUser<{groupId: string}>(({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
       if (error) return error;
       const query = queryParams(request);
       const topic = query.get('topic');
@@ -209,6 +210,8 @@ export const groupHandlers = [
         .map(a => toGroupCourse(group.id, a.course_id))
         .filter((course): course is GroupCourse => course !== null)
         .filter(course => matches(query.get('search'), course.title))
+        // Course staff see the published courses only.
+        .filter(course => group.admin_id === user.id || course.published_at !== null)
         .sort((a, b) => a.title.localeCompare(b.title, 'vi'));
       return paginate(request, courses);
     }),

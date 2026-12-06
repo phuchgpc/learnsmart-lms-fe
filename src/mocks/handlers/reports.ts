@@ -220,7 +220,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupCourseReport(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
       if (error) return error;
       const course = assignedCourses(group).find(candidate => candidate.id === params.courseId);
       if (!course) return courseNotAssigned();
@@ -258,7 +258,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupCourseLearners(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
       if (error) return error;
       const course = assignedCourses(group).find(candidate => candidate.id === params.courseId);
       if (!course) return courseNotAssigned();

@@ -24,7 +24,14 @@ export function LessonContent({lesson, isPending, hasError, onRetry}: LessonCont
     return <VideoLessonPlayer key={lesson.id} lesson={{...lesson, video: lesson.video}} />;
   }
   if (lesson.kind === 'scorm') {
-    return <ScormLessonPlayer key={lesson.id} lessonId={lesson.id} title={lesson.title} />;
+    return (
+      <ScormLessonPlayer
+        key={lesson.id}
+        lessonId={lesson.id}
+        groupId={lesson.group_id}
+        title={lesson.title}
+      />
+    );
   }
   // Surveys are not played in the box (SurveyLessonContent); a mismatched lesson lands here.
   return <PlayerMessage icon={CircleAlert} {...copy.loadError} onRetry={onRetry} />;

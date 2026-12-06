@@ -18,6 +18,10 @@ export interface LessonSummary {
   kind: LessonKind;
   order: number;
   status: LearningStatus;
+  /** Does not count toward the course percent / certificate and never blocks (group rule). */
+  is_optional: boolean;
+  /** Sequential group: an earlier required lesson is not completed yet. */
+  is_locked: boolean;
 }
 
 export interface CourseModule {
@@ -27,10 +31,23 @@ export interface CourseModule {
   lessons: LessonSummary[];
 }
 
+/** `free`: any order; `sequential`: a lesson opens once the earlier required ones are done. */
+export type LearningMode = 'free' | 'sequential';
+
+export type CertificateStatus = 'pending' | 'ready' | 'failed';
+
+export interface CourseCertificate {
+  id: string;
+  issued_at: string;
+  status: CertificateStatus;
+}
+
 export interface CourseDetail extends CourseSummary {
+  /** The group whose rules apply (pass it back as `?group=` on lesson calls). */
+  group_id: string;
+  learning_mode: LearningMode;
   modules: CourseModule[];
-  /** Not in the backend yet (BE-30): only the mock sends it. */
-  certificate?: {id: string; issued_at: string} | null;
+  certificate: CourseCertificate | null;
 }
 
 export interface LearningPath {
@@ -84,6 +101,9 @@ export interface LessonDetail {
   kind: LessonKind;
   order: number;
   status: LearningStatus;
+  is_optional: boolean;
+  /** The group whose rules apply: send it as `?group=` on every lesson call. */
+  group_id: string;
   module: {id: string; title: string};
   course: {id: string; title: string};
   video: LessonVideo | null;
@@ -185,7 +205,12 @@ export interface Certificate {
   id: string;
   course_id: string;
   course_title: string;
+  group_id: string;
+  full_name: string;
+  /** Completion date (YYYY-MM-DD). */
+  completed_on: string;
   issued_at: string;
+  status: CertificateStatus;
 }
 
 /** Short-lived download link (presigned on the real backend). */
