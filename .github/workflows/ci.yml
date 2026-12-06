@@ -111,6 +111,7 @@ jobs:
           ssh -i ~/.ssh/id_deploy -p "$PORT" "$SSH_USER@$HOST" "set -e
             cd /opt/learnsmart/deploy
             export FRONTEND_IMAGE_TAG=$TAG
+            export COMPOSE_FILE=docker-compose.prod.yml:docker-compose.staging.yml
             docker compose pull frontend
             docker compose up -d frontend
             docker compose ps frontend
