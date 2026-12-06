@@ -81,3 +81,37 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  # master only: pull the image this run just pushed on the server and restart the SPA container.
+  # Repository secrets STAGING_SSH_HOST, STAGING_SSH_PORT, STAGING_SSH_USER, STAGING_SSH_KEY and
+  # STAGING_SSH_KNOWN_HOSTS. The runtime settings (LMS_API_URL, ...) live in the server's .env.
+  deploy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-server
+      cancel-in-progress: false
+    steps:
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.STAGING_SSH_HOST }}
+          PORT: ${{ secrets.STAGING_SSH_PORT }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          TAG="frontend-${GITHUB_SHA::7}"
+          ssh -i ~/.ssh/id_deploy -p "$PORT" "$SSH_USER@$HOST" "set -e
+            cd /opt/learnsmart/deploy
+            export FRONTEND_IMAGE_TAG=$TAG
+            docker compose pull frontend
+            docker compose up -d frontend
+            docker compose ps frontend
+            docker image prune -f"
