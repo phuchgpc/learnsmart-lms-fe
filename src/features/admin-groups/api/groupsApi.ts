@@ -1,7 +1,18 @@
 import {endpoints} from '@/lib/api/endpoints';
 import {toPageQuery, type PageParams, type Paginated} from '@/lib/api/pagination';
 import {apiRequest} from '@/lib/api/request';
-import type {Group, GroupCourse, GroupCourseListParams, GroupUpdate, Topic} from '../model/types';
+import type {DownloadLink} from '@/features/learner/model/types';
+import type {
+  CourseSettings,
+  CourseSettingsUpdate,
+  Group,
+  GroupCertificate,
+  GroupCertificateListParams,
+  GroupCourse,
+  GroupCourseListParams,
+  GroupUpdate,
+  Topic,
+} from '../model/types';
 
 /**
  * Integration doc §8.1, §8.3, §8.4. No access or wrong id → 404 `group_not_found`;
@@ -61,5 +72,28 @@ export const groupsApi = {
       method: 'PATCH',
       body: {topic_ids: topicIds},
     });
+  },
+
+  // Course settings — group admin and course staff. 404 `group_course_not_found`.
+  getCourseSettings(groupId: string, courseId: string) {
+    return apiRequest<CourseSettings>(endpoints.groupCourseSettings(groupId, courseId));
+  },
+  /** 400 `invalid_course_settings`. Returns the whole settings again. */
+  saveCourseSettings(groupId: string, courseId: string, settings: CourseSettingsUpdate) {
+    return apiRequest<CourseSettings>(endpoints.groupCourseSettings(groupId, courseId), {
+      method: 'PUT',
+      body: settings,
+    });
+  },
+
+  // Certificates issued in the group — group admin only.
+  listCertificates(groupId: string, {course, ...page}: GroupCertificateListParams = {}) {
+    return apiRequest<Paginated<GroupCertificate>>(endpoints.groupCertificates(groupId), {
+      query: {course, ...toPageQuery(page)},
+    });
+  },
+  /** Signed link, 5 minutes. 409 `certificate_not_ready`. */
+  getCertificateDownload(groupId: string, certificateId: string) {
+    return apiRequest<DownloadLink>(endpoints.groupCertificateDownload(groupId, certificateId));
   },
 };

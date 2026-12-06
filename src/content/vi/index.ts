@@ -1,12 +1,10 @@
 import {admin} from './admin';
 import {auth} from './auth';
 import {catalog} from './catalog';
-import {certificates} from './certificates';
 import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
 import {reports} from './reports';
-import {staff} from './staff';
 import {surveys} from './surveys';
 
 /**
@@ -21,9 +19,7 @@ export const content = {
   learner,
   admin,
   catalog,
-  certificates,
   reports,
-  staff,
   surveys,
 } as const;
 

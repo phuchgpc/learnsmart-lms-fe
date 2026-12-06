@@ -2,13 +2,14 @@ import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {matchPath, useLocation} from 'react-router';
 import {content} from '@/content/vi';
 import {usePermissions} from '@/features/auth';
-import {GROUP_TABS} from '../config/groupTabs';
+import type {GroupRights} from '@/features/auth/model/permissions';
+import {tabsFor} from '../config/groupTabs';
 
 /** Link tabs between a group's pages; the current page decides the selected tab. */
-export function GroupTabs({groupId}: {groupId: string}) {
+export function GroupTabs({groupId, rights}: {groupId: string; rights: GroupRights}) {
   const {pathname} = useLocation();
   const {can} = usePermissions();
-  const tabs = GROUP_TABS.filter(tab => can(tab.requires));
+  const tabs = tabsFor(rights, can);
   const selected =
     tabs.find(tab => matchPath({path: tab.href(groupId), end: Boolean(tab.isExact)}, pathname))
       ?.key ??

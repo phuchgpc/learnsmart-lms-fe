@@ -1,17 +1,24 @@
 import type {ReactNode} from 'react';
+import {HStack} from '@astryxdesign/core/HStack';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {Link} from '@astryxdesign/core/Link';
 import {proportional, Table, type TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
+import {Download} from 'lucide-react';
 import {content} from '@/content/vi';
-import {formatDate, formatDateTime} from '@/lib/format/date';
-import {ProgressMeter, StatusBadge} from '@/shared/components';
+import {formatDateTime} from '@/lib/format/date';
+import {AppIcon, ProgressMeter, StatusBadge} from '@/shared/components';
 import type {CourseLearner} from '../model/types';
 
 export interface CourseLearnersTableProps {
   rows: CourseLearner[];
-  /** The learner's progress page in this group. */
-  learnerHref: (learnerId: string) => string;
+  /** The learner's progress page in this group; without it the name is plain text. */
+  learnerHref?: (learnerId: string) => string;
+  /** Downloads the learner's certificate (group admins only). */
+  onDownloadCertificate?: (certificate: {id: string}, learnerName: string) => void;
+  /** The certificate being downloaded. */
+  downloadingId?: string;
   emptyState: ReactNode;
 }
 
@@ -20,7 +27,13 @@ type Row = CourseLearner & {id: string};
 const copy = content.reports.courseReport.learners;
 
 /** One course's learners: status, lessons done, last activity, certificate. */
-export function CourseLearnersTable({rows, learnerHref, emptyState}: CourseLearnersTableProps) {
+export function CourseLearnersTable({
+  rows,
+  learnerHref,
+  onDownloadCertificate,
+  downloadingId,
+  emptyState,
+}: CourseLearnersTableProps) {
   const data: Row[] = rows.map(row => ({...row, id: row.learner.id}));
   const columns: TableColumn<Row>[] = [
     {
@@ -29,9 +42,13 @@ export function CourseLearnersTable({rows, learnerHref, emptyState}: CourseLearn
       width: proportional(3, {minWidth: 240}),
       renderCell: row => (
         <VStack gap={0.5}>
-          <Link href={learnerHref(row.learner.id)} weight="medium" color="primary" hasUnderline>
-            {row.learner.full_name}
-          </Link>
+          {learnerHref ? (
+            <Link href={learnerHref(row.learner.id)} weight="medium" color="primary" hasUnderline>
+              {row.learner.full_name}
+            </Link>
+          ) : (
+            <Text weight="medium">{row.learner.full_name}</Text>
+          )}
           <Text type="supporting" color="secondary">
             {row.learner.email}
           </Text>
@@ -71,12 +88,26 @@ export function CourseLearnersTable({rows, learnerHref, emptyState}: CourseLearn
       key: 'certificate',
       header: copy.columns.certificate,
       width: proportional(1, {minWidth: 120}),
-      renderCell: row =>
-        row.certificate ? (
-          <Text>{formatDate(row.certificate.issued_at)}</Text>
-        ) : (
-          <Text color="secondary">{copy.noCertificate}</Text>
-        ),
+      renderCell: row => {
+        const {certificate} = row;
+        if (!certificate) return <Text color="secondary">{copy.noCertificate}</Text>;
+        return (
+          <HStack gap={2} vAlign="center">
+            <Text>{copy.issued}</Text>
+            {onDownloadCertificate && (
+              <IconButton
+                variant="ghost"
+                size="sm"
+                label={copy.downloadCertificate(row.learner.full_name)}
+                tooltip={copy.downloadCertificate(row.learner.full_name)}
+                icon={<AppIcon icon={Download} />}
+                isLoading={downloadingId === certificate.id}
+                onClick={() => onDownloadCertificate(certificate, row.learner.full_name)}
+              />
+            )}
+          </HStack>
+        );
+      },
     },
   ];
 

@@ -4,14 +4,18 @@ import {Selector} from '@astryxdesign/core/Selector';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {BookOpen, CircleCheck, CircleDot, Circle, Gauge, UsersRound} from 'lucide-react';
+import {Button} from '@astryxdesign/core/Button';
+import {BookOpen, CircleCheck, CircleDot, Circle, Gauge, Settings, UsersRound} from 'lucide-react';
 import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
+import {useDownloadGroupCertificate} from '@/features/admin-groups';
 import {useCurrentGroup} from '@/features/admin-groups/hooks/useCurrentGroup';
-import {hasErrorCode} from '@/lib/api/errors';
+import {ApiError, hasErrorCode} from '@/lib/api/errors';
 import {
+  AppIcon,
   BackLink,
   CoverImage,
   ErrorState,
@@ -21,6 +25,7 @@ import {
 } from '@/shared/components';
 import {ListEmpty, SearchField, StatGrid, TableFooter} from '@/shared/components/data';
 import {useListParams} from '@/shared/hooks/useListParams';
+import {useNotify} from '@/shared/hooks/useNotify';
 import {isLearningStatus, LEARNING_STATUSES} from '@/shared/model/learningStatus';
 import {useCourseLearners, useCourseReport} from '../api/queries';
 import {CourseLearnersTable} from '../components/CourseLearnersTable';
@@ -66,10 +71,15 @@ function reportStats({progress, average_percent}: CourseReport) {
   ];
 }
 
-/** One course of the group: progress per lesson and per learner (group admin report). */
+/**
+ * One course of the group: progress per lesson and per learner (group admin and course staff).
+ * Staff see no survey results and cannot download certificates (group admin only).
+ */
 export default function CourseReportPage() {
   const group = useCurrentGroup();
   const {courseId = ''} = useParams();
+  const notify = useNotify();
+  const download = useDownloadGroupCertificate(group.id);
   const headingId = useId();
   const lessonsId = useId();
   const learnersId = useId();
@@ -84,6 +94,22 @@ export default function CourseReportPage() {
     pageSize: list.pageSize,
   });
   usePageTitle(report.data && meta(report.data.course.title, group.name));
+
+  const onDownloadCertificate = (certificate: {id: string}, learnerName: string) =>
+    download.mutate(
+      {
+        certificateId: certificate.id,
+        filename: content.admin.certificates.filename(learnerName, report.data?.course.title ?? ''),
+      },
+      {
+        onError: error =>
+          notify.error(
+            hasErrorCode(error, 'certificate_not_ready')
+              ? new ApiError(409, {code: error.code, message: content.admin.certificates.notReady})
+              : error,
+          ),
+      },
+    );
 
   const back = <BackLink href={paths.admin.groupCourses(group.id)} label={copy.back} />;
 
@@ -122,6 +148,14 @@ export default function CourseReportPage() {
               id={headingId}
               title={course.title}
               meta={meta(group.name, copy.stats.learners(progress.total))}
+              action={
+                <Button
+                  variant="secondary"
+                  label={content.admin.courses.settings}
+                  icon={<AppIcon icon={Settings} />}
+                  href={paths.admin.groupCourseSettings(group.id, course.id)}
+                />
+              }
             />
           </VStack>
         </HStack>
@@ -141,7 +175,9 @@ export default function CourseReportPage() {
         <LessonStatsTable
           lessons={lessons}
           learners={progress.total}
-          surveyHref={lessonId => paths.admin.groupSurvey(group.id, lessonId)}
+          surveyHref={
+            group.is_admin ? lessonId => paths.admin.groupSurvey(group.id, lessonId) : undefined
+          }
         />
       </VStack>
 
@@ -184,7 +220,14 @@ export default function CourseReportPage() {
           <VStack gap={4}>
             <CourseLearnersTable
               rows={learners.data.results}
-              learnerHref={learnerId => paths.admin.groupLearner(group.id, learnerId)}
+              // The per-learner progress page has no backend yet (mock only).
+              learnerHref={
+                features.dashboard
+                  ? learnerId => paths.admin.groupLearner(group.id, learnerId)
+                  : undefined
+              }
+              onDownloadCertificate={group.is_admin ? onDownloadCertificate : undefined}
+              downloadingId={download.isPending ? download.variables?.certificateId : undefined}
               emptyState={
                 <ListEmpty
                   icon={UsersRound}

@@ -72,6 +72,15 @@ export function useBlockLearner(groupId: string) {
   });
 }
 
+export function useSetLearnerStaff(groupId: string) {
+  const invalidate = useInvalidateGroupLearners(groupId);
+  return useMutation({
+    mutationFn: ({userId, isStaff}: {userId: string; isStaff: boolean}) =>
+      isStaff ? learnersApi.setStaff(groupId, userId) : learnersApi.unsetStaff(groupId, userId),
+    onSuccess: invalidate,
+  });
+}
+
 export function useResendInvitation(groupId: string) {
   return useMutation({
     mutationFn: (userId: string) => learnersApi.resendInvitation(groupId, userId),

@@ -4,7 +4,8 @@ import {paths} from './paths';
 /** Admin landing pages, first match wins: group admins keep the group list. */
 const ADMIN_HOMES: readonly (readonly [Permission, string])[] = [
   ['groups.manage', paths.admin.groups],
-  ['staff.manage', paths.admin.staff],
+  // Course staff: the groups they work on.
+  ['courses.manage', paths.admin.groups],
   ['catalog.manage', paths.admin.courses],
 ];
 

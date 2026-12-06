@@ -1,8 +1,18 @@
-import {Ban, LockOpen, Mail, PencilLine, UserMinus, type LucideIcon} from 'lucide-react';
+import {
+  Ban,
+  LockOpen,
+  Mail,
+  PencilLine,
+  UserCheck,
+  UserMinus,
+  UserX,
+  type LucideIcon,
+} from 'lucide-react';
 import {content} from '@/content/vi';
 import type {GroupLearner} from '../model/types';
 
-export type LearnerAction = 'rename' | 'resend' | 'block' | 'unblock' | 'remove';
+export type LearnerAction =
+  'rename' | 'resend' | 'makeStaff' | 'removeStaff' | 'block' | 'unblock' | 'remove';
 
 interface ActionConfig {
   label: string;
@@ -18,6 +28,13 @@ const copy = content.admin.learners.actions;
 export const LEARNER_ACTIONS: Record<LearnerAction, ActionConfig> = {
   rename: {label: copy.rename, icon: PencilLine, isAvailable: () => true},
   resend: {label: copy.resend, icon: Mail, isAvailable: l => l.status === 'pending'},
+  // A blocked member cannot become staff (`cannot_be_staff`); taking it away stays possible.
+  makeStaff: {
+    label: copy.makeStaff,
+    icon: UserCheck,
+    isAvailable: l => !l.is_staff && l.status !== 'blocked',
+  },
+  removeStaff: {label: copy.removeStaff, icon: UserX, isAvailable: l => l.is_staff},
   block: {
     label: copy.block,
     icon: Ban,
@@ -31,6 +48,8 @@ export const LEARNER_ACTIONS: Record<LearnerAction, ActionConfig> = {
 export const LEARNER_ACTION_ORDER: readonly LearnerAction[] = [
   'rename',
   'resend',
+  'makeStaff',
+  'removeStaff',
   'block',
   'unblock',
   'remove',

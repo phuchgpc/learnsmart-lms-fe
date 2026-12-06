@@ -13,8 +13,8 @@ export interface LessonStatsTableProps {
   lessons: LessonStats[];
   /** Learners in the report: the scale of every meter. */
   learners: number;
-  /** Survey lessons link to their results. */
-  surveyHref: (lessonId: string) => string;
+  /** Survey lessons link to their results (group admins only: staff see no link). */
+  surveyHref?: (lessonId: string) => string;
 }
 
 const copy = content.reports.courseReport.lessons;
@@ -68,7 +68,7 @@ export function LessonStatsTable({lessons, learners, surveyHref}: LessonStatsTab
       width: pixel(184),
       align: 'end',
       renderCell: lesson =>
-        lesson.responses === null ? null : (
+        lesson.responses === null || !surveyHref ? null : (
           <Button
             variant="ghost"
             size="sm"

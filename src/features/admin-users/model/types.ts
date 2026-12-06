@@ -8,6 +8,8 @@ export type GroupLearner = {
   /** pending = invited, no password yet. */
   status: LearnerStatus;
   is_group_admin: boolean;
+  /** Course staff of the group: course settings and reports, nothing else. */
+  is_staff: boolean;
   last_login: string | null;
   joined_at: string;
 };

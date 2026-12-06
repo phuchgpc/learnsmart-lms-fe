@@ -8,6 +8,7 @@ const learner = (overrides: Partial<GroupLearner>): GroupLearner => ({
   full_name: 'U',
   status: 'active',
   is_group_admin: false,
+  is_staff: false,
   last_login: null,
   joined_at: '2026-11-20T03:00:00Z',
   ...overrides,
@@ -15,14 +16,31 @@ const learner = (overrides: Partial<GroupLearner>): GroupLearner => ({
 
 describe('learner row actions follow the backend rules (§8.2)', () => {
   it('offers resend only to pending learners and unblock only to blocked ones', () => {
-    expect(availableActions(learner({status: 'active'}))).toEqual(['rename', 'block', 'remove']);
+    expect(availableActions(learner({status: 'active'}))).toEqual([
+      'rename',
+      'makeStaff',
+      'block',
+      'remove',
+    ]);
     expect(availableActions(learner({status: 'pending'}))).toEqual([
       'rename',
       'resend',
+      'makeStaff',
       'block',
       'remove',
     ]);
     expect(availableActions(learner({status: 'blocked'}))).toEqual(['rename', 'unblock', 'remove']);
+  });
+
+  it('offers course staff on/off, never to blocked members', () => {
+    expect(availableActions(learner({is_staff: true}))).toEqual([
+      'rename',
+      'removeStaff',
+      'block',
+      'remove',
+    ]);
+    expect(availableActions(learner({status: 'blocked'}))).not.toContain('makeStaff');
+    expect(availableActions(learner({status: 'blocked', is_staff: true}))).toContain('removeStaff');
   });
 
   it('offers nothing on the group admin row', () => {

@@ -19,6 +19,8 @@ export interface MeDto {
   avatar_url: string | null;
   roles: UserRole[];
   admin_groups: GroupRef[];
+  /** Groups where the user is course staff (settings and reports only). */
+  staff_groups?: GroupRef[];
   is_staff: boolean;
   created_at: string;
 }
@@ -33,6 +35,8 @@ export interface CurrentUser {
   roles: UserRole[];
   /** Groups this user administers. */
   adminGroups: GroupRef[];
+  /** Groups where the user is course staff. */
+  staffGroups: GroupRef[];
   isStaff: boolean;
   createdAt: string;
 }

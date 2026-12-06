@@ -32,7 +32,9 @@ export default function GroupCoursesPage() {
   const headingId = useId();
 
   const list = useListParams(FILTERS);
-  const topicsQuery = useTopics(group.id, {pageSize: MAX_PAGE_SIZE});
+  // Topics belong to the group admin: course staff see the courses without them.
+  const canEditTopics = group.is_admin && can('topics.manage');
+  const topicsQuery = useTopics(group.id, {pageSize: MAX_PAGE_SIZE}, canEditTopics);
   const topics = topicsQuery.data?.results ?? [];
   const topic = topics.some(t => t.id === list.filters.topic) ? list.filters.topic : undefined;
 
@@ -54,12 +56,14 @@ export default function GroupCoursesPage() {
         description={copy.description}
         meta={courses.data && copy.count(courses.data.count)}
         action={
-          <Button
-            variant="secondary"
-            label={copy.manageTopics}
-            icon={<AppIcon icon={Tags} />}
-            onClick={topicsDialog.open}
-          />
+          canEditTopics ? (
+            <Button
+              variant="secondary"
+              label={copy.manageTopics}
+              icon={<AppIcon icon={Tags} />}
+              onClick={topicsDialog.open}
+            />
+          ) : undefined
         }
       />
 
@@ -70,20 +74,22 @@ export default function GroupCoursesPage() {
           value={list.filters.q}
           onChange={value => list.setFilter('q', value)}
         />
-        <Selector
-          label={copy.topicFilterLabel}
-          isLabelHidden
-          options={[
-            {value: ALL, label: copy.allTopics},
-            ...topics.map(t => ({value: t.id, label: t.name})),
-          ]}
-          value={topic ?? ALL}
-          onChange={value =>
-            list.setFilter('topic', value === ALL ? undefined : (value ?? undefined))
-          }
-          width={220}
-          isLoading={topicsQuery.isPending}
-        />
+        {canEditTopics && (
+          <Selector
+            label={copy.topicFilterLabel}
+            isLabelHidden
+            options={[
+              {value: ALL, label: copy.allTopics},
+              ...topics.map(t => ({value: t.id, label: t.name})),
+            ]}
+            value={topic ?? ALL}
+            onChange={value =>
+              list.setFilter('topic', value === ALL ? undefined : (value ?? undefined))
+            }
+            width={220}
+            isLoading={topicsQuery.isPending}
+          />
+        )}
       </HStack>
 
       {courses.isPending ? (
@@ -95,9 +101,14 @@ export default function GroupCoursesPage() {
           <GroupCoursesTable
             courses={courses.data.results}
             reportHref={
-              can('dashboard.view') ? id => paths.admin.groupCourseReport(group.id, id) : undefined
+              can('courses.manage') ? id => paths.admin.groupCourseReport(group.id, id) : undefined
             }
-            onEditTopics={setEditing}
+            settingsHref={
+              can('courses.manage')
+                ? id => paths.admin.groupCourseSettings(group.id, id)
+                : undefined
+            }
+            onEditTopics={canEditTopics ? setEditing : undefined}
             emptyState={
               <ListEmpty
                 icon={BookOpen}

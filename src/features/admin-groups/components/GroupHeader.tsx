@@ -11,7 +11,8 @@ import type {Group} from '../model/types';
 
 export interface GroupHeaderProps {
   group: Group;
-  onEdit: () => void;
+  /** Only group admins can edit the group. */
+  onEdit?: () => void;
 }
 
 /** Group name (the page's h1), cover thumbnail, description, seats and the edit action. */
@@ -37,12 +38,14 @@ export function GroupHeader({group, onEdit}: GroupHeaderProps) {
           </Text>
         </VStack>
       </HStack>
-      <Button
-        variant="secondary"
-        label={copy.group.edit.open}
-        icon={<AppIcon icon={Pencil} />}
-        onClick={onEdit}
-      />
+      {onEdit && (
+        <Button
+          variant="secondary"
+          label={copy.group.edit.open}
+          icon={<AppIcon icon={Pencil} />}
+          onClick={onEdit}
+        />
+      )}
     </HStack>
   );
 }

@@ -7,7 +7,7 @@ import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/T
 import {Text} from '@astryxdesign/core/Text';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {VStack} from '@astryxdesign/core/VStack';
-import {ShieldCheck} from 'lucide-react';
+import {ShieldCheck, UserCheck} from 'lucide-react';
 import {content} from '@/content/vi';
 import {formatDate, formatDateTime} from '@/lib/format/date';
 import {AppIcon} from '@/shared/components';
@@ -41,6 +41,13 @@ export function LearnersTable({learners, onAction, learnerHref, emptyState}: Lea
               </Link>
             ) : (
               <Text weight="medium">{learner.full_name}</Text>
+            )}
+            {learner.is_staff && (
+              <Badge
+                variant="brand"
+                icon={<AppIcon icon={UserCheck} size="xsm" />}
+                label={copy.staffBadge}
+              />
             )}
             {learner.is_group_admin && (
               <Badge

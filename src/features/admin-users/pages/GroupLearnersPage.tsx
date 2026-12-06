@@ -14,7 +14,13 @@ import {ConfirmDialog, ListEmpty, SearchField, TableFooter} from '@/shared/compo
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useListParams} from '@/shared/hooks/useListParams';
 import {useNotify} from '@/shared/hooks/useNotify';
-import {useBlockLearner, useLearners, useRemoveLearner, useResendInvitation} from '../api/queries';
+import {
+  useBlockLearner,
+  useLearners,
+  useRemoveLearner,
+  useResendInvitation,
+  useSetLearnerStaff,
+} from '../api/queries';
 import {AddLearnerDialog} from '../components/AddLearnerDialog';
 import {ImportLearnersDialog} from '../components/ImportLearnersDialog';
 import {LearnersTable} from '../components/LearnersTable';
@@ -67,6 +73,7 @@ export default function GroupLearnersPage() {
   const block = useBlockLearner(group.id);
   const remove = useRemoveLearner(group.id);
   const resend = useResendInvitation(group.id);
+  const setStaff = useSetLearnerStaff(group.id);
 
   const handleAction = (action: LearnerAction, learner: GroupLearner) => {
     switch (action) {
@@ -83,6 +90,18 @@ export default function GroupLearnersPage() {
           {onSuccess: () => notify.success(copy.unblocked), onError: notify.error},
         );
         return;
+      case 'makeStaff':
+      case 'removeStaff': {
+        const isStaff = action === 'makeStaff';
+        setStaff.mutate(
+          {userId: learner.id, isStaff},
+          {
+            onSuccess: () => notify.success(isStaff ? copy.staffOn : copy.staffOff),
+            onError: notify.error,
+          },
+        );
+        return;
+      }
       case 'resend':
         resend.mutate(learner.id, {
           onSuccess: () => notify.success(copy.resent(learner.email)),

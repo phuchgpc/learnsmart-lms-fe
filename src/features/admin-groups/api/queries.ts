@@ -1,6 +1,12 @@
 import {keepPreviousData, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {PageParams} from '@/lib/api/pagination';
-import type {GroupCourseListParams, GroupUpdate} from '../model/types';
+import {openDownloadUrl} from '@/lib/browser/download';
+import type {
+  CourseSettingsUpdate,
+  GroupCertificateListParams,
+  GroupCourseListParams,
+  GroupUpdate,
+} from '../model/types';
 import {groupsApi} from './groupsApi';
 
 export const groupKeys = {
@@ -12,6 +18,10 @@ export const groupKeys = {
   courses: (groupId: string) => [...groupKeys.all, groupId, 'courses'] as const,
   courseList: (groupId: string, params: GroupCourseListParams) =>
     [...groupKeys.courses(groupId), params] as const,
+  courseSettings: (groupId: string, courseId: string) =>
+    [...groupKeys.all, groupId, 'course-settings', courseId] as const,
+  certificates: (groupId: string, params: GroupCertificateListParams) =>
+    [...groupKeys.all, groupId, 'certificates', params] as const,
 };
 
 /* Groups ------------------------------------------------------------------ */
@@ -59,10 +69,12 @@ export function useDeleteGroupCover(groupId: string) {
 
 /* Topics ------------------------------------------------------------------ */
 
-export function useTopics(groupId: string, page: PageParams = {}) {
+/** Topics are the group admin's: course staff do not load them (`isEnabled` false). */
+export function useTopics(groupId: string, page: PageParams = {}, isEnabled = true) {
   return useQuery({
     queryKey: groupKeys.topicList(groupId, page),
     queryFn: () => groupsApi.listTopics(groupId, page),
+    enabled: isEnabled,
   });
 }
 
@@ -116,5 +128,43 @@ export function useSetCourseTopics(groupId: string) {
     mutationFn: ({courseId, topicIds}: {courseId: string; topicIds: string[]}) =>
       groupsApi.setCourseTopics(groupId, courseId, topicIds),
     onSuccess: () => queryClient.invalidateQueries({queryKey: groupKeys.courses(groupId)}),
+  });
+}
+
+/* Course settings ------------------------------------------------------------------- */
+
+export function useCourseSettings(groupId: string, courseId: string) {
+  return useQuery({
+    queryKey: groupKeys.courseSettings(groupId, courseId),
+    queryFn: () => groupsApi.getCourseSettings(groupId, courseId),
+  });
+}
+
+export function useSaveCourseSettings(groupId: string, courseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: CourseSettingsUpdate) =>
+      groupsApi.saveCourseSettings(groupId, courseId, settings),
+    onSuccess: settings =>
+      queryClient.setQueryData(groupKeys.courseSettings(groupId, courseId), settings),
+  });
+}
+
+/* Certificates issued in the group ------------------------------------------------------ */
+
+export function useGroupCertificates(groupId: string, params: GroupCertificateListParams = {}) {
+  return useQuery({
+    queryKey: groupKeys.certificates(groupId, params),
+    queryFn: () => groupsApi.listCertificates(groupId, params),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Fetches a fresh signed link and opens it in a new tab. */
+export function useDownloadGroupCertificate(groupId: string) {
+  return useMutation({
+    mutationFn: ({certificateId}: {certificateId: string; filename?: string}) =>
+      groupsApi.getCertificateDownload(groupId, certificateId),
+    onSuccess: ({url}, {filename}) => openDownloadUrl(url, filename),
   });
 }

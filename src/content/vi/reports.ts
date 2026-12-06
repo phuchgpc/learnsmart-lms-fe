@@ -115,7 +115,9 @@ export const reports = {
       lessonsDone: (done: number, total: number) => `${done}/${total} bài`,
       progressLabel: (name: string) => `Tiến độ của ${name}`,
       noActivity: 'Chưa học',
-      noCertificate: 'Chưa có',
+      noCertificate: '—',
+      issued: 'Đã cấp',
+      downloadCertificate: (name: string) => `Tải chứng chỉ của ${name}`,
       empty: {
         title: 'Nhóm chưa có học viên',
         description: 'Học viên được thêm vào nhóm sẽ hiện ở đây.',

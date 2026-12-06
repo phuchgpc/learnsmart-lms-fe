@@ -27,7 +27,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, catalog, certificates, reports, staff, surveys, errors} = content;
+const {auth, learner, admin, catalog, reports, surveys, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -110,10 +110,7 @@ export const routes: RouteObject[] = [
               {
                 path: patterns.certificates,
                 handle: handle({title: learner.certificates.pageTitle}),
-                // No certificates API yet: only the mock has the page.
-                ...(features.certificates
-                  ? page(() => import('@/features/learner/pages/CertificatesPage'))
-                  : {loader: () => redirect(patterns.home)}),
+                ...page(() => import('@/features/learner/pages/CertificatesPage')),
               },
               {
                 path: patterns.changePassword,
@@ -140,13 +137,13 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.admin.groups,
-                handle: handle({title: admin.groups.pageTitle, requires: 'groups.manage'}),
+                handle: handle({title: admin.groups.pageTitle, requires: 'courses.manage'}),
                 ...page(() => import('@/features/admin-groups/pages/GroupsPage')),
               },
               {
                 // One group: header + tabs; children read the group from the outlet context.
                 path: patterns.admin.group,
-                handle: handle({requires: 'groups.manage'}),
+                handle: handle({requires: 'courses.manage'}),
                 ...page(() => import('@/features/admin-groups/pages/GroupLayout')),
                 children: [
                   {
@@ -169,16 +166,32 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: patterns.admin.groupCourses,
-                    handle: handle({title: admin.courses.pageTitle, requires: 'topics.manage'}),
+                    handle: handle({title: admin.courses.pageTitle, requires: 'courses.manage'}),
                     ...page(() => import('@/features/admin-groups/pages/GroupCoursesPage')),
                   },
                   {
                     path: patterns.admin.groupCourseReport,
                     handle: handle({
                       title: reports.courseReport.pageTitle,
-                      requires: 'dashboard.view',
+                      requires: 'courses.manage',
                     }),
                     ...page(() => import('@/features/admin-dashboard/pages/CourseReportPage')),
+                  },
+                  {
+                    path: patterns.admin.groupCourseSettings,
+                    handle: handle({
+                      title: admin.courseSettings.pageTitle,
+                      requires: 'courses.manage',
+                    }),
+                    ...page(() => import('@/features/admin-groups/pages/CourseSettingsPage')),
+                  },
+                  {
+                    path: patterns.admin.groupCertificates,
+                    handle: handle({
+                      title: admin.certificates.pageTitle,
+                      requires: 'certificates.view',
+                    }),
+                    ...page(() => import('@/features/admin-groups/pages/GroupCertificatesPage')),
                   },
                   {
                     path: patterns.admin.groupSurveys,
@@ -232,33 +245,6 @@ export const routes: RouteObject[] = [
                 path: patterns.admin.resources,
                 handle: handle({title: catalog.resources.pageTitle, requires: 'content.upload'}),
                 ...page(() => import('@/features/admin-catalog/pages/ResourceLibraryPage')),
-              },
-              {
-                path: patterns.admin.certificates,
-                handle: handle({title: certificates.pageTitle, requires: 'certificates.manage'}),
-                ...page(
-                  () => import('@/features/admin-certificates/pages/CertificateTemplatesPage'),
-                ),
-              },
-              {
-                path: patterns.admin.certificateTemplate,
-                handle: handle({
-                  title: certificates.editor.pageTitle,
-                  requires: 'certificates.manage',
-                }),
-                ...page(
-                  () => import('@/features/admin-certificates/pages/CertificateTemplatePage'),
-                ),
-              },
-              {
-                path: patterns.admin.staff,
-                handle: handle({title: staff.pageTitle, requires: 'staff.manage'}),
-                ...page(() => import('@/features/admin-staff/pages/StaffPage')),
-              },
-              {
-                path: patterns.admin.staffMember,
-                handle: handle({title: staff.detail.pageTitle, requires: 'staff.manage'}),
-                ...page(() => import('@/features/admin-staff/pages/StaffMemberPage')),
               },
               {
                 path: patterns.admin.changePassword,

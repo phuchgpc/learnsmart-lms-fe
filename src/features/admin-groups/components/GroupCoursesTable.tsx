@@ -8,7 +8,7 @@ import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/T
 import {Text} from '@astryxdesign/core/Text';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {VStack} from '@astryxdesign/core/VStack';
-import {BookOpen, Tag} from 'lucide-react';
+import {BookOpen, ChartColumn, Settings, Tag} from 'lucide-react';
 import {content} from '@/content/vi';
 import {formatDate} from '@/lib/format/date';
 import {AppIcon, CoverImage} from '@/shared/components';
@@ -16,9 +16,12 @@ import type {GroupCourse} from '../model/types';
 
 export interface GroupCoursesTableProps {
   courses: GroupCourse[];
-  onEditTopics: (course: GroupCourse) => void;
+  /** Group admins only: course staff cannot change topics. */
+  onEditTopics?: (course: GroupCourse) => void;
   /** The course's progress report; without it the title is plain text. */
   reportHref?: (courseId: string) => string;
+  /** The course's settings (learning mode, optional lessons). */
+  settingsHref?: (courseId: string) => string;
   emptyState: ReactNode;
 }
 
@@ -29,6 +32,7 @@ export function GroupCoursesTable({
   courses,
   onEditTopics,
   reportHref,
+  settingsHref,
   emptyState,
 }: GroupCoursesTableProps) {
   const columns: TableColumn<GroupCourse>[] = [
@@ -80,17 +84,41 @@ export function GroupCoursesTable({
     {
       key: 'actions',
       header: <VisuallyHidden>{copy.columns.actions}</VisuallyHidden>,
-      width: pixel(140),
+      width: pixel(380),
       align: 'end',
       renderCell: course => (
-        <Button
-          variant="ghost"
-          size="sm"
-          label={copy.editTopics}
-          tooltip={copy.editTopicsFor(course.title)}
-          icon={<AppIcon icon={Tag} />}
-          onClick={() => onEditTopics(course)}
-        />
+        <HStack gap={1} hAlign="end" wrap="wrap">
+          {reportHref && (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={copy.report}
+              aria-label={copy.reportFor(course.title)}
+              icon={<AppIcon icon={ChartColumn} />}
+              href={reportHref(course.id)}
+            />
+          )}
+          {settingsHref && (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={copy.settings}
+              aria-label={copy.settingsFor(course.title)}
+              icon={<AppIcon icon={Settings} />}
+              href={settingsHref(course.id)}
+            />
+          )}
+          {onEditTopics && (
+            <Button
+              variant="ghost"
+              size="sm"
+              label={copy.editTopics}
+              tooltip={copy.editTopicsFor(course.title)}
+              icon={<AppIcon icon={Tag} />}
+              onClick={() => onEditTopics(course)}
+            />
+          )}
+        </HStack>
       ),
     },
   ];

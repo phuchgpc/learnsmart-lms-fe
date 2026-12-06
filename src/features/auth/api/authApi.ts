@@ -18,6 +18,7 @@ function toCurrentUser(dto: MeDto): CurrentUser {
     avatarUrl: dto.avatar_url,
     roles: dto.roles,
     adminGroups: dto.admin_groups,
+    staffGroups: dto.staff_groups ?? [],
     isStaff: dto.is_staff,
     createdAt: dto.created_at,
   };

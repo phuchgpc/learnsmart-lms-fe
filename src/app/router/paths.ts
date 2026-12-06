@@ -22,6 +22,8 @@ export const patterns = {
     groupLearner: '/admin/groups/:groupId/learners/:learnerId',
     groupCourses: '/admin/groups/:groupId/courses',
     groupCourseReport: '/admin/groups/:groupId/courses/:courseId',
+    groupCourseSettings: '/admin/groups/:groupId/courses/:courseId/settings',
+    groupCertificates: '/admin/groups/:groupId/certificates',
     groupSurveys: '/admin/groups/:groupId/surveys',
     groupSurvey: '/admin/groups/:groupId/surveys/:surveyId',
     groupLibrary: '/admin/groups/:groupId/library',
@@ -31,10 +33,6 @@ export const patterns = {
     course: '/admin/courses/:courseId',
     courseSurvey: '/admin/courses/:courseId/surveys/:lessonId',
     resources: '/admin/resources',
-    certificates: '/admin/certificates',
-    certificateTemplate: '/admin/certificates/:courseId',
-    staff: '/admin/staff',
-    staffMember: '/admin/staff/:staffId',
     changePassword: '/admin/account/password',
   },
 } as const;
@@ -48,9 +46,11 @@ export const paths = {
   setPassword: patterns.setPassword,
   home: patterns.home,
   learningPath: (pathId: string) => `/learning-paths/${enc(pathId)}`,
-  course: (courseId: string) => `/courses/${enc(courseId)}`,
-  lesson: (courseId: string, lessonId: string) =>
-    `/courses/${enc(courseId)}/lessons/${enc(lessonId)}`,
+  /** `groupId` picks the group whose rules apply when the learner is in several. */
+  course: (courseId: string, groupId?: string) =>
+    `/courses/${enc(courseId)}${groupId ? `?group=${enc(groupId)}` : ''}`,
+  lesson: (courseId: string, lessonId: string, groupId?: string) =>
+    `/courses/${enc(courseId)}/lessons/${enc(lessonId)}${groupId ? `?group=${enc(groupId)}` : ''}`,
   certificates: patterns.certificates,
   changePassword: patterns.changePassword,
   admin: {
@@ -66,6 +66,9 @@ export const paths = {
     groupCourses: (groupId: string) => `/admin/groups/${enc(groupId)}/courses`,
     groupCourseReport: (groupId: string, courseId: string) =>
       `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}`,
+    groupCourseSettings: (groupId: string, courseId: string) =>
+      `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}/settings`,
+    groupCertificates: (groupId: string) => `/admin/groups/${enc(groupId)}/certificates`,
     groupSurveys: (groupId: string) => `/admin/groups/${enc(groupId)}/surveys`,
     groupSurvey: (groupId: string, surveyId: string) =>
       `/admin/groups/${enc(groupId)}/surveys/${enc(surveyId)}`,
@@ -77,10 +80,6 @@ export const paths = {
     courseSurvey: (courseId: string, lessonId: string) =>
       `/admin/courses/${enc(courseId)}/surveys/${enc(lessonId)}`,
     resources: patterns.admin.resources,
-    certificates: patterns.admin.certificates,
-    certificateTemplate: (courseId: string) => `/admin/certificates/${enc(courseId)}`,
-    staff: patterns.admin.staff,
-    staffMember: (staffId: string) => `/admin/staff/${enc(staffId)}`,
     changePassword: patterns.admin.changePassword,
   },
 } as const;

@@ -14,10 +14,11 @@ export const PERMISSIONS = [
   'groups.manage',
   'topics.manage',
   'library.view',
-  'staff.manage',
+  'certificates.view',
+  /** Course settings and reports of a group: group admins and course staff. */
+  'courses.manage',
   'catalog.manage',
   'content.upload',
-  'certificates.manage',
   // Not granted to any SPA role yet: the backend does it in Django Admin (super admin).
   'assignments.manage',
 ] as const;
@@ -35,6 +36,8 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     'admin.access',
     // The reports API is not built yet: the screens only exist on the mock backend.
     ...(features.dashboard ? (['dashboard.view'] as const) : []),
+    'courses.manage',
+    'certificates.view',
     'surveys.view',
     'users.manage',
     'groups.manage',
@@ -42,23 +45,35 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     'library.view',
   ],
   course_admin: ['admin.access', 'catalog.manage', 'content.upload'],
-  master_admin: [
-    'admin.access',
-    'staff.manage',
-    'catalog.manage',
-    'content.upload',
-    'certificates.manage',
-  ],
+  master_admin: ['admin.access', 'catalog.manage', 'content.upload'],
 };
 
 export function getPermissions(user: CurrentUser | null): ReadonlySet<Permission> {
   const granted = new Set<Permission>();
   user?.roles.forEach(role => ROLE_GRANTS[role]?.forEach(permission => granted.add(permission)));
+  // Course staff of at least one group: only the group-course screens (settings, reports).
+  if (user && user.staffGroups.length > 0) {
+    granted.add('admin.access');
+    granted.add('courses.manage');
+  }
   return granted;
 }
 
 export function isGroupAdmin(user: CurrentUser): boolean {
   return user.roles.includes('group_admin');
+}
+
+/** What the user may do in one group, from the group's own flags (`/groups/` items). */
+export interface GroupRights {
+  /** Manages the members, topics and library, and sees certificates. */
+  isAdmin: boolean;
+  /** Course staff: course settings and reports only. */
+  isStaff: boolean;
+}
+
+/** Group admins and course staff may open a group's courses (settings, reports). */
+export function canManageCourses(rights: GroupRights): boolean {
+  return rights.isAdmin || rights.isStaff;
 }
 
 /** Highest role first, for labels. */
