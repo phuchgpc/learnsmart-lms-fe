@@ -35,7 +35,8 @@ export const certificates = {
     updated: (date: string, name: string) => `Cập nhật ${date} bởi ${name}`,
     defaultNotice: {
       title: 'Khoá học đang dùng mẫu mặc định',
-      description: 'Tải ảnh nền lên để tạo mẫu riêng, rồi đặt vị trí họ tên và ngày hoàn thành.',
+      description:
+        'Tải ảnh nền lên để tạo mẫu riêng, rồi đặt vị trí họ tên, mã số nhân viên và ngày hoàn thành.',
     },
     issuedNotice: {
       title: (count: number) => `Đã cấp ${count} chứng chỉ của khoá học này`,
@@ -43,9 +44,11 @@ export const certificates = {
         'Chứng chỉ được dựng từ mẫu hiện tại mỗi khi học viên tải về, nên thay đổi áp dụng cả cho chứng chỉ đã cấp.',
     },
     previewTitle: 'Xem trước',
-    previewHint: 'Kéo họ tên hoặc ngày trên chứng chỉ để đổi vị trí, hoặc dùng các thanh trượt.',
+    previewHint:
+      'Kéo họ tên, mã số nhân viên hoặc ngày trên chứng chỉ để đổi vị trí, hoặc dùng các thanh trượt.',
     previewLabel: (course: string) => `Xem trước chứng chỉ của khoá ${course}`,
     sampleName: 'Nguyễn Thị Phương Thảo',
+    sampleEmployeeCode: 'NV-0012',
     settingsTitle: 'Thiết lập mẫu',
     backgroundTitle: 'Ảnh nền',
     backgroundFilename: 'Ảnh nền chứng chỉ.png',
@@ -62,12 +65,18 @@ export const certificates = {
     },
     fields: {
       learner_name: 'Họ tên học viên',
+      employee_code: 'Mã số nhân viên',
       completion_date: 'Ngày hoàn thành',
     },
     fieldHints: {
       learner_name: 'Tên dài được tự thu nhỏ cho vừa trang.',
+      employee_code: 'Chỉ in cho học viên có mã; học viên không có mã thì chứng chỉ bỏ dòng này.',
       completion_date: 'Ngày học viên hoàn thành bài học cuối cùng.',
     },
+    isShown: 'In lên chứng chỉ',
+    prefix: 'Chữ đứng trước mã',
+    prefixHint: 'Ví dụ "Mã nhân viên: ". Để trống nếu chỉ in mã.',
+    prefixTooLong: (max: number) => `Tối đa ${max} ký tự.`,
     percent: (value: string) => `${value}%`,
     x: 'Vị trí ngang',
     y: 'Vị trí dọc',

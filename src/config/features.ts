@@ -10,4 +10,12 @@ export const features = {
   dashboard: env.useMock,
   /** `/me/certificates/` and the course certificate (BE-30). */
   certificates: env.useMock,
+  /** A group's accent color (`accent_color` on `/groups/`): the picker in "Chỉnh sửa lớp học". */
+  groupAccent: env.useMock,
+  /**
+   * Employee code (`employee_code` on learners and `/me/`): the field in "Thêm học viên" /
+   * "Sửa thông tin", sorting by it, and its column in the import template. Codes the API
+   * returns are shown either way.
+   */
+  employeeCode: env.useMock,
 } as const;

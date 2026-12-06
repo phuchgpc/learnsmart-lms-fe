@@ -15,14 +15,14 @@ const learner = (overrides: Partial<GroupLearner>): GroupLearner => ({
 
 describe('learner row actions follow the backend rules (§8.2)', () => {
   it('offers resend only to pending learners and unblock only to blocked ones', () => {
-    expect(availableActions(learner({status: 'active'}))).toEqual(['rename', 'block', 'remove']);
+    expect(availableActions(learner({status: 'active'}))).toEqual(['edit', 'block', 'remove']);
     expect(availableActions(learner({status: 'pending'}))).toEqual([
-      'rename',
+      'edit',
       'resend',
       'block',
       'remove',
     ]);
-    expect(availableActions(learner({status: 'blocked'}))).toEqual(['rename', 'unblock', 'remove']);
+    expect(availableActions(learner({status: 'blocked'}))).toEqual(['edit', 'unblock', 'remove']);
   });
 
   it('offers nothing on the group admin row', () => {

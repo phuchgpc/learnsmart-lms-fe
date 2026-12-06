@@ -1,6 +1,6 @@
 import {useId, useRef} from 'react';
 import {cn} from '@/lib/cn';
-import {FIELD_ORDER, TEXT_ANCHOR, TEXT_FILL_CLASS} from '../config/templateOptions';
+import {FIELD_ORDER, isFieldShown, TEXT_ANCHOR, TEXT_FILL_CLASS} from '../config/templateOptions';
 import {useFieldDrag} from '../hooks/useFieldDrag';
 import type {TemplateFormValues} from '../model/schemas';
 import {PAGE_POINTS, type CertificateFieldKey, type PageOrientation} from '../model/types';
@@ -53,7 +53,7 @@ export function CertificatePreview({
         height={page.height}
         preserveAspectRatio="none"
       />
-      {FIELD_ORDER.map(key => {
+      {FIELD_ORDER.filter(key => isFieldShown(fields, key)).map(key => {
         const field = fields[key];
         const x = (field.x / 100) * page.width;
         const y = (field.y / 100) * page.height;

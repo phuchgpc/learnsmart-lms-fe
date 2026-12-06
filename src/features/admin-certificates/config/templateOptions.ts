@@ -14,6 +14,7 @@ import {
   TEXT_ALIGNS,
   TEXT_COLORS,
   type CertificateFieldKey,
+  type CertificateFields,
   type TemplateKind,
   type TextAlign,
   type TextColor,
@@ -73,5 +74,15 @@ export const TEXT_ANCHOR: Record<TextAlign, 'start' | 'middle' | 'end'> = {
   right: 'end',
 };
 
-/** The two variables, in the order the editor lists them. */
-export const FIELD_ORDER: readonly CertificateFieldKey[] = ['learner_name', 'completion_date'];
+/** The variables, in the order the editor lists them. */
+export const FIELD_ORDER: readonly CertificateFieldKey[] = [
+  'learner_name',
+  'employee_code',
+  'completion_date',
+];
+
+/** Is the field printed at all? The employee code can be switched off. */
+export const isFieldShown = (
+  fields: {employee_code: Pick<CertificateFields['employee_code'], 'is_shown'>},
+  key: CertificateFieldKey,
+) => key !== 'employee_code' || fields.employee_code.is_shown;

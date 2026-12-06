@@ -15,12 +15,12 @@ import {
 } from '../model/schemas';
 import {StaffPermissionFields} from './StaffPermissionFields';
 
-const FIELDS = ['email', 'fullName', 'modules', 'groupIds', 'courseIds'] as const;
+const FIELDS = ['email', 'fullName', 'modules', 'groupIds', 'courseGroupId'] as const;
 const FIELD_MAP = {
   fullName: 'full_name',
   modules: 'permissions',
   groupIds: 'group_ids',
-  courseIds: 'course_ids',
+  courseGroupId: 'course_group_id',
 } as const;
 const CODE_FIELDS = {already_staff: 'email'} as const;
 const DEFAULTS: AddStaffValues = {email: '', fullName: '', ...EMPTY_PERMISSIONS};

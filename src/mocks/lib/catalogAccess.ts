@@ -1,36 +1,55 @@
 import type {PathParams} from 'msw';
 import type {CourseRecord, LessonRecord, ModuleRecord, UserRecord} from '../data/records';
-import {db, rolesOf} from '../db';
+import {db, isCourseAdminOf} from '../db';
 import {permissionDenied} from './http';
 import {withUser, type UserResolver} from './session';
 
 /**
- * Who may manage the catalog (proposed catalog API, SAD 5.7): master admins every course,
- * course admins the courses they are admin of.
+ * Who may do what with the catalog (proposed catalog API, SAD 5.7): course content — courses,
+ * modules, lessons, uploads, the resource library, learning path info — is for master admins only.
+ * A group's course admin sets how their group takes a course (groups API) and reorders / adds
+ * the courses given to their group in learning paths (`withPaths`).
  */
 
-export const canManageCatalog = (user: UserRecord) =>
-  Boolean(user.is_master_admin) || rolesOf(user).includes('course_admin');
-
-/** Master admins and course admins only (403 for everyone else). */
+/** Master admins only (403 for everyone else). */
 export function withCatalog<Params extends PathParams = PathParams>(
   resolver: UserResolver<Params>,
 ) {
   return withUser<Params>(info =>
-    canManageCatalog(info.user)
+    info.user.is_master_admin
       ? resolver(info)
-      : permissionDenied('Chỉ admin khoá học hoặc master admin mới quản lý được nội dung học.'),
+      : permissionDenied('Chỉ master admin mới quản lý được nội dung khoá học.'),
   );
 }
 
-export function isCourseAdmin(user: UserRecord, courseId: string): boolean {
-  return db.courseAdmins.some(row => row.user_id === user.id && row.course_id === courseId);
+/** Learning paths: master admins, and course admins within their group's courses. */
+export function withPaths<Params extends PathParams = PathParams>(resolver: UserResolver<Params>) {
+  return withUser<Params>(info =>
+    info.user.is_master_admin || courseAdminGroupOf(info.user)
+      ? resolver(info)
+      : permissionDenied('Chỉ master admin hoặc admin khoá học mới sửa được learning path.'),
+  );
+}
+
+/** The one group the user is course admin of, if any. */
+export function courseAdminGroupOf(user: UserRecord) {
+  return db.groups.find(group => isCourseAdminOf(group, user.id));
+}
+
+/**
+ * Ids of the courses the user may place in learning paths: null = every course (master
+ * admins), else the courses given to their group.
+ */
+export function pathCourseScope(user: UserRecord): Set<string> | null {
+  if (user.is_master_admin) return null;
+  const group = courseAdminGroupOf(user);
+  return new Set(
+    db.assignments.filter(a => a.group_id === group?.id).map(assignment => assignment.course_id),
+  );
 }
 
 export function manageableCourses(user: UserRecord): CourseRecord[] {
-  return user.is_master_admin
-    ? db.courses
-    : db.courses.filter(course => isCourseAdmin(user, course.id));
+  return user.is_master_admin ? db.courses : [];
 }
 
 export function findManageableCourse(user: UserRecord, courseId: string) {
@@ -61,11 +80,7 @@ export function locateLesson(
   return null;
 }
 
-/**
- * The resource library is shared: every catalog manager sees and may attach every upload
- * (SAD 5.7 gives course admins the library without a course scope). Deleting is for the
- * uploader and master admins.
- */
+/** Deleting an upload: the uploader or a master admin (only master admins upload now). */
 export const canDeleteUpload = (user: UserRecord, upload: {uploaded_by: string}) =>
   Boolean(user.is_master_admin) || upload.uploaded_by === user.id;
 

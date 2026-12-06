@@ -1,3 +1,4 @@
+import {Text} from '@astryxdesign/core/Text';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {AuthPanel} from '../components/AuthPanel';
@@ -8,7 +9,15 @@ import {useAuth} from '../hooks/useAuth';
 export default function LoginPage() {
   const {login} = useAuth();
   return (
-    <AuthPanel title={content.auth.login.heading}>
+    <AuthPanel
+      title={content.auth.login.heading}
+      description={content.auth.login.description}
+      footer={
+        <Text type="supporting" color="secondary" justify="center">
+          {content.auth.login.noAccount}
+        </Text>
+      }
+    >
       <LoginForm onSubmit={login} forgotPasswordHref={paths.forgotPassword} />
     </AuthPanel>
   );

@@ -5,6 +5,9 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import {groupsApi} from '@/features/admin-groups';
+import {useAuth, usePermissions} from '@/features/auth';
+import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
 import {hasPendingWork} from '../model/readiness';
 import {hasPendingResources} from '../model/resources';
 import type {
@@ -17,6 +20,7 @@ import type {
   LearningPathListParams,
   LessonPatch,
   NewLessonInput,
+  PathCourse,
   ResourceListParams,
   UploadKind,
 } from '../model/types';
@@ -28,6 +32,8 @@ import {resourcesApi} from './resourcesApi';
 export const catalogKeys = {
   all: ['catalog'] as const,
   courses: (params: CatalogCourseListParams) => [...catalogKeys.all, 'courses', params] as const,
+  groups: () => [...catalogKeys.all, 'groups'] as const,
+  pathOptions: (scope: string) => [...catalogKeys.all, 'path-options', scope] as const,
   course: (courseId: string) => [...catalogKeys.all, 'course', courseId] as const,
   paths: (params: LearningPathListParams) => [...catalogKeys.all, 'paths', params] as const,
   path: (pathId: string) => [...catalogKeys.all, 'path', pathId] as const,
@@ -94,6 +100,16 @@ export function useCreateCourse() {
 export const useUpdateCourse = (courseId: string) =>
   useCourseMutation(courseId, (input: Partial<CourseInfoInput>) =>
     catalogApi.updateCourse(courseId, input),
+  );
+
+/** Every group, to give a course to (master admins). */
+export function useCatalogGroups() {
+  return useQuery({queryKey: catalogKeys.groups(), queryFn: () => catalogApi.listGroups()});
+}
+
+export const useSetCourseGroups = (courseId: string) =>
+  useCourseMutation(courseId, (groupIds: string[]) =>
+    catalogApi.setCourseGroups(courseId, groupIds),
   );
 
 export const useUploadCourseThumbnail = (courseId: string) =>
@@ -222,6 +238,42 @@ export function useVideoPreview(videoId: string | null) {
     enabled: videoId !== null,
     staleTime: PREVIEW_STALE_MS,
     gcTime: PREVIEW_STALE_MS,
+  });
+}
+
+/** A course that can go into a learning path. */
+export type PathCourseOption = PathCourse;
+
+/**
+ * Courses the user may add to a learning path: every course for master admins, else the courses
+ * given to their own group (a course admin has one).
+ */
+export function usePathCourseOptions() {
+  const {user} = useAuth();
+  const {can} = usePermissions();
+  const isMaster = can('catalog.manage');
+  const groupId = user?.courseAdminGroup?.id;
+  return useQuery({
+    queryKey: catalogKeys.pathOptions(isMaster ? 'all' : (groupId ?? 'none')),
+    enabled: isMaster || Boolean(groupId),
+    queryFn: async (): Promise<PathCourseOption[]> => {
+      if (isMaster) {
+        const page = await catalogApi.listCourses({pageSize: MAX_PAGE_SIZE});
+        return page.results.map(({id, title, thumbnail_url, status}) => ({
+          id,
+          title,
+          thumbnail_url,
+          status,
+        }));
+      }
+      const page = await groupsApi.listGroupCourses(groupId ?? '', {pageSize: MAX_PAGE_SIZE});
+      return page.results.map(({id, title, thumbnail_url, published_at}) => ({
+        id,
+        title,
+        thumbnail_url,
+        status: published_at ? 'published' : 'draft',
+      }));
+    },
   });
 }
 

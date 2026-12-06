@@ -8,7 +8,7 @@ const member = (status: StaffMember['status']): StaffMember => ({
   full_name: 'U',
   status,
   groups: [],
-  courses: [{id: 'c', title: 'C'}],
+  course_group: {id: 'g', name: 'G'},
   last_login: null,
   created_at: '2026-11-20T03:00:00Z',
 });

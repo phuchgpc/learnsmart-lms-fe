@@ -104,6 +104,7 @@ export function EmailLinkPasswordFlow({
             variant="primary"
             size="lg"
             width="100%"
+            className="h-14 rounded-full font-bold"
             label={content.common.actions.retry}
             clickAction={async () => {
               await validation.refetch();

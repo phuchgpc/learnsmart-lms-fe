@@ -7,6 +7,7 @@ import {AppIcon, SectionHeader} from '@/shared/components';
 import {pathProgress} from '../model/progress';
 import type {CourseSummary, LearningPath} from '../model/types';
 import {CourseGrid} from './CourseGrid';
+import {PathProgressToken} from './PathProgressToken';
 
 export interface LearningPathSectionProps {
   path: LearningPath;
@@ -14,7 +15,7 @@ export interface LearningPathSectionProps {
   courseHref: (course: CourseSummary) => string;
 }
 
-/** A learning path on the dashboard: title, progress, link to the path, its courses. */
+/** A learning path on the dashboard: title with its progress badge, link to the path, its courses. */
 export function LearningPathSection({path, pathHref, courseHref}: LearningPathSectionProps) {
   const headingId = useId();
   const {completed, total} = pathProgress(path);
@@ -24,9 +25,9 @@ export function LearningPathSection({path, pathHref, courseHref}: LearningPathSe
     <VStack as="section" gap={4} aria-labelledby={headingId}>
       <SectionHeader
         id={headingId}
+        overline={copy.overline}
         title={path.title}
-        description={path.description}
-        meta={copy.progress(completed, total)}
+        titleAddon={<PathProgressToken completed={completed} total={total} href={pathHref} />}
         action={
           <Button
             variant="ghost"

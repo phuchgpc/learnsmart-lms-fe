@@ -1,7 +1,11 @@
 import {VStack} from '@astryxdesign/core/VStack';
 import {useWatch, type Control, type FieldValues, type Path} from 'react-hook-form';
 import {content} from '@/content/vi';
-import {FormCheckboxListField, FormMultiSelectorField} from '@/shared/components/form';
+import {
+  FormCheckboxListField,
+  FormMultiSelectorField,
+  FormSelectorField,
+} from '@/shared/components/form';
 import {STAFF_MODULE_CONFIG} from '../config/staffModules';
 import type {StaffPermissionsValues} from '../model/schemas';
 import {STAFF_MODULES, type StaffMember, type StaffScopeOptions} from '../model/types';
@@ -24,8 +28,9 @@ export interface StaffPermissionFieldsProps<T extends FieldValues & StaffPermiss
 }
 
 /**
- * Module checkboxes, then the groups / courses of each ticked module. Each group has one
- * admin, so picking a group someone else manages, or dropping one, says what will happen.
+ * Module checkboxes, then the scope of each ticked module: the groups to administer, and the one
+ * group to be course admin of. Each group has one of each admin, so picking a group someone else
+ * manages, or dropping one, says what will happen.
  */
 export function StaffPermissionFields<T extends FieldValues & StaffPermissionsValues>({
   control,
@@ -34,10 +39,10 @@ export function StaffPermissionFields<T extends FieldValues & StaffPermissionsVa
   member,
 }: StaffPermissionFieldsProps<T>) {
   const field = (name: keyof StaffPermissionsValues) => name as Path<T>;
-  const [modules, groupIds] = useWatch({
+  const [modules, groupIds, courseGroupId] = useWatch({
     control,
-    name: [field('modules'), field('groupIds')],
-  }) as [StaffPermissionsValues['modules'], string[]];
+    name: [field('modules'), field('groupIds'), field('courseGroupId')],
+  }) as [StaffPermissionsValues['modules'], string[], string];
 
   const groups = options?.groups ?? [];
   const hasGroups = modules.includes('groups');
@@ -53,6 +58,17 @@ export function StaffPermissionFields<T extends FieldValues & StaffPermissionsVa
   // Unticking the module hides the group picker, so its warning moves to the modules.
   const groupWarning = [takeOver, release].filter(Boolean).join(' ') || undefined;
 
+  const hasCourses = modules.includes('courses');
+  const courseGroup = hasCourses ? courseGroupId : '';
+  const courseTaken = groups.find(
+    group => group.id === courseGroup && group.course_admin && group.course_admin.id !== member?.id,
+  );
+  const courseReleased =
+    member?.course_group && member.course_group.id !== courseGroup ? member.course_group : null;
+  const courseTakeOver = courseTaken ? copy.modules.courses.takeOver(courseTaken.name) : null;
+  const courseRelease = courseReleased ? copy.modules.courses.release(courseReleased.name) : null;
+  const courseWarning = [courseTakeOver, courseRelease].filter(Boolean).join(' ') || undefined;
+
   return (
     <VStack gap={4}>
       <FormCheckboxListField
@@ -60,7 +76,11 @@ export function StaffPermissionFields<T extends FieldValues & StaffPermissionsVa
         name={field('modules')}
         label={copy.permissionsLabel}
         options={MODULE_OPTIONS}
-        warning={hasGroups ? undefined : (release ?? undefined)}
+        warning={
+          [hasGroups ? null : release, hasCourses ? null : courseRelease]
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
       />
       {hasGroups && (
         <FormMultiSelectorField
@@ -86,23 +106,26 @@ export function StaffPermissionFields<T extends FieldValues & StaffPermissionsVa
           width="100%"
         />
       )}
-      {modules.includes('courses') && (
-        <FormMultiSelectorField
+      {hasCourses && (
+        <FormSelectorField
           control={control}
-          name={field('courseIds')}
+          name={field('courseGroupId')}
           label={copy.modules.courses.scopeLabel}
           description={copy.modules.courses.scopeHint}
           placeholder={copy.modules.courses.placeholder}
-          options={(options?.courses ?? []).map(course => ({
-            value: course.id,
-            label: course.title,
+          options={groups.map(group => ({
+            value: group.id,
+            label: group.name,
+            description: group.course_admin
+              ? copy.modules.courses.managedBy(group.course_admin.full_name)
+              : copy.modules.courses.noAdmin,
           }))}
-          triggerDisplay="labels"
           hasSearch
           searchPlaceholder={copy.modules.courses.searchPlaceholder}
           emptyText={copy.modules.courses.empty}
           emptySearchText={copy.noMatch}
           isLoading={isLoading}
+          warning={courseWarning}
           width="100%"
         />
       )}

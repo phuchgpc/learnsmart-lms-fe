@@ -11,10 +11,19 @@ export const PERMISSIONS = [
   'dashboard.view',
   'surveys.view',
   'users.manage',
+  // The group list, and editing a group (name, cover, accent color).
   'groups.manage',
+  // Open a group's management area: group admins and the group's course admin.
+  'groups.access',
+  'courses.view',
+  // How the group takes its courses (required, in order) — never the course content.
+  'courses.settings',
   'topics.manage',
   'library.view',
+  // Learning paths: master admins fill any path, course admins only with their group's courses.
+  'paths.manage',
   'staff.manage',
+  // Course content: courses, modules, lessons, uploads, the resource library. Master admins only.
   'catalog.manage',
   'content.upload',
   'certificates.manage',
@@ -27,7 +36,9 @@ export type Permission = (typeof PERMISSIONS)[number];
 /**
  * Role → permissions (SAD 5.7). Master admin's "everything" is limited to the areas the SPA
  * has: the group screens work per administered group, so master admins see staff and
- * catalog only until the backend lets them see every group.
+ * catalog only until the backend lets them see every group. A course admin (one per group, one
+ * group each) works inside their group's courses, library and learning paths; the course content
+ * itself is the master admin's.
  */
 const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
   learner: ['learn'],
@@ -38,14 +49,27 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     'surveys.view',
     'users.manage',
     'groups.manage',
-    'topics.manage',
+    'groups.access',
+    // Group admins look at their group's courses (details, reports) but change nothing about
+    // them — settings and topics are the course admin's, so `courses.settings` and
+    // `topics.manage` are not theirs.
+    'courses.view',
     'library.view',
   ],
-  course_admin: ['admin.access', 'catalog.manage', 'content.upload'],
+  course_admin: [
+    'admin.access',
+    'groups.access',
+    'courses.view',
+    'courses.settings',
+    'topics.manage',
+    'library.view',
+    'paths.manage',
+  ],
   master_admin: [
     'admin.access',
     'staff.manage',
     'catalog.manage',
+    'paths.manage',
     'content.upload',
     'certificates.manage',
   ],
@@ -66,4 +90,9 @@ const ROLE_RANK: readonly UserRole[] = ['master_admin', 'group_admin', 'course_a
 
 export function primaryRole(user: CurrentUser): UserRole | null {
   return ROLE_RANK.find(role => user.roles.includes(role)) ?? null;
+}
+
+/** The roles that administer something (everyone learns, so `learner` is left out), highest first. */
+export function adminRoles(user: CurrentUser): UserRole[] {
+  return ROLE_RANK.filter(role => role !== 'learner' && user.roles.includes(role));
 }

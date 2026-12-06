@@ -13,6 +13,16 @@ const FIELDS: CertificateFields = {
     align: 'left',
     color: 'dark',
   },
+  employee_code: {
+    x: 0.097,
+    y: 0.505,
+    font_size: 14,
+    is_bold: false,
+    align: 'left',
+    color: 'dark',
+    is_shown: true,
+    prefix: 'Mã nhân viên: ',
+  },
   completion_date: {
     x: 0.5,
     y: 0.83,
@@ -67,5 +77,14 @@ describe('template form', () => {
     expect(templateFormSchema.safeParse(tooBig).success).toBe(false);
     const offPage = {...form, completion_date: {...form.completion_date, y: 101}};
     expect(templateFormSchema.safeParse(offPage).success).toBe(false);
+  });
+
+  it('keeps the employee code switch and the words before it as typed', () => {
+    const form = toTemplateForm(FIELDS);
+    expect(form.employee_code).toMatchObject({is_shown: true, prefix: 'Mã nhân viên: ', y: 50.5});
+    const hidden = {...form, employee_code: {...form.employee_code, is_shown: false, prefix: ''}};
+    expect(toTemplateFields(hidden).employee_code).toMatchObject({is_shown: false, prefix: ''});
+    const longPrefix = {...form, employee_code: {...form.employee_code, prefix: 'x'.repeat(41)}};
+    expect(templateFormSchema.safeParse(longPrefix).success).toBe(false);
   });
 });

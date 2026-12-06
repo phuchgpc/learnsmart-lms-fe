@@ -48,6 +48,7 @@ export const certificateHandlers = [
       const pdf = await renderCertificatePdf({
         template: await effectiveTemplate(course),
         learnerName: user.full_name,
+        employeeCode: user.employee_code ?? null,
         issuedAt: certificate.issued_at,
       });
       const url = URL.createObjectURL(pdf);

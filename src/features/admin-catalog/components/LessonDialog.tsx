@@ -8,7 +8,12 @@ import {content} from '@/content/vi';
 import {formatBytes} from '@/lib/format/number';
 import {AppIcon} from '@/shared/components';
 import {FormDialog} from '@/shared/components/data';
-import {FormErrorBanner, FormRadioListField, FormTextField} from '@/shared/components/form';
+import {
+  FormErrorBanner,
+  FormRadioListField,
+  FormSwitchField,
+  FormTextField,
+} from '@/shared/components/form';
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {useResetOnOpen} from '@/shared/hooks/useResetOnOpen';
@@ -65,7 +70,7 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
 
   const form = useForm<LessonInfoValues>({
     resolver: zodResolver(lessonInfoSchema),
-    defaultValues: {kind: 'video', title: ''},
+    defaultValues: {kind: 'video', title: '', isRequired: false},
   });
   const kind = useWatch({control: form.control, name: 'kind'});
   const uploadKind = uploadKindOf(editing?.kind ?? kind);
@@ -90,7 +95,11 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
     setPickError(null);
   }
   const resetForm = useEffectEvent(() =>
-    form.reset({kind: editing?.kind ?? 'video', title: editing?.title ?? ''}),
+    form.reset({
+      kind: editing?.kind ?? 'video',
+      title: editing?.title ?? '',
+      isRequired: editing?.is_required ?? false,
+    }),
   );
   useEffect(() => {
     if (isOpen) resetForm();
@@ -121,9 +130,15 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
       const attached = await contentToAttach();
       if (attached === null) return;
       const title = values.title.trim();
+      // Only a video can be required (no skipping ahead).
+      const required =
+        (editing?.kind ?? values.kind) === 'video' ? {is_required: values.isRequired} : {};
 
       if (editing) {
-        await updateLesson.mutateAsync({lessonId: editing.id, patch: {title, ...attached}});
+        await updateLesson.mutateAsync({
+          lessonId: editing.id,
+          patch: {title, ...required, ...attached},
+        });
         notify.success(copy.saved);
         onClose();
         return;
@@ -131,7 +146,7 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
       if (target?.mode !== 'add') return;
       const lesson = await addLesson.mutateAsync({
         moduleId: target.module.id,
-        input: {title, kind: values.kind, ...attached},
+        input: {title, kind: values.kind, ...required, ...attached},
       });
       notify.success(copy.added);
       onClose();
@@ -163,6 +178,14 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
         />
       )}
       <FormTextField control={form.control} name="title" label={copy.title} hasAutoFocus />
+      {(editing?.kind ?? kind) === 'video' && (
+        <FormSwitchField
+          control={form.control}
+          name="isRequired"
+          label={copy.isRequired}
+          description={copy.isRequiredHint}
+        />
+      )}
 
       {uploadKind && current && (
         <VStack gap={1}>

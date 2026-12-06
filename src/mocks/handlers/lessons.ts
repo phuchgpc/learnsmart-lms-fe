@@ -30,11 +30,13 @@ import {
   ensureLessonProgress,
   findVisibleLesson,
   isLearner,
+  lessonLockedResponse,
   lessonProgressOf,
   syncCertificate,
   touchProgress,
 } from '../lib/learning';
 import {withUser} from '../lib/session';
+import {learnerLessonRequired} from '../lib/courseSettings';
 
 /**
  * Learner lesson API (integration doc §7.4–7.8): lesson page, video position, and the SCORM
@@ -43,6 +45,8 @@ import {withUser} from '../lib/session';
 
 /** A video counts as watched from 90 % of the furthest point reached (doc §7.7). */
 const VIDEO_COMPLETE_RATIO = 0.9;
+/** The player reports about every 10 s; a required video may run this far past its furthest point. */
+const REQUIRED_VIDEO_SLACK_SECONDS = 15;
 
 const lessonNotFound = () => apiError(404, 'lesson_not_found', 'Không tìm thấy bài học.');
 
@@ -106,6 +110,7 @@ function toDetail(
     kind: lesson.kind,
     order: lesson.order,
     status: record?.status ?? 'not_started',
+    is_required: learnerLessonRequired(userId, course.id, lesson),
     module: {id: module?.id ?? '', title: module?.title ?? ''},
     course: {id: course.id, title: course.title},
     video: video
@@ -114,6 +119,7 @@ function toDetail(
           playlist_url: video.playlist_url,
           duration_seconds: video.state === 'ready' ? video.duration_seconds : null,
           resume_position_seconds: Math.floor(record?.position_seconds ?? 0),
+          max_position_seconds: Math.floor(record?.watched_seconds ?? 0),
           percent: record?.percent ?? 0,
         }
       : null,
@@ -168,6 +174,8 @@ async function applyCommit({
   if (!isLearner(user)) return permissionDenied();
   const found = findVisibleLesson(user, params.lessonId);
   if (!found) return lessonNotFound();
+  const locked = lessonLockedResponse(user, found);
+  if (locked) return locked;
   if (found.lesson.kind !== 'scorm') {
     return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
   }
@@ -199,6 +207,8 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
+      const locked = lessonLockedResponse(user, found);
+      if (locked) return locked;
       return HttpResponse.json(toDetail(user.id, found.course, found.lesson));
     }),
   ),
@@ -210,6 +220,8 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
+      const locked = lessonLockedResponse(user, found);
+      if (locked) return locked;
       const video = videoOf(found.lesson);
       if (found.lesson.kind !== 'video') {
         return apiError(400, 'lesson_not_video', 'Bài học này không phải video.');
@@ -225,7 +237,12 @@ export const lessonHandlers = [
 
       const duration = video.duration_seconds;
       const record = ensureLessonProgress(user.id, found.lesson.id);
-      const position = Math.min(duration, body.position_seconds);
+      // A required video cannot be skipped through: the position may only run one heartbeat
+      // ahead of the furthest point reached (proposed backend rule).
+      const reach = learnerLessonRequired(user.id, found.course.id, found.lesson)
+        ? record.watched_seconds + REQUIRED_VIDEO_SLACK_SECONDS
+        : Infinity;
+      const position = Math.min(duration, reach, body.position_seconds);
       record.position_seconds = position;
       record.watched_seconds = Math.max(record.watched_seconds, position);
       if (record.status !== 'completed') {
@@ -248,6 +265,8 @@ export const lessonHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return lessonNotFound();
+      const locked = lessonLockedResponse(user, found);
+      if (locked) return locked;
       if (found.lesson.kind !== 'scorm') {
         return apiError(400, 'lesson_not_scorm', 'Bài học này không phải SCORM.');
       }

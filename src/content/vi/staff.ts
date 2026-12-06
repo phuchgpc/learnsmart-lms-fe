@@ -2,13 +2,13 @@
 
 const modules = {
   groups: {
-    label: 'Quản lý nhóm',
-    description: 'Học viên, topic, thư viện và dashboard của các nhóm được giao.',
-    scopeLabel: 'Nhóm được giao',
-    scopeHint: 'Mỗi nhóm chỉ có một người quản lý.',
-    placeholder: 'Chọn nhóm',
-    searchPlaceholder: 'Tìm nhóm',
-    empty: 'Chưa có nhóm nào',
+    label: 'Quản lý lớp',
+    description: 'Học viên, topic, thư viện và dashboard của các lớp được giao.',
+    scopeLabel: 'Lớp được giao',
+    scopeHint: 'Mỗi lớp chỉ có một người quản lý.',
+    placeholder: 'Chọn lớp',
+    searchPlaceholder: 'Tìm lớp',
+    empty: 'Chưa có lớp nào',
     noAdmin: 'Chưa có người quản lý',
     managedBy: (name: string) => `Đang do ${name} quản lý`,
     takeOver: (groups: string) =>
@@ -18,12 +18,19 @@ const modules = {
   },
   courses: {
     label: 'Quản lý khoá học',
-    description: 'Learning path, khoá học, bài học và tài nguyên của các khoá được giao.',
-    scopeLabel: 'Khoá học được giao',
-    scopeHint: 'Một khoá có thể có nhiều người quản lý.',
-    placeholder: 'Chọn khoá học',
-    searchPlaceholder: 'Tìm khoá học',
-    empty: 'Chưa có khoá học nào',
+    description:
+      'Cài đặt khoá học (bắt buộc hay tuỳ chọn, học theo trình tự hay tự do), topic, learning path và thư viện tài nguyên của một lớp. Không sửa được nội dung khoá học.',
+    scopeLabel: 'Lớp được giao',
+    scopeHint: 'Mỗi lớp chỉ có một admin khoá học, và mỗi admin khoá học chỉ phụ trách một lớp.',
+    placeholder: 'Chọn lớp',
+    searchPlaceholder: 'Tìm lớp',
+    empty: 'Chưa có lớp nào',
+    noAdmin: 'Chưa có admin khoá học',
+    managedBy: (name: string) => `Đang do ${name} quản lý khoá học`,
+    takeOver: (group: string) =>
+      `${group} đang có admin khoá học khác. Khi lưu, người này sẽ thay họ.`,
+    release: (group: string) =>
+      `${group} sẽ không còn admin khoá học cho đến khi bạn giao cho staff khác.`,
   },
 } as const;
 
@@ -75,14 +82,14 @@ export const staff = {
   },
   empty: {
     title: 'Chưa có staff',
-    description: 'Thêm staff để giao việc quản lý nhóm hoặc khoá học.',
+    description: 'Thêm staff để giao việc quản lý lớp hoặc quản lý khoá học của lớp.',
   },
   noResults: {
     title: 'Không có staff phù hợp',
     description: 'Thử từ khoá hoặc bộ lọc khác.',
     clear: 'Xoá bộ lọc',
   },
-  optionsError: 'Không tải được danh sách nhóm và khoá học.',
+  optionsError: 'Không tải được danh sách lớp.',
   add: {
     title: 'Thêm staff',
     subtitle: 'Tài khoản mới sẽ nhận email để tự đặt mật khẩu.',
@@ -111,7 +118,7 @@ export const staff = {
   confirmRemove: {
     title: (name: string) => `Gỡ quyền staff của ${name}?`,
     description:
-      'Người này không vào được trang quản trị nữa, các nhóm họ đang quản lý sẽ không còn người quản lý. Tài khoản và dữ liệu học tập vẫn được giữ.',
+      'Người này không vào được trang quản trị nữa, các lớp họ đang quản lý sẽ không còn người quản lý (lớp hoặc khoá học). Tài khoản và dữ liệu học tập vẫn được giữ.',
     action: 'Gỡ quyền staff',
     success: (name: string) => `Đã gỡ quyền staff của ${name}.`,
   },
@@ -137,7 +144,7 @@ export const staff = {
     emailInvalid: 'Email không hợp lệ.',
     fullNameRequired: 'Vui lòng nhập họ tên.',
     moduleRequired: 'Chọn ít nhất một quyền.',
-    groupsRequired: 'Chọn ít nhất một nhóm.',
-    coursesRequired: 'Chọn ít nhất một khoá học.',
+    groupsRequired: 'Chọn ít nhất một lớp.',
+    coursesRequired: 'Chọn lớp mà người này quản lý khoá học.',
   },
 } as const;

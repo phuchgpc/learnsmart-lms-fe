@@ -8,7 +8,7 @@ interface ModuleConfig {
   icon: LucideIcon;
   label: string;
   description: string;
-  /** Names of the items this member holds in the module. */
+  /** Names of the groups this member holds in the module. */
   scopeNames: (member: StaffMember) => string[];
 }
 
@@ -24,6 +24,6 @@ export const STAFF_MODULE_CONFIG: Record<StaffModule, ModuleConfig> = {
     icon: BookOpen,
     label: copy.courses.label,
     description: copy.courses.description,
-    scopeNames: member => member.courses.map(course => course.title),
+    scopeNames: member => (member.course_group ? [member.course_group.name] : []),
   },
 };

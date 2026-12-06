@@ -1,22 +1,38 @@
+/** Unit of a learning path's progress: "2/6 khoá hoàn thành". */
+const COURSES_DONE = 'khoá học hoàn thành';
+
 export const learner = {
   nav: {
     label: 'Điều hướng học viên',
-    dashboard: 'Lộ trình học',
+    dashboard: 'Khoá học của tôi',
     certificates: 'Chứng chỉ',
   },
   dashboard: {
     pageTitle: 'Lộ trình học của tôi',
     greeting: (name: string) => `Xin chào, ${name}`,
-    allGroups: 'Tất cả',
-    groupFilterLabel: 'Chọn nhóm',
+    allGroups: 'Tất cả lớp học',
+    groupFilterLabel: 'Chọn lớp học',
+    /** Hero facts: the number is bold, its unit regular (see HeroStats). */
     stats: {
-      courses: (count: number) => `${count} khoá học`,
-      completed: (count: number) => `${count} đã hoàn thành`,
-      progress: (percent: number) => `Tiến độ chung ${percent}%`,
+      /** "2/6 khoá học đã hoàn thành": courses finished out of those assigned. */
+      completedOf: (done: number, total: number) => ({
+        value: `${done}/${total}`,
+        label: 'khoá học đã hoàn thành',
+      }),
     },
     resume: {
       eyebrow: 'Tiếp tục học',
       startEyebrow: 'Bắt đầu học',
+      /** Small label over the course's own progress on the poster card. */
+      progressLabel: 'Tiến độ khoá học',
+      /** Under that percentage. */
+      progressUnit: {started: 'hoàn thành', notStarted: 'chưa bắt đầu'},
+    },
+    /** The overall-progress card beside the poster card. */
+    overview: {
+      title: 'Tiến độ học tập',
+      hint: 'Học đều mỗi ngày giúp bạn hoàn thành lộ trình dễ hơn!',
+      overall: 'tiến độ chung',
     },
     otherCourses: 'Khoá học khác',
     empty: {
@@ -26,9 +42,12 @@ export const learner = {
   },
   path: {
     pageTitle: 'Lộ trình',
-    open: 'Xem lộ trình',
-    progress: (done: number, total: number) => `${done}/${total} khoá hoàn thành`,
-    step: (index: number) => `Bước ${index}`,
+    /** The line above a learning path's title, naming the kind of page. */
+    overline: 'Learning Path',
+    open: 'Xem tất cả',
+    progress: (done: number, total: number) => `${done}/${total} ${COURSES_DONE}`,
+    stat: (done: number, total: number) => ({value: `${done}/${total}`, label: COURSES_DONE}),
+    progressShort: (done: number, total: number) => `${done}/${total}`,
     notFound: {
       title: 'Không tìm thấy lộ trình',
       description: 'Lộ trình không tồn tại hoặc chưa được giao cho bạn.',
@@ -37,6 +56,17 @@ export const learner = {
   course: {
     pageTitle: 'Khoá học',
     progressLabel: (title: string) => `Tiến độ khoá học ${title}`,
+    /** Screen-reader prefix of the ring badge on course cards ("Tiến độ 45%"). */
+    progressShort: 'Tiến độ',
+    /** Screen-reader prefix of the duration badge ("Thời gian ước tính 45 phút"). */
+    estimatedLabel: 'Thời gian ước tính',
+    /** 45 → "45 phút", 90 → "1 giờ 30 phút", 120 → "2 giờ". */
+    estimatedTime: (minutes: number) => {
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      if (hours === 0) return `${rest} phút`;
+      return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest} phút`;
+    },
     modules: (count: number) => `${count} chương`,
     lessons: (count: number) => `${count} bài học`,
     kindCount: (count: number, kind: string) => `${count} ${kind.toLowerCase()}`,
@@ -49,6 +79,12 @@ export const learner = {
     outline: 'Nội dung khoá học',
     downloadCertificate: 'Tải chứng chỉ',
     moduleProgress: (done: number, total: number) => `${done}/${total} bài`,
+    /** Badge on a required course. */
+    required: 'Khoá học bắt buộc',
+    /** Badge on a course taken in order. */
+    sequential: 'Học theo thứ tự',
+    /** Lock icon beside a lesson that is not open yet (name for screen readers). */
+    lessonLocked: 'Chưa mở: hoàn thành bài trước để mở bài này',
     notFound: {
       title: 'Không tìm thấy khoá học',
       description: 'Khoá học không tồn tại hoặc chưa được giao cho bạn.',
@@ -80,6 +116,23 @@ export const learner = {
         description: 'Kiểm tra kết nối mạng rồi thử lại.',
       },
       videoLabel: (title: string) => `Video: ${title}`,
+      controls: {
+        label: 'Điều khiển video',
+        surface: 'Phát hoặc tạm dừng video',
+        play: 'Phát',
+        pause: 'Tạm dừng',
+        replay: 'Phát lại',
+        back: 'Tua lại 10 giây',
+        forward: 'Tua tới 10 giây',
+        forwardLocked: 'Video bắt buộc: không tua tới được',
+        seek: 'Thanh tiến trình video',
+        time: (current: string, total: string) => `${current} / ${total}`,
+        mute: 'Tắt tiếng',
+        unmute: 'Bật tiếng',
+        volume: 'Âm lượng',
+        fullscreen: 'Xem toàn màn hình',
+        exitFullscreen: 'Thoát toàn màn hình',
+      },
       videoProcessing: {
         title: 'Video đang được xử lý',
         description: 'Video sẽ xem được sau ít phút. Hãy quay lại sau.',
@@ -109,6 +162,10 @@ export const learner = {
     notFound: {
       title: 'Không tìm thấy bài học',
       description: 'Bài học không tồn tại trong khoá học này.',
+    },
+    locked: {
+      title: 'Bài học chưa mở',
+      description: 'Khoá học này học theo thứ tự. Hãy hoàn thành bài học trước để mở bài này.',
     },
   },
   survey: {

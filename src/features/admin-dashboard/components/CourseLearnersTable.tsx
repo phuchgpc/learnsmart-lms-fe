@@ -6,6 +6,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {content} from '@/content/vi';
 import {formatDate, formatDateTime} from '@/lib/format/date';
 import {ProgressMeter, StatusBadge} from '@/shared/components';
+import {learnerContact} from '@/shared/utils/learnerContact';
 import type {CourseLearner} from '../model/types';
 
 export interface CourseLearnersTableProps {
@@ -33,7 +34,7 @@ export function CourseLearnersTable({rows, learnerHref, emptyState}: CourseLearn
             {row.learner.full_name}
           </Link>
           <Text type="supporting" color="secondary">
-            {row.learner.email}
+            {learnerContact(row.learner)}
           </Text>
         </VStack>
       ),

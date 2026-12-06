@@ -19,8 +19,12 @@ import {
 import type {StaffMember, StaffScopeOptions} from '../model/types';
 import {StaffPermissionFields} from './StaffPermissionFields';
 
-const FIELDS = ['modules', 'groupIds', 'courseIds'] as const;
-const FIELD_MAP = {modules: 'permissions', groupIds: 'group_ids', courseIds: 'course_ids'} as const;
+const FIELDS = ['modules', 'groupIds', 'courseGroupId'] as const;
+const FIELD_MAP = {
+  modules: 'permissions',
+  groupIds: 'group_ids',
+  courseGroupId: 'course_group_id',
+} as const;
 
 export interface StaffPermissionsSectionProps {
   member: StaffMember;

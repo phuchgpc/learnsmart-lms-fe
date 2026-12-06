@@ -28,7 +28,7 @@ export const GROUP_TABS: readonly GroupTabConfig[] = [
     href: paths.admin.groupLearners,
     requires: 'users.manage',
   },
-  {key: 'courses', label: copy.courses, href: paths.admin.groupCourses, requires: 'topics.manage'},
+  {key: 'courses', label: copy.courses, href: paths.admin.groupCourses, requires: 'courses.view'},
   {
     key: 'surveys',
     label: copy.surveys,

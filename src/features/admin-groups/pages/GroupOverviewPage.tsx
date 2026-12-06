@@ -1,8 +1,10 @@
 import {Armchair, BookOpen, CircleCheck, Clock, FolderOpen, Lock} from 'lucide-react';
+import {Navigate} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
 import {useLibrary} from '@/features/admin-library';
+import {usePermissions} from '@/features/auth';
 import {useLearners} from '@/features/admin-users';
 import {StatGrid, type StatGridProps} from '@/shared/components/data';
 import {useGroupCourses} from '../api/queries';
@@ -11,8 +13,18 @@ import {useCurrentGroup} from '../hooks/useCurrentGroup';
 /** Counts only: page size 1 returns the total without the rows. */
 const COUNT_ONLY = {pageSize: 1} as const;
 
-/** Group at a glance; every number opens the list behind it. */
+/**
+ * Group at a glance; every number opens the list behind it. A course admin has no learners to
+ * count: their group opens on its courses.
+ */
 export default function GroupOverviewPage() {
+  const group = useCurrentGroup();
+  const {can} = usePermissions();
+  if (!can('groups.manage')) return <Navigate to={paths.admin.groupCourses(group.id)} replace />;
+  return <GroupOverview />;
+}
+
+function GroupOverview() {
   const group = useCurrentGroup();
   const copy = content.admin.group.overview;
   usePageTitle(`${copy.pageTitle} · ${group.name}`);

@@ -10,7 +10,7 @@ import {brand} from '@/shared/config/brand';
 /**
  * Mock certificates, drawn on a canvas (A4 at 150 dpi) and wrapped as a one-page PDF. The real
  * backend fills the course's template with ReportLab (SAD 2): the background image, then the
- * learner's name and the completion date where the template puts them. Colors come from the
+ * learner's name, employee code (if any) and the completion date where the template puts them. Colors come from the
  * theme tokens; text uses the app's Inter font, so Vietnamese renders correctly.
  */
 
@@ -23,6 +23,8 @@ export interface CertificateTemplateData {
 export interface CertificateData {
   template: CertificateTemplateData;
   learnerName: string;
+  /** Printed only when the template shows the code and the learner has one. */
+  employeeCode: string | null;
   issuedAt: string;
 }
 
@@ -109,10 +111,11 @@ export async function renderDefaultBackground(courseTitle: string): Promise<Blob
   ctx.fillStyle = 'black';
   ctx.font = font(400, 34);
   ctx.fillText('Trao cho', LEFT, 480);
-  ctx.fillText('đã hoàn thành khoá học', LEFT, 680);
+  // The employee code line sits between the name and this one.
+  ctx.fillText('đã hoàn thành khoá học', LEFT, 705);
   ctx.font = font(700, 52);
   wrap(ctx, courseTitle, width - LEFT * 2, 2).forEach((line, index) => {
-    ctx.fillText(line, LEFT, 760 + index * 66);
+    ctx.fillText(line, LEFT, 785 + index * 66);
   });
 
   ctx.font = font(400, 24);
@@ -163,6 +166,7 @@ function drawField(
 export async function renderCertificatePdf({
   template,
   learnerName,
+  employeeCode,
   issuedAt,
 }: CertificateData): Promise<Blob> {
   // Outside a browser (contract tests) there is no canvas: a placeholder file is enough.
@@ -181,8 +185,11 @@ export async function renderCertificatePdf({
   if (background) ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
 
   const scale = canvas.width / PAGE_POINTS[template.orientation].width;
-  const {learner_name: name, completion_date: date} = template.fields;
+  const {learner_name: name, employee_code: code, completion_date: date} = template.fields;
   drawField(ctx, name, learnerName, {scale, accent, canShrink: true});
+  if (code.is_shown && employeeCode) {
+    drawField(ctx, code, `${code.prefix}${employeeCode}`, {scale, accent, canShrink: false});
+  }
   drawField(ctx, date, formatCertificateDate(issuedAt, date.format), {
     scale,
     accent,

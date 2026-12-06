@@ -20,15 +20,18 @@ import {clearFailures, hit} from '../lib/throttle';
 /** /me, password change, password reset, invitation (integration doc §3–§6). */
 
 function toMe(user: UserRecord): MeDto {
+  const courseGroup = db.groups.find(group => group.course_admin_id === user.id);
   return {
     id: user.id,
     email: user.email,
     full_name: user.full_name,
+    employee_code: user.employee_code ?? null,
     avatar_url: user.avatar_url,
     roles: rolesOf(user),
     admin_groups: db.groups
       .filter(group => group.admin_id === user.id)
       .map(({id, name}) => ({id, name})),
+    course_admin_group: courseGroup ? {id: courseGroup.id, name: courseGroup.name} : null,
     is_staff: user.is_staff,
     created_at: user.created_at,
   };

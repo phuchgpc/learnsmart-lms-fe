@@ -3,7 +3,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
 import {content} from '@/content/vi';
-import {FormErrorBanner, FormTextField} from '@/shared/components/form';
+import {FormErrorBanner, FormTextField, UNDERLINE_FIELD} from '@/shared/components/form';
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {
   FORGOT_PASSWORD_DEFAULTS,
@@ -34,6 +34,7 @@ export function ForgotPasswordForm({onSubmit}: ForgotPasswordFormProps) {
           type="email"
           label={content.auth.fields.email}
           size="lg"
+          controlClassName={UNDERLINE_FIELD}
           autoComplete="email"
           inputMode="email"
           autoCapitalize="none"
@@ -45,6 +46,7 @@ export function ForgotPasswordForm({onSubmit}: ForgotPasswordFormProps) {
           variant="primary"
           size="lg"
           width="100%"
+          className="h-14 rounded-full font-bold"
           label={content.auth.forgotPassword.submit}
           isLoading={isSubmitting}
         />

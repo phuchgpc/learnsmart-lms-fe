@@ -256,6 +256,7 @@ function TemplateEditor({template}: {template: CertificateTemplate}) {
                 fields={values}
                 texts={{
                   learner_name: editor.sampleName,
+                  employee_code: `${values.employee_code.prefix}${editor.sampleEmployeeCode}`,
                   completion_date: formatCertificateDate(today, values.completion_date.format),
                 }}
                 label={editor.previewLabel(template.course.title)}

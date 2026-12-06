@@ -15,9 +15,11 @@ function toCurrentUser(dto: MeDto): CurrentUser {
     id: dto.id,
     email: dto.email,
     fullName: dto.full_name,
+    employeeCode: dto.employee_code ?? null,
     avatarUrl: dto.avatar_url,
     roles: dto.roles,
     adminGroups: dto.admin_groups,
+    courseAdminGroup: dto.course_admin_group ?? null,
     isStaff: dto.is_staff,
     createdAt: dto.created_at,
   };

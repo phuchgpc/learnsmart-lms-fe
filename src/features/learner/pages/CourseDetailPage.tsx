@@ -1,5 +1,4 @@
 import {useId} from 'react';
-import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
 import {VStack} from '@astryxdesign/core/VStack';
 import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
@@ -14,7 +13,8 @@ import {
   SectionHeader,
 } from '@/shared/components';
 import {useNotify} from '@/shared/hooks/useNotify';
-import {useCourse, useDownloadCertificate} from '../api/queries';
+import {useTopBarBreadcrumbs} from '@/shared/layouts/topBarCrumbs';
+import {useCourse, useDownloadCertificate, useLearningPaths} from '../api/queries';
 import {CourseHero} from '../components/CourseHero';
 import {CourseOutline} from '../components/CourseOutline';
 import {countLessons, nextLesson} from '../model/progress';
@@ -27,7 +27,31 @@ export default function CourseDetailPage() {
   const {data: course, isPending, error, refetch} = useCourse(courseId);
   const download = useDownloadCertificate();
   const notify = useNotify();
+  const {data: pathsData, isPending: isPathsPending} = useLearningPaths();
   usePageTitle(course?.title);
+
+  // The top bar's breadcrumb: my courses › the learning path that holds this course (when it
+  // belongs to one; the first, if several) › this course.
+  const path = pathsData?.results.find(candidate =>
+    candidate.courses.some(item => item.id === courseId),
+  );
+  useTopBarBreadcrumbs(
+    course && !isPathsPending
+      ? [
+          {kind: 'home', label: copy.nav.dashboard, href: paths.home},
+          ...(path
+            ? [
+                {
+                  kind: 'learningPath' as const,
+                  label: path.title,
+                  href: paths.learningPath(path.id),
+                },
+              ]
+            : []),
+          {kind: 'course', label: course.title},
+        ]
+      : undefined,
+  );
 
   if (isPending) return <LoadingState />;
   if (hasErrorCode(error, 'course_not_found')) {
@@ -53,27 +77,21 @@ export default function CourseDetailPage() {
 
   return (
     <PageFrame width="wide" gap={10}>
-      <VStack gap={6}>
-        <Breadcrumbs label={copy.course.breadcrumbLabel}>
-          <BreadcrumbItem href={paths.home}>{copy.nav.dashboard}</BreadcrumbItem>
-          <BreadcrumbItem isCurrent>{course.title}</BreadcrumbItem>
-        </Breadcrumbs>
-        <CourseHero
-          course={course}
-          startHref={start && lessonHref(start)}
-          isDownloadingCertificate={download.isPending}
-          onDownloadCertificate={() =>
-            course.certificate &&
-            download.mutate(
-              {
-                certificateId: course.certificate.id,
-                filename: copy.certificates.filename(course.title),
-              },
-              {onError: notify.error},
-            )
-          }
-        />
-      </VStack>
+      <CourseHero
+        course={course}
+        startHref={start && lessonHref(start)}
+        isDownloadingCertificate={download.isPending}
+        onDownloadCertificate={() =>
+          course.certificate &&
+          download.mutate(
+            {
+              certificateId: course.certificate.id,
+              filename: copy.certificates.filename(course.title),
+            },
+            {onError: notify.error},
+          )
+        }
+      />
 
       <VStack as="section" gap={4} aria-labelledby={outlineId}>
         <SectionHeader

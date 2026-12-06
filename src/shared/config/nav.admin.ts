@@ -2,11 +2,11 @@ import {
   Award,
   BookOpen,
   LayoutDashboard,
-  LayoutGrid,
   Library,
   Route,
   ShieldCheck,
-  UsersRound,
+  User,
+  Users,
 } from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
@@ -31,14 +31,14 @@ export const adminNavOverview: NavSectionConfig = {
       key: 'groups',
       label: copy.allGroups,
       to: paths.admin.groups,
-      icon: LayoutGrid,
+      icon: Users,
       requires: 'groups.manage',
       match: 'exact',
     },
   ],
 };
 
-/** One item per group the user administers; stays selected on the group's tabs. */
+/** One item per group the user works on; stays selected on the group's tabs. */
 export function adminNavGroups(groups: readonly {id: string; name: string}[]): NavSectionConfig {
   return {
     key: 'groups',
@@ -47,13 +47,13 @@ export function adminNavGroups(groups: readonly {id: string; name: string}[]): N
       key: `group-${group.id}`,
       label: group.name,
       to: paths.admin.group(group.id),
-      icon: UsersRound,
-      requires: 'groups.manage',
+      icon: User,
+      requires: 'groups.access',
     })),
   };
 }
 
-/** Course admin and master admin areas (proposed roles `course_admin`, `master_admin`). */
+/** Learning paths (master and course admins), course content and system (master admins). */
 export const adminNavCatalog: NavSectionConfig[] = [
   {
     key: 'learning',
@@ -64,7 +64,7 @@ export const adminNavCatalog: NavSectionConfig[] = [
         label: copy.learningPaths,
         to: paths.admin.learningPaths,
         icon: Route,
-        requires: 'catalog.manage',
+        requires: 'paths.manage',
       },
       {
         key: 'courses',

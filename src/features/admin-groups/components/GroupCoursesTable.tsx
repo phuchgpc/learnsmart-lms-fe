@@ -8,7 +8,7 @@ import {pixel, proportional, Table, type TableColumn} from '@astryxdesign/core/T
 import {Text} from '@astryxdesign/core/Text';
 import {VisuallyHidden} from '@astryxdesign/core/VisuallyHidden';
 import {VStack} from '@astryxdesign/core/VStack';
-import {BookOpen, Tag} from 'lucide-react';
+import {BookOpen, FlagTriangleRight, ListOrdered, SlidersHorizontal, Tag} from 'lucide-react';
 import {content} from '@/content/vi';
 import {formatDate} from '@/lib/format/date';
 import {AppIcon, CoverImage} from '@/shared/components';
@@ -16,7 +16,10 @@ import type {GroupCourse} from '../model/types';
 
 export interface GroupCoursesTableProps {
   courses: GroupCourse[];
-  onEditTopics: (course: GroupCourse) => void;
+  /** Tags a course with topics; without it the topics are read-only. */
+  onEditTopics?: (course: GroupCourse) => void;
+  /** Opens a course's settings (required, in order); without it they are read-only. With neither handler there is no actions column. */
+  onEditSettings?: (course: GroupCourse) => void;
   /** The course's progress report; without it the title is plain text. */
   reportHref?: (courseId: string) => string;
   emptyState: ReactNode;
@@ -28,6 +31,7 @@ const copy = content.admin.courses;
 export function GroupCoursesTable({
   courses,
   onEditTopics,
+  onEditSettings,
   reportHref,
   emptyState,
 }: GroupCoursesTableProps) {
@@ -72,27 +76,64 @@ export function GroupCoursesTable({
         ),
     },
     {
+      key: 'settings',
+      header: copy.columns.settings,
+      width: proportional(1.5, {minWidth: 150}),
+      renderCell: course => (
+        <VStack gap={1} hAlign="start">
+          <Badge
+            variant={course.is_required ? 'brand' : 'neutral-soft'}
+            icon={course.is_required ? <AppIcon icon={FlagTriangleRight} size="xsm" /> : undefined}
+            label={course.is_required ? copy.flags.required : copy.flags.optional}
+          />
+          <Badge
+            variant={course.is_sequential ? 'neutral' : 'neutral-soft'}
+            icon={course.is_sequential ? <AppIcon icon={ListOrdered} size="xsm" /> : undefined}
+            label={course.is_sequential ? copy.flags.sequential : copy.flags.free}
+          />
+        </VStack>
+      ),
+    },
+    {
       key: 'assigned_at',
       header: copy.columns.assignedAt,
       width: proportional(1, {minWidth: 120}),
       renderCell: course => <Text>{formatDate(course.assigned_at)}</Text>,
     },
-    {
-      key: 'actions',
-      header: <VisuallyHidden>{copy.columns.actions}</VisuallyHidden>,
-      width: pixel(140),
-      align: 'end',
-      renderCell: course => (
-        <Button
-          variant="ghost"
-          size="sm"
-          label={copy.editTopics}
-          tooltip={copy.editTopicsFor(course.title)}
-          icon={<AppIcon icon={Tag} />}
-          onClick={() => onEditTopics(course)}
-        />
-      ),
-    },
+    ...(onEditTopics || onEditSettings
+      ? [
+          {
+            key: 'actions',
+            header: <VisuallyHidden>{copy.columns.actions}</VisuallyHidden>,
+            width: pixel(onEditTopics && onEditSettings ? 260 : 140),
+            align: 'end' as const,
+            renderCell: (course: GroupCourse) => (
+              <HStack gap={1} hAlign="end">
+                {onEditSettings && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    label={copy.editSettings}
+                    tooltip={copy.editSettingsFor(course.title)}
+                    icon={<AppIcon icon={SlidersHorizontal} />}
+                    onClick={() => onEditSettings(course)}
+                  />
+                )}
+                {onEditTopics && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    label={copy.editTopics}
+                    tooltip={copy.editTopicsFor(course.title)}
+                    icon={<AppIcon icon={Tag} />}
+                    onClick={() => onEditTopics(course)}
+                  />
+                )}
+              </HStack>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return <Table data={courses} columns={columns} idKey="id" hasHover emptyState={emptyState} />;

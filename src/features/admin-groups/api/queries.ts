@@ -1,6 +1,6 @@
 import {keepPreviousData, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import type {PageParams} from '@/lib/api/pagination';
-import type {GroupCourseListParams, GroupUpdate} from '../model/types';
+import type {GroupCourseListParams, GroupCourseUpdate, GroupUpdate} from '../model/types';
 import {groupsApi} from './groupsApi';
 
 export const groupKeys = {
@@ -12,6 +12,8 @@ export const groupKeys = {
   courses: (groupId: string) => [...groupKeys.all, groupId, 'courses'] as const,
   courseList: (groupId: string, params: GroupCourseListParams) =>
     [...groupKeys.courses(groupId), params] as const,
+  course: (groupId: string, courseId: string) =>
+    [...groupKeys.courses(groupId), 'detail', courseId] as const,
 };
 
 /* Groups ------------------------------------------------------------------ */
@@ -110,11 +112,21 @@ export function useGroupCourses(groupId: string, params: GroupCourseListParams =
   });
 }
 
-export function useSetCourseTopics(groupId: string) {
+/** Changes one assigned course for this group only: its topics and/or how it is taken. */
+/** One course with its lessons as this group takes them; idle while `courseId` is null. */
+export function useGroupCourse(groupId: string, courseId: string | null) {
+  return useQuery({
+    queryKey: groupKeys.course(groupId, courseId ?? ''),
+    queryFn: () => groupsApi.getGroupCourse(groupId, courseId ?? ''),
+    enabled: courseId !== null,
+  });
+}
+
+export function useUpdateGroupCourse(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({courseId, topicIds}: {courseId: string; topicIds: string[]}) =>
-      groupsApi.setCourseTopics(groupId, courseId, topicIds),
+    mutationFn: ({courseId, changes}: {courseId: string; changes: GroupCourseUpdate}) =>
+      groupsApi.updateGroupCourse(groupId, courseId, changes),
     onSuccess: () => queryClient.invalidateQueries({queryKey: groupKeys.courses(groupId)}),
   });
 }

@@ -6,6 +6,7 @@ import {Plus, Route} from 'lucide-react';
 import {useNavigate} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
+import {usePermissions} from '@/features/auth';
 import {AppIcon, ErrorState, LoadingState, Page} from '@/shared/components';
 import {ConfirmDialog, ListEmpty, SearchField, TableFooter} from '@/shared/components/data';
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
@@ -19,10 +20,14 @@ import type {CatalogLearningPath} from '../model/types';
 const FILTERS = ['q'] as const;
 const copy = content.catalog.paths;
 
-/** Learning paths: ordered groups of courses shown on the learner dashboard (item 21). */
+/**
+ * Learning paths: ordered groups of courses shown on the learner dashboard (item 21). Master
+ * admins create and delete them; a course admin opens them to place their group's courses.
+ */
 export default function LearningPathsPage() {
   const navigate = useNavigate();
   const notify = useNotify();
+  const isMaster = usePermissions().can('catalog.manage');
   const list = useListParams(FILTERS);
   const learningPaths = useLearningPaths({
     search: list.filters.q,
@@ -45,7 +50,7 @@ export default function LearningPathsPage() {
     }
   };
 
-  const createButton = (
+  const createButton = isMaster && (
     <Button
       variant="primary"
       label={copy.create}
@@ -55,7 +60,11 @@ export default function LearningPathsPage() {
   );
 
   return (
-    <Page title={copy.pageTitle} description={copy.description} actions={createButton}>
+    <Page
+      title={copy.pageTitle}
+      description={isMaster ? copy.description : copy.courseAdminDescription}
+      actions={createButton}
+    >
       <HStack gap={3} wrap="wrap" vAlign="end">
         <SearchField
           label={copy.searchLabel}
@@ -74,7 +83,7 @@ export default function LearningPathsPage() {
           <LearningPathTable
             paths={learningPaths.data.results}
             pathHref={paths.admin.learningPath}
-            onRemove={setRemoving}
+            onRemove={isMaster ? setRemoving : undefined}
             emptyState={
               <ListEmpty
                 icon={Route}
@@ -82,7 +91,7 @@ export default function LearningPathsPage() {
                 empty={copy.empty}
                 noResults={copy.noResults}
                 onClear={list.clearFilters}
-                action={createButton}
+                action={createButton || undefined}
               />
             }
           />
@@ -95,20 +104,24 @@ export default function LearningPathsPage() {
         </VStack>
       )}
 
-      <LearningPathInfoDialog
-        isOpen={createDialog.isOpen}
-        onOpenChange={createDialog.setIsOpen}
-        onCreated={path => void navigate(paths.admin.learningPath(path.id))}
-      />
-      <ConfirmDialog
-        isOpen={removing !== null}
-        onOpenChange={isOpen => !isOpen && setRemoving(null)}
-        title={removing ? copy.confirmRemove.title(removing.title) : ''}
-        description={copy.confirmRemove.description}
-        actionLabel={copy.confirmRemove.action}
-        onConfirm={confirmRemove}
-        isLoading={deletePath.isPending}
-      />
+      {isMaster && (
+        <>
+          <LearningPathInfoDialog
+            isOpen={createDialog.isOpen}
+            onOpenChange={createDialog.setIsOpen}
+            onCreated={path => void navigate(paths.admin.learningPath(path.id))}
+          />
+          <ConfirmDialog
+            isOpen={removing !== null}
+            onOpenChange={isOpen => !isOpen && setRemoving(null)}
+            title={removing ? copy.confirmRemove.title(removing.title) : ''}
+            description={copy.confirmRemove.description}
+            actionLabel={copy.confirmRemove.action}
+            onConfirm={confirmRemove}
+            isLoading={deletePath.isPending}
+          />
+        </>
+      )}
     </Page>
   );
 }

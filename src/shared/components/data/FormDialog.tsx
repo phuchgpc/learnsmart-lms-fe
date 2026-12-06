@@ -1,9 +1,8 @@
 import {useId, type FormEvent, type ReactNode} from 'react';
 import {Button} from '@astryxdesign/core/Button';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {HStack} from '@astryxdesign/core/HStack';
 import {VStack} from '@astryxdesign/core/VStack';
 import {content} from '@/content/vi';
+import {DialogFrame} from './DialogFrame';
 
 export interface FormDialogProps {
   isOpen: boolean;
@@ -34,15 +33,15 @@ export function FormDialog({
 }: FormDialogProps) {
   const formId = useId();
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={width} purpose="form" padding={0}>
-      <DialogHeader title={title} subtitle={subtitle} onOpenChange={onOpenChange} />
-      <form id={formId} noValidate onSubmit={onSubmit}>
-        <VStack gap={4} padding={5}>
-          {children}
-        </VStack>
-      </form>
-      <HStack gap={2} hAlign="end" padding={5} className="border-t border-border">
-        {footer ?? (
+    <DialogFrame
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      title={title}
+      subtitle={subtitle}
+      width={width}
+      purpose="form"
+      footer={
+        footer ?? (
           <>
             <Button
               variant="ghost"
@@ -57,8 +56,12 @@ export function FormDialog({
               isLoading={isSubmitting}
             />
           </>
-        )}
-      </HStack>
-    </Dialog>
+        )
+      }
+    >
+      <form id={formId} noValidate onSubmit={onSubmit}>
+        <VStack gap={4}>{children}</VStack>
+      </form>
+    </DialogFrame>
   );
 }

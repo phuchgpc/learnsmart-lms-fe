@@ -7,12 +7,14 @@ import {
   type CatalogLesson,
   type CourseStatus,
   type CourseStructureInput,
+  type GroupOption,
   type LessonPatch,
+  type CourseInfoInput,
   type NewLessonInput,
 } from '@/features/admin-catalog/model/types';
 import type {LessonKind} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {CourseRecord, LessonRecord, UserRecord} from '../data/records';
+import type {CourseRecord, GroupRecord, LessonRecord, UserRecord} from '../data/records';
 import {commit, db, findUser, newId} from '../db';
 import {
   findScormPackage,
@@ -43,11 +45,11 @@ import {
   validationError,
 } from '../lib/http';
 import {hit} from '../lib/throttle';
+import {clearLessonOverrides} from '../lib/courseSettings';
 
 /**
  * Catalog management (proposed: docs/catalog-api-de-xuat.md): courses, their modules and
- * lessons, ordering and publishing. Course admins reach the courses they administer, master
- * admins every course; anything else is a 404 like a missing id.
+ * lessons, ordering, publishing, and giving courses to groups. Master admins only.
  */
 
 const LESSON_KINDS: readonly LessonKind[] = ['video', 'scorm', 'survey'];
@@ -62,6 +64,21 @@ const statusOf = (course: CourseRecord): CourseStatus =>
 const lessonsOf = (course: CourseRecord) => course.modules.flatMap(module => module.lessons);
 const byName = (a: string, b: string) => a.localeCompare(b, 'vi');
 
+/** Groups the course is given to. */
+const assignedGroups = (courseId: string) =>
+  db.groups.filter(group =>
+    db.assignments.some(a => a.course_id === courseId && a.group_id === group.id),
+  );
+
+function toGroupOption(group: GroupRecord): GroupOption {
+  const admin = group.course_admin_id ? findUser(group.course_admin_id) : undefined;
+  return {
+    id: group.id,
+    name: group.name,
+    course_admin: admin ? {id: admin.id, full_name: admin.full_name} : null,
+  };
+}
+
 export function toCourseSummary(course: CourseRecord): CatalogCourseSummary {
   return {
     id: course.id,
@@ -73,9 +90,10 @@ export function toCourseSummary(course: CourseRecord): CatalogCourseSummary {
     lesson_count: lessonsOf(course).length,
     group_count: new Set(db.assignments.filter(a => a.course_id === course.id).map(a => a.group_id))
       .size,
-    admins: db.courseAdmins
-      .filter(row => row.course_id === course.id)
-      .map(row => findUser(row.user_id))
+    is_required: course.is_required ?? false,
+    is_sequential: course.is_sequential ?? false,
+    admins: assignedGroups(course.id)
+      .map(group => (group.course_admin_id ? findUser(group.course_admin_id) : undefined))
       .filter((user): user is UserRecord => Boolean(user))
       .map(user => ({id: user.id, full_name: user.full_name}))
       .sort((a, b) => byName(a.full_name, b.full_name)),
@@ -91,6 +109,7 @@ function toLesson(lesson: LessonRecord): CatalogLesson {
     title: lesson.title,
     kind: lesson.kind,
     order: lesson.order,
+    is_required: lesson.is_required ?? false,
     video: video ? toVideoAsset(video) : null,
     scorm_package: pkg ? toScormPackage(pkg) : null,
     survey: lesson.survey
@@ -105,6 +124,9 @@ function toLesson(lesson: LessonRecord): CatalogLesson {
 function toCourse(course: CourseRecord): CatalogCourse {
   return {
     ...toCourseSummary(course),
+    groups: assignedGroups(course.id)
+      .map(toGroupOption)
+      .sort((a, b) => byName(a.name, b.name)),
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,
@@ -162,7 +184,8 @@ export function lessonProblem(lesson: LessonRecord): string | null {
 /** Uploads to attach, checked against the lesson kind. Field errors keyed like the API. */
 function readContent(kind: LessonKind, body: Partial<LessonPatch>, existing?: LessonRecord) {
   const errors: Record<string, string[]> = {};
-  const content: Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey'> = {};
+  const content: Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey' | 'is_required'> =
+    {};
 
   if (body.video_id !== undefined) {
     const video = findVideo(body.video_id);
@@ -179,6 +202,12 @@ function readContent(kind: LessonKind, body: Partial<LessonPatch>, existing?: Le
     } else if (pkg.state === 'uploading') {
       errors.scorm_package_id = ['Gói SCORM chưa tải lên xong.'];
     } else content.scorm_package_id = pkg.id;
+  }
+  if (typeof body.is_required === 'boolean') content.is_required = body.is_required;
+  if (body.is_required !== undefined && typeof body.is_required !== 'boolean') {
+    errors.is_required = ['Phải là true hoặc false.'];
+  } else if (body.is_required && kind !== 'video') {
+    errors.is_required = ['Chỉ bài học video mới đặt được bắt buộc.'];
   }
   if (Object.keys(errors).length) return {error: validationError(errors)};
 
@@ -232,8 +261,8 @@ export const catalogHandlers = [
 
   http.post(
     apiPath(endpoints.catalogCourses),
-    withCatalog(async ({request, user}) => {
-      const body = await readJson<{title: string; description: string}>(request);
+    withCatalog(async ({request}) => {
+      const body = await readJson<Partial<CourseInfoInput>>(request);
       const title = readTitle(body.title);
       if (title.error !== undefined) return validationError({title: [title.error]});
       const now = nowIso();
@@ -242,14 +271,16 @@ export const catalogHandlers = [
         title: title.title,
         description: typeof body.description === 'string' ? body.description.trim() : '',
         thumbnail_url: null,
+        estimated_minutes: null,
+        is_required: body.is_required === true,
+        is_sequential: body.is_sequential === true,
         published_at: null,
         created_at: now,
         updated_at: now,
         modules: [],
       };
       db.courses.push(course);
-      // A course admin manages what they create; master admins assign admins on the staff page.
-      if (!user.is_master_admin) db.courseAdmins.push({user_id: user.id, course_id: course.id});
+      // A new course belongs to no group: master admins give it to groups afterwards.
       commit();
       return HttpResponse.json(toCourse(course), {status: 201});
     }),
@@ -268,13 +299,21 @@ export const catalogHandlers = [
     withCatalog<{courseId: string}>(async ({request, params, user}) => {
       const course = findManageableCourse(user, params.courseId);
       if (!course) return courseNotFound();
-      const body = await readJson<{title: string; description: string}>(request);
+      const body = await readJson<Partial<CourseInfoInput>>(request);
       if (body.title !== undefined) {
         const title = readTitle(body.title);
         if (title.error !== undefined) return validationError({title: [title.error]});
         course.title = title.title;
       }
       if (typeof body.description === 'string') course.description = body.description.trim();
+      // The master admin's default reaches every group: a group's own setting for what they
+      // change is dropped, so the new value applies everywhere.
+      for (const field of ['is_required', 'is_sequential'] as const) {
+        const value = body[field];
+        if (typeof value !== 'boolean' || value === (course[field] ?? false)) continue;
+        course[field] = value;
+        db.assignments.filter(a => a.course_id === course.id).forEach(a => (a[field] = null));
+      }
       changed(course);
       return HttpResponse.json(toCourse(course));
     }),
@@ -290,18 +329,60 @@ export const catalogHandlers = [
         return apiError(
           409,
           'course_assigned',
-          `Khoá học đang được giao cho ${groups} nhóm. Gỡ khỏi các nhóm trước khi xoá.`,
+          `Khoá học đang được giao cho ${groups} lớp. Gỡ khỏi các lớp trước khi xoá.`,
         );
       }
       forgetLessons(new Set(lessonsOf(course).map(lesson => lesson.id)));
       db.courses = db.courses.filter(candidate => candidate !== course);
-      db.courseAdmins = db.courseAdmins.filter(row => row.course_id !== course.id);
       db.certificates = db.certificates.filter(c => c.course_id !== course.id);
       db.learningPaths.forEach(path => {
         path.course_ids = path.course_ids.filter(id => id !== course.id);
       });
       commit();
       return noContent();
+    }),
+  ),
+
+  http.get(
+    apiPath(endpoints.catalogGroups),
+    withCatalog(({request}) =>
+      paginate(
+        request,
+        db.groups.map(toGroupOption).sort((a, b) => byName(a.name, b.name)),
+      ),
+    ),
+  ),
+
+  http.put(
+    apiPath(endpoints.catalogCourseGroups(':courseId')),
+    withCatalog<{courseId: string}>(async ({request, params, user}) => {
+      const course = findManageableCourse(user, params.courseId);
+      if (!course) return courseNotFound();
+      const {group_ids: groupIds} = await readJson<{group_ids: unknown}>(request);
+      if (!Array.isArray(groupIds) || groupIds.some(id => typeof id !== 'string')) {
+        return validationError({group_ids: ['Danh sách lớp không hợp lệ.']});
+      }
+      const ids = [...new Set(groupIds as string[])];
+      if (ids.some(id => !db.groups.some(group => group.id === id))) {
+        return validationError({group_ids: ['Có lớp không tồn tại.']});
+      }
+      // Groups that already have the course keep their topics and settings; new ones start from
+      // the course's defaults; the rest lose it.
+      db.assignments = [
+        ...db.assignments.filter(a => a.course_id !== course.id || ids.includes(a.group_id)),
+        ...ids
+          .filter(id => !db.assignments.some(a => a.course_id === course.id && a.group_id === id))
+          .map(id => ({
+            group_id: id,
+            course_id: course.id,
+            assigned_at: nowIso(),
+            topic_ids: [],
+            is_required: null,
+            is_sequential: null,
+          })),
+      ];
+      commit();
+      return HttpResponse.json(toCourse(course));
     }),
   ),
 
@@ -494,6 +575,13 @@ export const catalogHandlers = [
       }
       const result = readContent(found.lesson.kind, body, found.lesson);
       if (result.error) return result.error;
+      // The master admin's default reaches every group, as for the course's settings.
+      if (
+        typeof body.is_required === 'boolean' &&
+        body.is_required !== (found.lesson.is_required ?? false)
+      ) {
+        clearLessonOverrides(found.course.id, found.lesson.id);
+      }
       Object.assign(found.lesson, result.content, title ? {title} : {});
       changed(found.course);
       return HttpResponse.json(toLesson(found.lesson));

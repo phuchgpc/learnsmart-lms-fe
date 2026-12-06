@@ -6,6 +6,7 @@ import {
 } from '@/features/admin-certificates/model/background';
 import {
   DATE_FORMATS,
+  EMPLOYEE_CODE_PREFIX_MAX,
   FONT_SIZE_LIMITS,
   TEXT_ALIGNS,
   TEXT_COLORS,
@@ -20,6 +21,7 @@ import type {CourseRecord} from '../data/records';
 import {commit, db} from '../db';
 import {renderCertificatePdf} from '../lib/certificatePdf';
 import {
+  DEFAULT_EMPLOYEE_CODE_FIELD,
   effectiveTemplate,
   storeBackground,
   templateRecordOf,
@@ -46,6 +48,7 @@ import {withUser, type UserResolver} from '../lib/session';
 const LINK_TTL_MS = 10 * 60_000;
 /** Printed on the sample PDF. */
 const SAMPLE_NAME = 'Nguyễn Thị Phương Thảo';
+const SAMPLE_EMPLOYEE_CODE = 'NV-0012';
 
 const KINDS: readonly TemplateKind[] = ['custom', 'default'];
 
@@ -104,6 +107,28 @@ function readField(raw: unknown, label: string, problems: string[]): Certificate
   return problems.length === before ? (field as CertificateField) : null;
 }
 
+/**
+ * The employee code line. Optional in the request: left out, it is not printed (templates
+ * saved before the field existed keep working).
+ */
+function readEmployeeCode(
+  raw: unknown,
+  problems: string[],
+): CertificateFields['employee_code'] | null {
+  if (raw === undefined) return {...DEFAULT_EMPLOYEE_CODE_FIELD, is_shown: false};
+  const label = 'Mã số nhân viên';
+  const field = readField(raw, label, problems);
+  const {is_shown: isShown, prefix} = (raw ?? {}) as {is_shown?: unknown; prefix?: unknown};
+  const before = problems.length;
+  if (typeof isShown !== 'boolean') problems.push(`${label}: thiếu lựa chọn in hay không.`);
+  if (typeof prefix !== 'string' || prefix.length > EMPLOYEE_CODE_PREFIX_MAX) {
+    problems.push(`${label}: chữ đứng trước mã tối đa ${EMPLOYEE_CODE_PREFIX_MAX} ký tự.`);
+  }
+  return field && problems.length === before
+    ? {...field, is_shown: isShown as boolean, prefix: prefix as string}
+    : null;
+}
+
 function readFields(json: unknown): {fields: CertificateFields} | {problems: string[]} {
   let raw: Partial<Record<keyof CertificateFields, unknown>>;
   try {
@@ -118,7 +143,8 @@ function readFields(json: unknown): {fields: CertificateFields} | {problems: str
   if (!DATE_FORMATS.includes(format as never)) {
     problems.push('Ngày hoàn thành: định dạng ngày không hợp lệ.');
   }
-  if (problems.length || !name || !date) return {problems};
+  const code = readEmployeeCode(raw.employee_code, problems);
+  if (problems.length || !name || !date || !code) return {problems};
   const pick = ({x, y, font_size, is_bold, align, color}: CertificateField) => ({
     x,
     y,
@@ -130,6 +156,7 @@ function readFields(json: unknown): {fields: CertificateFields} | {problems: str
   return {
     fields: {
       learner_name: pick(name),
+      employee_code: {...pick(code), is_shown: code.is_shown, prefix: code.prefix},
       completion_date: {
         ...pick(date),
         format: format as CertificateFields['completion_date']['format'],
@@ -237,6 +264,7 @@ export const certificateTemplateHandlers = [
       const pdf = await renderCertificatePdf({
         template: await effectiveTemplate(course),
         learnerName: SAMPLE_NAME,
+        employeeCode: SAMPLE_EMPLOYEE_CODE,
         issuedAt: nowIso(),
       });
       const url = URL.createObjectURL(pdf);

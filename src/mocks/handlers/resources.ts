@@ -13,7 +13,7 @@ import {endpoints} from '@/lib/api/endpoints';
 import type {ScormPackageRecord, UserRecord, VideoRecord} from '../data/records';
 import {commit, db, findUser} from '../db';
 import {findScormPackage, findVideo} from '../lib/assets';
-import {canDeleteUpload, isCourseAdmin, lessonsUsing, withCatalog} from '../lib/catalogAccess';
+import {canDeleteUpload, lessonsUsing, withCatalog} from '../lib/catalogAccess';
 import {
   apiError,
   apiPath,
@@ -78,7 +78,7 @@ function toResource(upload: Upload, user: UserRecord): CatalogResource {
         status: course.published_at ? 'published' : 'draft',
       },
       lesson: {id: lesson.id, title: lesson.title},
-      can_manage: Boolean(user.is_master_admin) || isCourseAdmin(user, course.id),
+      can_manage: Boolean(user.is_master_admin),
     })),
     can_delete: canDeleteUpload(user, record),
   };

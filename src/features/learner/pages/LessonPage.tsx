@@ -1,57 +1,58 @@
 import {Heading} from '@astryxdesign/core/Heading';
-import {HStack} from '@astryxdesign/core/HStack';
-import {IconButton} from '@astryxdesign/core/IconButton';
+import {Button} from '@astryxdesign/core/Button';
 import {Link} from '@astryxdesign/core/Link';
-import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {Maximize} from 'lucide-react';
+import {Lock} from 'lucide-react';
 import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
 import {hasErrorCode} from '@/lib/api/errors';
 import {
-  AppIcon,
   ErrorState,
   LoadingState,
   NotFoundState,
   PageFrame,
   ProgressMeter,
-  StatusBadge,
+  StateMessage,
 } from '@/shared/components';
-import {useFullscreen} from '@/shared/hooks/useFullscreen';
+import {useFireworks} from '@/shared/hooks/useFireworks';
 import {LearningLayout} from '@/shared/layouts/LearningLayout';
+import {FIREWORKS_MS} from '@/shared/motion/fireworks';
 import {useCourse, useLesson} from '../api/queries';
-import {LESSON_KINDS} from '../config/lessonKinds';
 import {CourseOutline} from '../components/CourseOutline';
 import {LessonContent} from '../components/LessonContent';
 import {LessonPager} from '../components/LessonPager';
 import {PlayerFrame} from '../components/LessonPlayer';
 import {SurveyLessonContent} from '../components/SurveyLesson';
 import {useCompletionNotice} from '../hooks/useCompletionNotice';
+import {lockedLessonIds} from '../model/access';
 import {lessonNeighbours} from '../model/progress';
 
 /**
  * B4 — lesson page: course table of contents + the lesson: a player that fills the rest of the
  * screen (HLS video, SCORM) or a survey form. Progress comes back as the learner goes, so the
- * status here and in the outline updates while learning; finishing the course says so.
+ * status here and in the outline updates while learning; finishing the course says so. Once the
+ * lesson is completed, a full-width button pinned to the bottom goes on to the next lesson.
  */
+
 export default function LessonPage() {
   const {courseId = '', lessonId = ''} = useParams();
   const copy = content.learner;
   const {data: course, isPending, error, refetch} = useCourse(courseId);
   const lessonQuery = useLesson(lessonId);
   const lessonStatus = lessonQuery.data?.status;
-  useCompletionNotice(lessonId, lessonStatus, copy.lesson.completedToast);
-  useCompletionNotice(courseId, course?.status, copy.lesson.courseCompletedToast);
-  const {
-    ref: playerRef,
-    isSupported: canFullscreen,
-    toggle: toggleFullscreen,
-  } = useFullscreen<HTMLDivElement>();
-  const {current, previous, next} = course
+  // Finishing a lesson sets off fireworks over the screen; finishing the whole course, a longer show.
+  const fireworks = useFireworks();
+  useCompletionNotice(lessonId, lessonStatus, copy.lesson.completedToast, () =>
+    fireworks(FIREWORKS_MS.lesson),
+  );
+  useCompletionNotice(courseId, course?.status, copy.lesson.courseCompletedToast, () =>
+    fireworks(FIREWORKS_MS.course),
+  );
+  const {current, next} = course
     ? lessonNeighbours(course, lessonId)
-    : {current: undefined, previous: undefined, next: undefined};
+    : {current: undefined, next: undefined};
   usePageTitle(current?.title);
 
   if (isPending) return <LoadingState />;
@@ -83,8 +84,22 @@ export default function LessonPage() {
     );
   }
 
+  // A lesson of a sequential course that is not open yet (also when the API refuses it).
+  if (lockedLessonIds(course).has(current.id) || hasErrorCode(lessonQuery.error, 'lesson_locked')) {
+    return (
+      <StateMessage
+        icon={Lock}
+        headingLevel={1}
+        title={copy.lesson.locked.title}
+        description={copy.lesson.locked.description}
+        actions={<Button variant="primary" href={courseHref} label={copy.lesson.backToCourse} />}
+      />
+    );
+  }
+
   const lessonHref = (lesson: {id: string}) => paths.lesson(course.id, lesson.id);
   const isSurvey = current.kind === 'survey';
+  const isCompleted = lessonStatus === 'completed' || current.status === 'completed';
 
   return (
     <LearningLayout
@@ -102,45 +117,19 @@ export default function LessonPage() {
             lessonHref={lessonHref}
             currentLessonId={current.id}
             density="compact"
+            isOnlyCompletedOpen={course.is_sequential}
           />
         </VStack>
       }
       header={
         <VStack gap={1}>
-          <HStack gap={3} vAlign="center" wrap="wrap">
-            <Text type="label" color="secondary">
-              {current.moduleTitle}
-            </Text>
-            <HStack gap={1.5} vAlign="center">
-              <AppIcon icon={LESSON_KINDS[current.kind].icon} size="sm" color="secondary" />
-              <Text type="label" color="secondary">
-                {LESSON_KINDS[current.kind].label}
-              </Text>
-            </HStack>
-            <StatusBadge status={lessonStatus ?? current.status} />
-          </HStack>
-          <Heading level={1} weight="bold" textWrap="balance">
+          <Heading level={3} weight="bold" textWrap="balance">
             {current.title}
           </Heading>
         </VStack>
       }
-      actions={
-        <HStack gap={2} vAlign="center" wrap="wrap">
-          {canFullscreen && !isSurvey && (
-            <IconButton
-              variant="ghost"
-              label={copy.lesson.fullscreen}
-              tooltip={copy.lesson.fullscreen}
-              icon={<AppIcon icon={Maximize} />}
-              onClick={toggleFullscreen}
-            />
-          )}
-          <LessonPager
-            previousHref={previous && lessonHref(previous)}
-            nextHref={next && lessonHref(next)}
-            courseHref={courseHref}
-          />
-        </HStack>
+      footer={
+        isCompleted && <LessonPager nextHref={next && lessonHref(next)} courseHref={courseHref} />
       }
     >
       {isSurvey ? (
@@ -158,7 +147,7 @@ export default function LessonPage() {
               value={lessonQuery.data.scorm.percent}
             />
           ) : null}
-          <PlayerFrame ref={playerRef}>
+          <PlayerFrame>
             <LessonContent
               lesson={lessonQuery.data}
               isPending={lessonQuery.isPending}

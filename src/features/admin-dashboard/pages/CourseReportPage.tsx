@@ -8,6 +8,7 @@ import {BookOpen, CircleCheck, CircleDot, Circle, Gauge, UsersRound} from 'lucid
 import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import {useCurrentGroup} from '@/features/admin-groups/hooks/useCurrentGroup';
 import {hasErrorCode} from '@/lib/api/errors';
@@ -155,7 +156,11 @@ export default function CourseReportPage() {
         <HStack gap={3} wrap="wrap" vAlign="end">
           <SearchField
             label={copy.learners.searchLabel}
-            placeholder={copy.learners.searchPlaceholder}
+            placeholder={
+              features.employeeCode
+                ? copy.learners.searchPlaceholderWithCode
+                : copy.learners.searchPlaceholder
+            }
             value={list.filters.q}
             onChange={value => list.setFilter('q', value)}
           />

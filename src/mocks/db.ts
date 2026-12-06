@@ -8,7 +8,7 @@ import type {GroupRecord, MockDatabase, UserRecord} from './data/records';
  * restores the seed.
  */
 /** Bump when the seed changes so open tabs drop stale saved data. */
-const STORAGE_KEY = 'learnsmart.mock-db.v10';
+const STORAGE_KEY = 'learnsmart.mock-db.v17';
 
 function storage(): Storage | null {
   try {
@@ -74,11 +74,20 @@ export function isGroupAdminOf(group: GroupRecord, userId: string): boolean {
   return group.admin_id === userId;
 }
 
-/** Admin of the group or an active (not blocked) member. */
-export function canSeeGroup(group: GroupRecord, userId: string): boolean {
+export function isCourseAdminOf(group: GroupRecord, userId: string): boolean {
+  return group.course_admin_id === userId;
+}
+
+/** Takes the group's courses as a learner: its group admin or an active (not blocked) member. */
+export function isLearnerOf(group: GroupRecord, userId: string): boolean {
   if (isGroupAdminOf(group, userId)) return true;
   const m = membership(group.id, userId);
   return Boolean(m && !m.blocked);
+}
+
+/** Learners of the group, and its course admin (who manages courses, not learning). */
+export function canSeeGroup(group: GroupRecord, userId: string): boolean {
+  return isCourseAdminOf(group, userId) || isLearnerOf(group, userId);
 }
 
 /** SPA roles (integration doc §6.1 + proposed `course_admin`, `master_admin`). */
@@ -88,7 +97,7 @@ export function rolesOf(user: UserRecord): UserRole[] {
   if (user.is_master_admin) roles.push('master_admin');
   const isAdmin = db.groups.some(group => group.admin_id === user.id);
   if (isAdmin) roles.push('group_admin');
-  if (db.courseAdmins.some(row => row.user_id === user.id)) roles.push('course_admin');
+  if (db.groups.some(group => group.course_admin_id === user.id)) roles.push('course_admin');
   if (isAdmin || db.memberships.some(m => m.user_id === user.id)) roles.push('learner');
   return roles;
 }
@@ -100,7 +109,7 @@ export function seatsUsed(group: GroupRecord): number {
 
 /** Groups where the user is an active member or the admin — the source of their courses. */
 export function activeGroupIds(userId: string): string[] {
-  return db.groups.filter(group => canSeeGroup(group, userId)).map(group => group.id);
+  return db.groups.filter(group => isLearnerOf(group, userId)).map(group => group.id);
 }
 
 export function newId(prefix: string): string {

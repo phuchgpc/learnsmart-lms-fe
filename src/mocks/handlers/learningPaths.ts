@@ -5,9 +5,9 @@ import {
   type LearningPathInfoInput,
 } from '@/features/admin-catalog/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {CourseRecord, LearningPathRecord} from '../data/records';
+import type {CourseRecord, LearningPathRecord, UserRecord} from '../data/records';
 import {commit, db, newId} from '../db';
-import {findManageableCourse, withCatalog} from '../lib/catalogAccess';
+import {pathCourseScope, withCatalog, withPaths} from '../lib/catalogAccess';
 import {
   apiError,
   apiPath,
@@ -23,8 +23,9 @@ import {
 import {hit} from '../lib/throttle';
 
 /**
- * Learning paths (proposed catalog API §5). Every catalog manager edits every path; a course
- * admin adds only courses they administer (courses already in the path stay).
+ * Learning paths (proposed catalog API §5). Master admins create, rename, delete and fill them.
+ * A course admin sees in each path only the courses given to their group, and adds, removes and
+ * reorders those; the path's other courses are hidden from them and keep their places.
  */
 
 const TITLE_MAX = 200;
@@ -32,13 +33,15 @@ const TITLE_MAX = 200;
 const pathNotFound = () =>
   apiError(404, 'learning_path_not_found', 'Không tìm thấy learning path.');
 
-function toPath(path: LearningPathRecord): CatalogLearningPath {
+function toPath(path: LearningPathRecord, user: UserRecord): CatalogLearningPath {
+  const scope = pathCourseScope(user);
   return {
     id: path.id,
     title: path.title,
     description: path.description,
     cover_url: path.cover_url,
     courses: path.course_ids
+      .filter(id => !scope || scope.has(id))
       .map(id => db.courses.find(course => course.id === id))
       .filter((course): course is CourseRecord => Boolean(course))
       .map(course => ({
@@ -53,10 +56,10 @@ function toPath(path: LearningPathRecord): CatalogLearningPath {
 
 const findPath = (pathId: string) => db.learningPaths.find(path => path.id === pathId);
 
-function saved(path: LearningPathRecord, status = 200) {
+function saved(path: LearningPathRecord, user: UserRecord, status = 200) {
   path.updated_at = nowIso();
   commit();
-  return HttpResponse.json(toPath(path), {status});
+  return HttpResponse.json(toPath(path, user), {status});
 }
 
 function readInfo(body: Partial<LearningPathInfoInput>, isPartial: boolean) {
@@ -75,18 +78,20 @@ function readInfo(body: Partial<LearningPathInfoInput>, isPartial: boolean) {
 export const learningPathHandlers = [
   http.get(
     apiPath(endpoints.catalogLearningPaths),
-    withCatalog(({request}) => {
+    withPaths(({request, user}) => {
       const search = queryParams(request).get('search');
       return paginate(
         request,
-        db.learningPaths.filter(path => matches(search, path.title)).map(toPath),
+        db.learningPaths
+          .filter(path => matches(search, path.title))
+          .map(path => toPath(path, user)),
       );
     }),
   ),
 
   http.post(
     apiPath(endpoints.catalogLearningPaths),
-    withCatalog(async ({request}) => {
+    withCatalog(async ({request, user}) => {
       const result = readInfo(await readJson<LearningPathInfoInput>(request), false);
       if (result.error) return result.error;
       const path: LearningPathRecord = {
@@ -98,27 +103,27 @@ export const learningPathHandlers = [
         updated_at: nowIso(),
       };
       db.learningPaths.push(path);
-      return saved(path, 201);
+      return saved(path, user, 201);
     }),
   ),
 
   http.get(
     apiPath(endpoints.catalogLearningPath(':pathId')),
-    withCatalog<{pathId: string}>(({params}) => {
+    withPaths<{pathId: string}>(({params, user}) => {
       const path = findPath(params.pathId);
-      return path ? HttpResponse.json(toPath(path)) : pathNotFound();
+      return path ? HttpResponse.json(toPath(path, user)) : pathNotFound();
     }),
   ),
 
   http.patch(
     apiPath(endpoints.catalogLearningPath(':pathId')),
-    withCatalog<{pathId: string}>(async ({request, params}) => {
+    withCatalog<{pathId: string}>(async ({request, params, user}) => {
       const path = findPath(params.pathId);
       if (!path) return pathNotFound();
       const result = readInfo(await readJson<LearningPathInfoInput>(request), true);
       if (result.error) return result.error;
       Object.assign(path, result.info);
-      return saved(path);
+      return saved(path, user);
     }),
   ),
 
@@ -135,7 +140,7 @@ export const learningPathHandlers = [
 
   http.put(
     apiPath(endpoints.catalogLearningPathCourses(':pathId')),
-    withCatalog<{pathId: string}>(async ({request, params, user}) => {
+    withPaths<{pathId: string}>(async ({request, params, user}) => {
       const path = findPath(params.pathId);
       if (!path) return pathNotFound();
       const {course_ids: courseIds} = await readJson<{course_ids: string[]}>(request);
@@ -146,12 +151,28 @@ export const learningPathHandlers = [
       if (ids.some(id => !db.courses.some(course => course.id === id))) {
         return validationError({course_ids: ['Có khoá học không tồn tại.']});
       }
-      const added = ids.filter(id => !path.course_ids.includes(id));
-      if (added.some(id => !findManageableCourse(user, id))) {
-        return validationError({course_ids: ['Bạn chỉ thêm được khoá học mình quản lý.']});
+      // A course admin works within the courses given to their group, both ways.
+      const scope = pathCourseScope(user);
+      if (!scope) {
+        path.course_ids = ids;
+        return saved(path, user);
       }
-      path.course_ids = ids;
-      return saved(path);
+      // A course admin sends the path as they see it (their group's courses only).
+      if (ids.some(id => !scope.has(id))) {
+        return validationError({
+          course_ids: ['Chỉ thêm được khoá học đã giao cho lớp của bạn.'],
+        });
+      }
+      // Their courses fill the places theirs held, in the new order; hidden courses stay put,
+      // and any extra course goes at the end.
+      const queue = [...ids];
+      const merged = path.course_ids.flatMap(id => {
+        if (!scope.has(id)) return [id];
+        const next = queue.shift();
+        return next ? [next] : [];
+      });
+      path.course_ids = [...merged, ...queue];
+      return saved(path, user);
     }),
   ),
 
@@ -171,7 +192,7 @@ export const learningPathHandlers = [
         return validationError({image: ['Ảnh vượt quá 50 MB.']});
       }
       path.cover_url = URL.createObjectURL(image);
-      return saved(path);
+      return saved(path, user);
     }),
   ),
 

@@ -7,11 +7,11 @@ import {Slider} from '@astryxdesign/core/Slider';
 import {Switch} from '@astryxdesign/core/Switch';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {Controller, type Control} from 'react-hook-form';
+import {Controller, useWatch, type Control} from 'react-hook-form';
 import {content} from '@/content/vi';
 import {formatNumber} from '@/lib/format/number';
 import {AppIcon} from '@/shared/components';
-import {FormRadioListField, type ChoiceOption} from '@/shared/components/form';
+import {FormRadioListField, FormTextField, type ChoiceOption} from '@/shared/components/form';
 import {ALIGN_OPTIONS, COLOR_OPTIONS} from '../config/templateOptions';
 import type {TemplateFormValues} from '../model/schemas';
 import {
@@ -32,13 +32,21 @@ export interface TemplateFieldCardProps {
   dateFormatOptions?: ChoiceOption[];
 }
 
-/** Settings of one variable on the certificate: position, size, weight, alignment, color. */
+/**
+ * Settings of one variable on the certificate: position, size, weight, alignment, color. The
+ * employee code also has an on/off switch and the words printed before it.
+ */
 export function TemplateFieldCard({
   control,
   field: key,
-  isDisabled,
+  isDisabled: isCardDisabled,
   dateFormatOptions,
 }: TemplateFieldCardProps) {
+  const isCode = key === 'employee_code';
+  const isShown = useWatch({control, name: 'employee_code.is_shown'});
+  // A switched-off code keeps its settings, greyed out, for when it is switched back on.
+  const isDisabled = isCardDisabled || (isCode && !isShown);
+
   return (
     <Card padding={4}>
       <VStack gap={4}>
@@ -50,6 +58,31 @@ export function TemplateFieldCard({
             {copy.fieldHints[key]}
           </Text>
         </VStack>
+
+        {isCode && (
+          <>
+            <Controller
+              control={control}
+              name="employee_code.is_shown"
+              render={({field}) => (
+                <Switch
+                  label={copy.isShown}
+                  value={field.value}
+                  onChange={checked => field.onChange(checked)}
+                  isDisabled={isCardDisabled}
+                />
+              )}
+            />
+            <FormTextField
+              control={control}
+              name="employee_code.prefix"
+              label={copy.prefix}
+              description={copy.prefixHint}
+              autoComplete="off"
+              isDisabled={isDisabled}
+            />
+          </>
+        )}
 
         {(['x', 'y'] as const).map(axis => (
           <Controller

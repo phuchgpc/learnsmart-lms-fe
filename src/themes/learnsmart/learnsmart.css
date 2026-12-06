@@ -307,6 +307,12 @@
     --ls-color-orange: #f58220;
     --ls-color-orange-strong: #ac5b16;
     --ls-color-orange-subtle: #fef0e4;
+    --ls-color-brand: var(--ls-color-orange);
+    --ls-color-brand-strong: var(--ls-color-orange-strong);
+    --ls-color-brand-subtle: var(--ls-color-orange-subtle);
+    --ls-color-brand-bright: var(--ls-color-orange);
+    --ls-color-on-brand: #ffffff;
+    --ls-color-brand-ink: #000000;
   }
 
   :scope {
@@ -442,6 +448,15 @@
     color: var(--color-on-error-muted);
   }
 
+  .astryx-button[data-variant="primary"] {
+    transition: background-color 300ms ease-in-out, color 300ms ease-in-out, background-image 300ms ease-in-out, opacity 150ms ease-in-out, transform 150ms ease-in-out;
+  }
+
+  .astryx-button[data-variant="primary"]:hover:where(:not(:disabled,[aria-disabled="true"])) {
+    background-color: var(--ls-color-brand);
+    color: var(--ls-color-on-brand);
+  }
+
   .astryx-badge[data-variant="neutral"] {
     background-color: var(--color-background-gray);
     color: var(--color-text-gray);
@@ -497,9 +512,24 @@
     color: var(--color-text-gray);
   }
 
+  .astryx-badge {
+    padding-block: 3px;
+    height: calc(var(--spacing-5) + 6px);
+  }
+
   .astryx-badge[data-variant="brand"] {
-    background-color: var(--ls-color-orange-subtle);
-    color: var(--ls-color-orange-strong);
+    background-color: var(--ls-color-brand);
+    color: var(--ls-color-on-brand);
+  }
+
+  .astryx-badge[data-variant="brand-soft"] {
+    background-color: var(--ls-color-brand-subtle);
+    color: var(--color-on-light);
+  }
+
+  .astryx-badge[data-variant="neutral-soft"] {
+    background-color: color-mix(in srgb, var(--color-background-gray) 70%, var(--color-background-surface));
+    color: var(--color-text-gray);
   }
 
   .astryx-segmented-control {
@@ -544,7 +574,7 @@
   }
 
   .astryx-progress-bar-fill[data-variant="accent"] {
-    background-color: var(--ls-color-orange);
+    background-color: var(--ls-color-brand);
   }
 
   .astryx-card {
@@ -592,11 +622,16 @@
   }
 
   .astryx-tab-indicator[data-selected="selected"] {
-    background-color: var(--ls-color-orange);
+    background-color: var(--ls-color-brand);
+  }
+
+  .astryx-side-nav-item {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
   }
 
   .astryx-side-nav-item[data-selected="selected"] {
-    box-shadow: inset 3px 0 0 var(--ls-color-orange);
+    box-shadow: inset 3px 0 0 var(--ls-color-brand);
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }

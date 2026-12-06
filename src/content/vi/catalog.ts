@@ -1,4 +1,7 @@
-/** Course admin / master admin: courses, lessons, surveys, learning paths (proposed catalog API). */
+/**
+ * Master admin: courses, lessons, surveys, giving courses to groups; learning paths are shared with
+ * course admins (proposed catalog API).
+ */
 export const catalog = {
   status: {
     draft: 'Bản nháp',
@@ -13,7 +16,7 @@ export const catalog = {
     courses: (count: number) => `${count} khoá học`,
     questions: (count: number) => `${count} câu hỏi`,
     responses: (count: number) => `${count} câu trả lời`,
-    groups: (count: number) => (count ? `Giao cho ${count} nhóm` : 'Chưa giao cho nhóm nào'),
+    groups: (count: number) => (count ? `Giao cho ${count} lớp` : 'Chưa giao cho lớp nào'),
   },
   admins: (names: string) => `Quản lý: ${names}`,
   noAdmins: 'Chưa có admin khoá học',
@@ -30,7 +33,7 @@ export const catalog = {
       course: 'Khoá học',
       status: 'Trạng thái',
       content: 'Nội dung',
-      groups: 'Nhóm học',
+      groups: 'Lớp học',
       admins: 'Admin khoá học',
       updatedAt: 'Cập nhật',
       actions: 'Thao tác',
@@ -54,7 +57,7 @@ export const catalog = {
     publish: 'Xuất bản',
     unpublish: 'Ẩn khỏi học viên',
     remove: 'Xoá khoá học',
-    removeBlocked: (groups: number) => `Đang giao cho ${groups} nhóm, chưa xoá được`,
+    removeBlocked: (groups: number) => `Đang giao cho ${groups} lớp, chưa xoá được`,
   },
 
   courseInfo: {
@@ -64,6 +67,16 @@ export const catalog = {
     title: 'Tên khoá học',
     description: 'Mô tả',
     descriptionHint: 'Một hai câu cho học viên biết khoá học giúp họ điều gì.',
+    isRequired: 'Khoá học bắt buộc',
+    isRequiredHint:
+      'Học viên thấy nhãn "Bắt buộc" và biết cần hoàn thành khoá này. Là mặc định cho mọi lớp.',
+    isSequential: 'Học theo thứ tự',
+    badges: {required: 'Bắt buộc', sequential: 'Học theo thứ tự'},
+    isSequentialHint:
+      'Bài sau chỉ mở khi học viên hoàn thành bài trước. Mục lục chỉ để xem, có ổ khoá ở bài chưa mở. Là mặc định cho mọi lớp.',
+    /** Editing a course already given to groups: a changed default replaces their own setting. */
+    defaultsNote: (groups: number) =>
+      `Khoá học đang giao cho ${groups} lớp. Đổi hai cài đặt trên sẽ áp dụng cho tất cả các lớp, kể cả lớp mà admin khoá học đã đặt riêng.`,
     thumbnail: 'Ảnh khoá học',
     thumbnailHint: 'JPEG, PNG hoặc WebP, tối đa 50 MB. Nên dùng ảnh ngang 16:9.',
     removeThumbnail: 'Xoá ảnh',
@@ -76,7 +89,7 @@ export const catalog = {
 
   publish: {
     title: 'Xuất bản khoá học?',
-    description: 'Học viên của các nhóm được giao khoá học này sẽ thấy và học được ngay.',
+    description: 'Học viên của các lớp được giao khoá học này sẽ thấy và học được ngay.',
     action: 'Xuất bản',
     done: 'Đã xuất bản khoá học.',
     blockedTitle: 'Chưa xuất bản được',
@@ -116,9 +129,26 @@ export const catalog = {
     },
     notFound: {
       title: 'Không tìm thấy khoá học',
-      description: 'Khoá học không tồn tại hoặc bạn không phải admin của khoá học này.',
+      description: 'Khoá học không tồn tại.',
     },
     reordered: 'Đã đổi thứ tự.',
+  },
+
+  courseGroups: {
+    open: 'Giao cho lớp',
+    title: 'Giao khoá học cho lớp',
+    subtitle:
+      'Lớp được giao thấy khoá học khi đã xuất bản. Admin khoá học của lớp đặt cách học (bắt buộc, theo trình tự) riêng cho lớp mình.',
+    field: 'Lớp',
+    placeholder: 'Chọn lớp',
+    searchPlaceholder: 'Tìm lớp',
+    empty: 'Chưa có lớp nào',
+    noCourseAdmin: 'Chưa có admin khoá học',
+    courseAdmin: (name: string) => `Admin khoá học: ${name}`,
+    removeWarning: (names: string) =>
+      `${names} sẽ không còn khoá học này, kể cả topic và cài đặt riêng của lớp.`,
+    submit: 'Lưu',
+    success: 'Đã cập nhật các lớp được giao.',
   },
 
   module: {
@@ -155,6 +185,10 @@ export const catalog = {
   lesson: {
     actionsLabel: (title: string) => `Thao tác với ${title}`,
     kindLabel: 'Loại bài học',
+    isRequired: 'Bắt buộc xem hết',
+    isRequiredHint:
+      'Học viên không được tua video về phía trước; phải xem tuần tự. Là mặc định cho mọi lớp; admin khoá học của lớp có thể đặt riêng.',
+    required: 'Bắt buộc',
     kinds: {
       video: {label: 'Video', description: 'Tệp MP4, tối đa 2 GB. Hệ thống tự mã hoá để phát.'},
       scorm: {
@@ -406,7 +440,10 @@ export const catalog = {
   paths: {
     pageTitle: 'Learning path',
     description:
-      'Gom khoá học thành lộ trình theo thứ tự. Học viên thấy learning path khi có khoá trong đó được giao cho nhóm của họ.',
+      'Gom khoá học thành lộ trình theo thứ tự. Học viên thấy learning path khi có khoá trong đó được giao cho lớp của họ.',
+    /** For a course admin: they order and add only the courses given to their group. */
+    courseAdminDescription:
+      'Sắp xếp và thêm các khoá học đã giao cho lớp của bạn vào learning path. Master admin tạo và đặt tên learning path.',
     searchLabel: 'Tìm learning path',
     searchPlaceholder: 'Tên learning path',
     create: 'Tạo learning path',
@@ -452,6 +489,8 @@ export const catalog = {
       moreActions: 'Thao tác khác với learning path',
       coursesTitle: 'Khoá học trong lộ trình',
       coursesDescription: 'Học viên học theo thứ tự này. Kéo biểu tượng ở cuối dòng để đổi thứ tự.',
+      courseAdminNote:
+        'Bạn thấy và sắp xếp các khoá học đã giao cho lớp của bạn. Kéo biểu tượng ở cuối dòng để đổi thứ tự.',
       coursesLabel: 'Khoá học trong learning path',
       addCourses: 'Thêm khoá học',
       draftNote: 'Bản nháp: học viên chưa thấy',

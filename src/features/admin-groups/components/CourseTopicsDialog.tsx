@@ -5,7 +5,7 @@ import {FormDialog} from '@/shared/components/data';
 import {FormErrorBanner} from '@/shared/components/form';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {getErrorMessage} from '@/shared/utils/errorMessage';
-import {useSetCourseTopics} from '../api/queries';
+import {useUpdateGroupCourse} from '../api/queries';
 import type {GroupCourse, Topic} from '../model/types';
 
 export interface CourseTopicsDialogProps {
@@ -20,7 +20,7 @@ export interface CourseTopicsDialogProps {
 export function CourseTopicsDialog({groupId, course, topics, onClose}: CourseTopicsDialogProps) {
   const copy = content.admin.courses.courseTopics;
   const notify = useNotify();
-  const setTopics = useSetCourseTopics(groupId);
+  const setTopics = useUpdateGroupCourse(groupId);
   const [selected, setSelected] = useState<string[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
 
@@ -36,7 +36,7 @@ export function CourseTopicsDialog({groupId, course, topics, onClose}: CourseTop
     event.preventDefault();
     if (!course) return;
     try {
-      await setTopics.mutateAsync({courseId: course.id, topicIds: selected});
+      await setTopics.mutateAsync({courseId: course.id, changes: {topic_ids: selected}});
       notify.success(copy.success);
       onClose();
     } catch (error) {

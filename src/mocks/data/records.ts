@@ -9,6 +9,11 @@ export interface UserRecord {
   id: string;
   email: string;
   full_name: string;
+  /**
+   * The person's ID at their company (proposed): optional, set by the group admin, used to
+   * identify and search learners and printed on certificates. Unique among a group's members.
+   */
+  employee_code?: string | null;
   /** null = invited, no password yet (status `pending`). */
   password: string | null;
   /** false = locked by an admin (cannot sign in). */
@@ -27,9 +32,13 @@ export interface GroupRecord {
   name: string;
   description: string;
   cover_url: string | null;
+  /** `#rrggbb` or null (the LearnSmart default). */
+  accent_color: string | null;
   seat_limit: number;
   /** The group's one admin (a staff member); null after their rights are removed. */
   admin_id: string | null;
+  /** The group's one course admin: sets how its courses are taken, but not their content. */
+  course_admin_id: string | null;
   created_at: string;
 }
 
@@ -51,6 +60,8 @@ export interface LessonRecord {
   title: string;
   kind: LessonKind;
   order: number;
+  /** Video lessons: a required video cannot be skipped through. Proposed field. */
+  is_required?: boolean;
   /** kind `video`: the uploaded video (`db.videos`); missing until one is attached. */
   video_id?: string;
   /** kind `scorm`: the uploaded package (`db.scormPackages`). */
@@ -71,6 +82,12 @@ export interface CourseRecord {
   title: string;
   description: string;
   thumbnail_url: string | null;
+  /** Estimated time to finish the course, in minutes; null = no estimate yet. */
+  estimated_minutes: number | null;
+  /** A required course (vs. optional). Proposed field. */
+  is_required?: boolean;
+  /** Lessons must be taken in order. Proposed field. */
+  is_sequential?: boolean;
   /** null = draft: hidden from learners. */
   published_at: string | null;
   created_at: string;
@@ -117,6 +134,14 @@ export interface AssignmentRecord {
   course_id: string;
   assigned_at: string;
   topic_ids: string[];
+  /**
+   * This group's own settings for the course; absent / null = the course's default. Set by the
+   * group's course admin, so they never touch the other groups taking the course.
+   */
+  is_required?: boolean | null;
+  is_sequential?: boolean | null;
+  /** This group's own "must watch" flag per video lesson id; absent = the lesson's default. */
+  lesson_required?: Record<string, boolean>;
 }
 
 export interface LearningPathRecord {
@@ -197,16 +222,10 @@ export interface LibraryRecord {
   blob_url?: string;
 }
 
-/** An account on the staff list (proposed staff API). Rights: groups.admin_id, courseAdmins. */
+/** An account on the staff list (proposed staff API). Rights: groups.admin_id, groups.course_admin_id. */
 export interface StaffRecord {
   user_id: string;
   created_at: string;
-}
-
-/** Course admin ("giáo viên bộ môn") of one course. */
-export interface CourseAdminRecord {
-  user_id: string;
-  course_id: string;
 }
 
 export interface EmailLinkRecord {
@@ -234,6 +253,5 @@ export interface MockDatabase {
   certificateTemplates: CertificateTemplateRecord[];
   library: LibraryRecord[];
   staff: StaffRecord[];
-  courseAdmins: CourseAdminRecord[];
   emailLinks: EmailLinkRecord[];
 }

@@ -10,7 +10,13 @@ import {endpoints} from '@/lib/api/endpoints';
 import {commit, db} from '../db';
 import {apiError, apiPath, nowIso, permissionDenied, readJson} from '../lib/http';
 import {appUrl, sendMail} from '../lib/emailLinks';
-import {ensureLessonProgress, findVisibleLesson, isLearner, syncCertificate} from '../lib/learning';
+import {
+  ensureLessonProgress,
+  findVisibleLesson,
+  isLearner,
+  lessonLockedResponse,
+  syncCertificate,
+} from '../lib/learning';
 import {withUser} from '../lib/session';
 
 /**
@@ -76,6 +82,8 @@ export const surveyHandlers = [
       if (!isLearner(user)) return permissionDenied();
       const found = findVisibleLesson(user, params.lessonId);
       if (!found) return apiError(404, 'lesson_not_found', 'Không tìm thấy bài học.');
+      const locked = lessonLockedResponse(user, found);
+      if (locked) return locked;
       const survey = found.lesson.survey;
       if (!survey) return apiError(400, 'lesson_not_survey', 'Bài học này không phải khảo sát.');
       const isSubmitted = db.surveyResponses.some(

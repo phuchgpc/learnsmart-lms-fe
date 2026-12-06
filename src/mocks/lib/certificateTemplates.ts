@@ -11,9 +11,22 @@ import {renderDefaultBackground, type CertificateTemplateData} from './certifica
  * default one — a background drawn for the course, with the fields placed in its blanks.
  */
 
-/** Where the default background leaves room for the name and the date. */
+/** The employee code line of the default template (printed for learners who have a code). */
+export const DEFAULT_EMPLOYEE_CODE_FIELD: CertificateFields['employee_code'] = {
+  x: 0.097,
+  y: 0.505,
+  font_size: 14,
+  is_bold: false,
+  align: 'left',
+  color: 'dark',
+  is_shown: true,
+  prefix: 'Mã nhân viên: ',
+};
+
+/** Where the default background leaves room for the name, the employee code and the date. */
 export const DEFAULT_CERTIFICATE_FIELDS: CertificateFields = {
   learner_name: {x: 0.097, y: 0.448, font_size: 46, is_bold: true, align: 'left', color: 'dark'},
+  employee_code: DEFAULT_EMPLOYEE_CODE_FIELD,
   completion_date: {
     x: 0.097,
     y: 0.835,

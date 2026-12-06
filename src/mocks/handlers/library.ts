@@ -5,8 +5,8 @@ import {
   type LibraryFileType,
 } from '@/features/admin-library/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {LibraryRecord, UserRecord} from '../data/records';
-import {commit, db, findUser, isGroupAdminOf, newId} from '../db';
+import type {GroupRecord, LibraryRecord, UserRecord} from '../data/records';
+import {commit, db, findUser, isCourseAdminOf, isGroupAdminOf, newId} from '../db';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -34,6 +34,10 @@ const TYPE_GROUPS: Record<LibraryFileType, RegExp> = {
   image: /^image\//,
 };
 
+/** The group admin and the group's course admin manage every file of the group's library. */
+const canManageLibrary = (group: GroupRecord, user: UserRecord) =>
+  isGroupAdminOf(group, user.id) || isCourseAdminOf(group, user.id);
+
 function toFile(record: LibraryRecord, user: UserRecord): LibraryFile {
   const uploader = findUser(record.uploaded_by);
   const group = db.groups.find(g => g.id === record.group_id);
@@ -43,7 +47,7 @@ function toFile(record: LibraryRecord, user: UserRecord): LibraryFile {
     content_type: record.content_type,
     size_bytes: record.size_bytes,
     uploaded_by: {id: record.uploaded_by, full_name: uploader?.full_name ?? ''},
-    can_delete: record.uploaded_by === user.id || Boolean(group && isGroupAdminOf(group, user.id)),
+    can_delete: record.uploaded_by === user.id || Boolean(group && canManageLibrary(group, user)),
     created_at: record.created_at,
   };
 }
@@ -175,8 +179,8 @@ export const libraryHandlers = [
       if (error) return error;
       const record = findFile(group.id, params.fileId);
       if (!record) return fileNotFound();
-      if (record.uploaded_by !== user.id && !isGroupAdminOf(group, user.id)) {
-        return permissionDenied('Chỉ người tải lên hoặc group admin mới được xoá tệp.');
+      if (record.uploaded_by !== user.id && !canManageLibrary(group, user)) {
+        return permissionDenied('Chỉ người tải lên hoặc admin của lớp mới được xoá tệp.');
       }
       db.library = db.library.filter(file => file !== record);
       commit();

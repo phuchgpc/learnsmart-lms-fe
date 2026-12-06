@@ -6,8 +6,18 @@ export interface CourseSummary {
   title: string;
   description: string;
   thumbnail_url: string | null;
+  /**
+   * Estimated time to finish the course, in minutes; null or absent = no estimate (no badge).
+   * Proposed field, mock only so far: the real backend does not send it yet.
+   */
+  estimated_minutes?: number | null;
   status: LearningStatus;
   percent: number;
+  /**
+   * A required course (vs. optional). Proposed field (docs/catalog-api-de-xuat.md): absent
+   * from the real backend → treated as optional.
+   */
+  is_required?: boolean;
 }
 
 export type LessonKind = 'scorm' | 'video' | 'survey';
@@ -18,6 +28,8 @@ export interface LessonSummary {
   kind: LessonKind;
   order: number;
   status: LearningStatus;
+  /** Video lessons: a required video cannot be skipped through. Proposed field. */
+  is_required?: boolean;
 }
 
 export interface CourseModule {
@@ -29,6 +41,11 @@ export interface CourseModule {
 
 export interface CourseDetail extends CourseSummary {
   modules: CourseModule[];
+  /**
+   * Lessons must be taken in order: one opens when the one before it is completed, and the
+   * contents list only shows them. Proposed field: absent → free order.
+   */
+  is_sequential?: boolean;
   /** Not in the backend yet (BE-30): only the mock sends it. */
   certificate?: {id: string; issued_at: string} | null;
 }
@@ -61,6 +78,8 @@ export interface LessonVideo {
   duration_seconds: number | null;
   /** Where the learner stopped last time (resume). */
   resume_position_seconds: number;
+  /** Furthest point reached (proposed; the progress API already keeps it). Absent → resume. */
+  max_position_seconds?: number;
   percent: number;
 }
 
@@ -84,6 +103,8 @@ export interface LessonDetail {
   kind: LessonKind;
   order: number;
   status: LearningStatus;
+  /** Required video: no skipping ahead. Proposed field. */
+  is_required?: boolean;
   module: {id: string; title: string};
   course: {id: string; title: string};
   video: LessonVideo | null;

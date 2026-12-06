@@ -6,6 +6,7 @@ import type {
   ImportResult,
   ImportTemplateType,
   LearnerListParams,
+  LearnerUpdate,
   NewLearner,
 } from '../model/types';
 
@@ -25,16 +26,17 @@ export const learnersApi = {
   },
 
   /** Creates the account (pending) and emails the invitation.
-   *  409 `seat_limit_reached` | `already_member`. */
+   *  409 `seat_limit_reached` | `already_member` | `employee_code_taken` (proposed). */
   add(learner: NewLearner) {
     return apiRequest<GroupLearner>(endpoints.learners, {method: 'POST', body: learner});
   },
 
-  rename(groupId: string, userId: string, fullName: string) {
+  /** Only the fields sent change. 409 `employee_code_taken` (proposed). */
+  update(groupId: string, userId: string, changes: LearnerUpdate) {
     return apiRequest<GroupLearner>(endpoints.learner(userId), {
       method: 'PATCH',
       query: {group: groupId},
-      body: {group: groupId, full_name: fullName},
+      body: {group: groupId, ...changes},
     });
   },
 

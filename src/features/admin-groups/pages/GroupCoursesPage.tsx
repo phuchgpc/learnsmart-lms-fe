@@ -14,6 +14,7 @@ import {ListEmpty, SearchField, TableFooter} from '@/shared/components/data';
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useListParams} from '@/shared/hooks/useListParams';
 import {useGroupCourses, useTopics} from '../api/queries';
+import {CourseSettingsDialog} from '../components/CourseSettingsDialog';
 import {CourseTopicsDialog} from '../components/CourseTopicsDialog';
 import {GroupCoursesTable} from '../components/GroupCoursesTable';
 import {TopicsDialog} from '../components/TopicsDialog';
@@ -23,10 +24,15 @@ import type {GroupCourse} from '../model/types';
 const FILTERS = ['q', 'topic'] as const;
 const ALL = 'all';
 
-/** Courses assigned to the group (by the super admin) and the topics that label them. */
+/**
+ * Courses given to the group (by the master admin), how the group takes them and the topics
+ * that label them. The group's course admin sets the last two; group admins only look.
+ */
 export default function GroupCoursesPage() {
   const group = useCurrentGroup();
   const {can} = usePermissions();
+  const canManageTopics = can('topics.manage');
+  const canEditSettings = can('courses.settings');
   const copy = content.admin.courses;
   usePageTitle(`${copy.pageTitle} · ${group.name}`);
   const headingId = useId();
@@ -45,6 +51,7 @@ export default function GroupCoursesPage() {
 
   const topicsDialog = useDisclosure();
   const [editing, setEditing] = useState<GroupCourse | null>(null);
+  const [editingSettings, setEditingSettings] = useState<GroupCourse | null>(null);
 
   return (
     <VStack as="section" gap={5} aria-labelledby={headingId}>
@@ -54,12 +61,14 @@ export default function GroupCoursesPage() {
         description={copy.description}
         meta={courses.data && copy.count(courses.data.count)}
         action={
-          <Button
-            variant="secondary"
-            label={copy.manageTopics}
-            icon={<AppIcon icon={Tags} />}
-            onClick={topicsDialog.open}
-          />
+          canManageTopics && (
+            <Button
+              variant="secondary"
+              label={copy.manageTopics}
+              icon={<AppIcon icon={Tags} />}
+              onClick={topicsDialog.open}
+            />
+          )
         }
       />
 
@@ -97,7 +106,8 @@ export default function GroupCoursesPage() {
             reportHref={
               can('dashboard.view') ? id => paths.admin.groupCourseReport(group.id, id) : undefined
             }
-            onEditTopics={setEditing}
+            onEditTopics={canManageTopics ? setEditing : undefined}
+            onEditSettings={canEditSettings ? setEditingSettings : undefined}
             emptyState={
               <ListEmpty
                 icon={BookOpen}
@@ -117,18 +127,31 @@ export default function GroupCoursesPage() {
         </VStack>
       )}
 
-      <TopicsDialog
-        groupId={group.id}
-        topics={topics}
-        isOpen={topicsDialog.isOpen}
-        onOpenChange={topicsDialog.setIsOpen}
-      />
-      <CourseTopicsDialog
-        groupId={group.id}
-        course={editing}
-        topics={topics}
-        onClose={() => setEditing(null)}
-      />
+      {canEditSettings && (
+        <CourseSettingsDialog
+          groupId={group.id}
+          groupName={group.name}
+          course={editingSettings}
+          onClose={() => setEditingSettings(null)}
+        />
+      )}
+
+      {canManageTopics && (
+        <>
+          <TopicsDialog
+            groupId={group.id}
+            topics={topics}
+            isOpen={topicsDialog.isOpen}
+            onOpenChange={topicsDialog.setIsOpen}
+          />
+          <CourseTopicsDialog
+            groupId={group.id}
+            course={editing}
+            topics={topics}
+            onClose={() => setEditing(null)}
+          />
+        </>
+      )}
     </VStack>
   );
 }

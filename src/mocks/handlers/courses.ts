@@ -3,6 +3,7 @@ import type {CourseDetail, CourseSummary, LessonSummary} from '@/features/learne
 import {endpoints} from '@/lib/api/endpoints';
 import type {CourseRecord, UserRecord} from '../data/records';
 import {db} from '../db';
+import {learnerLessonRequired, learnerSettings} from '../lib/courseSettings';
 import {apiError, apiPath, matches, paginate, permissionDenied, queryParams} from '../lib/http';
 import {
   certificateOf,
@@ -15,12 +16,15 @@ import {withUser} from '../lib/session';
 
 /** Learner API (integration doc §7): published courses assigned to the user's active groups. */
 
-function toSummary(user: UserRecord, course: CourseRecord): CourseSummary {
+/** `groupId`: the group the list is narrowed to, whose settings then apply. */
+function toSummary(user: UserRecord, course: CourseRecord, groupId?: string | null): CourseSummary {
   return {
     id: course.id,
     title: course.title,
     description: course.description,
     thumbnail_url: course.thumbnail_url,
+    estimated_minutes: course.estimated_minutes,
+    is_required: learnerSettings(user, course, groupId).is_required,
     ...courseProgressOf(user.id, course),
   };
 }
@@ -30,6 +34,7 @@ function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
   return {
     ...toSummary(user, course),
     certificate: certificate ? {id: certificate.id, issued_at: certificate.issued_at} : null,
+    is_sequential: learnerSettings(user, course).is_sequential,
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,
@@ -40,6 +45,7 @@ function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
         kind: lesson.kind,
         order: lesson.order,
         status: lessonStatusOf(user.id, lesson.id),
+        is_required: learnerLessonRequired(user.id, course.id, lesson),
       })),
     })),
   };
@@ -54,7 +60,7 @@ export const courseHandlers = [
       const courses = visibleCourses(user, params.get('group'), params.get('topic'))
         .filter(course => matches(params.get('search'), course.title))
         .sort((a, b) => a.title.localeCompare(b.title, 'vi'))
-        .map(course => toSummary(user, course));
+        .map(course => toSummary(user, course, params.get('group')));
       return paginate(request, courses);
     }),
   ),

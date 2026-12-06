@@ -7,7 +7,7 @@ import {
   type StaffStatus,
 } from '@/features/admin-staff/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {CourseRecord, UserRecord} from '../data/records';
+import type {UserRecord} from '../data/records';
 import {commit, db, findUser, findUserByEmail, newId} from '../db';
 import {issueLink} from '../lib/emailLinks';
 import {
@@ -29,8 +29,9 @@ import {hit} from '../lib/throttle';
 
 /**
  * Staff and module permissions (proposed: docs/staff-api-de-xuat.md). Master admin only.
- * Rights live where the rest of the mock reads them: `groups.admin_id` (one admin per group)
- * and `courseAdmins`; `staff` is the list of accounts with staff status.
+ * Rights live where the rest of the mock reads them: `groups.admin_id` (one group admin per
+ * group) and `groups.course_admin_id` (one course admin per group, and a course admin has one
+ * group); `staff` is the list of accounts with staff status.
  */
 
 const STATUSES: readonly StaffStatus[] = ['active', 'pending', 'locked'];
@@ -41,14 +42,10 @@ export function staffStatus(user: UserRecord): StaffStatus {
 }
 
 const byName = (a: {name: string}, b: {name: string}) => a.name.localeCompare(b.name, 'vi');
-const byTitle = (a: {title: string}, b: {title: string}) => a.title.localeCompare(b.title, 'vi');
 
 function toStaffMember(user: UserRecord): StaffMember {
   const record = db.staff.find(row => row.user_id === user.id);
-  const courses = db.courseAdmins
-    .filter(row => row.user_id === user.id)
-    .map(row => db.courses.find(course => course.id === row.course_id))
-    .filter((course): course is CourseRecord => Boolean(course));
+  const courseGroup = db.groups.find(group => group.course_admin_id === user.id);
   return {
     id: user.id,
     email: user.email,
@@ -58,7 +55,7 @@ function toStaffMember(user: UserRecord): StaffMember {
       .filter(group => group.admin_id === user.id)
       .map(({id, name}) => ({id, name}))
       .sort(byName),
-    courses: courses.map(({id, title}) => ({id, title})).sort(byTitle),
+    course_group: courseGroup ? {id: courseGroup.id, name: courseGroup.name} : null,
     last_login: user.last_login,
     created_at: record?.created_at ?? user.created_at,
   };
@@ -83,7 +80,8 @@ function findStaff(userId: string): UserRecord | null {
 
 interface PermissionsBody {
   group_ids?: unknown;
-  course_ids?: unknown;
+  /** The one group this person is course admin of; null / absent = none. */
+  course_group_id?: unknown;
 }
 
 const isIdList = (value: unknown): value is string[] =>
@@ -93,36 +91,40 @@ const isIdList = (value: unknown): value is string[] =>
 function readPermissions(body: PermissionsBody) {
   const errors: Record<string, string[]> = {};
   const groupIds = isIdList(body.group_ids) ? [...new Set(body.group_ids)] : null;
-  const courseIds = isIdList(body.course_ids) ? [...new Set(body.course_ids)] : null;
-  if (!groupIds) errors.group_ids = ['Danh sách nhóm không hợp lệ.'];
+  const raw = body.course_group_id ?? null;
+  const courseGroupId = typeof raw === 'string' && raw !== '' ? raw : null;
+  if (raw !== null && typeof raw !== 'string') {
+    errors.course_group_id = ['Lớp không hợp lệ.'];
+  } else if (courseGroupId && !db.groups.some(group => group.id === courseGroupId)) {
+    errors.course_group_id = ['Lớp không tồn tại.'];
+  }
+  if (!groupIds) errors.group_ids = ['Danh sách lớp không hợp lệ.'];
   else if (groupIds.some(id => !db.groups.some(group => group.id === id))) {
-    errors.group_ids = ['Có nhóm không tồn tại.'];
+    errors.group_ids = ['Có lớp không tồn tại.'];
   }
-  if (!courseIds) errors.course_ids = ['Danh sách khoá học không hợp lệ.'];
-  else if (courseIds.some(id => !db.courses.some(course => course.id === id))) {
-    errors.course_ids = ['Có khoá học không tồn tại.'];
-  }
-  if (groupIds && courseIds && groupIds.length + courseIds.length === 0) {
+  if (groupIds && groupIds.length === 0 && !courseGroupId && !errors.course_group_id) {
     errors.permissions = ['Chọn ít nhất một quyền.'];
   }
   return Object.keys(errors).length
     ? {error: validationError(errors)}
-    : {groupIds: groupIds ?? [], courseIds: courseIds ?? []};
+    : {groupIds: groupIds ?? [], courseGroupId};
 }
 
 /**
- * Replaces the user's rights. A group admined by someone else moves to this user (one admin
- * per group); groups the user no longer holds are left without an admin.
+ * Replaces the user's rights. A group admined (or course-admined) by someone else moves to this
+ * user (one of each per group); groups the user no longer holds are left without one.
  */
-function applyPermissions(user: UserRecord, groupIds: string[], courseIds: string[]): void {
+function applyPermissions(
+  user: UserRecord,
+  groupIds: string[],
+  courseGroupId: string | null,
+): void {
   db.groups.forEach(group => {
     if (groupIds.includes(group.id)) group.admin_id = user.id;
     else if (group.admin_id === user.id) group.admin_id = null;
+    if (group.id === courseGroupId) group.course_admin_id = user.id;
+    else if (group.course_admin_id === user.id) group.course_admin_id = null;
   });
-  db.courseAdmins = [
-    ...db.courseAdmins.filter(row => row.user_id !== user.id),
-    ...courseIds.map(courseId => ({user_id: user.id, course_id: courseId})),
-  ];
 }
 
 function scopeOptions(): StaffScopeOptions {
@@ -130,20 +132,21 @@ function scopeOptions(): StaffScopeOptions {
     groups: db.groups
       .map(group => {
         const admin = group.admin_id ? findUser(group.admin_id) : undefined;
+        const courseAdmin = group.course_admin_id ? findUser(group.course_admin_id) : undefined;
         return {
           id: group.id,
           name: group.name,
           admin: admin ? {id: admin.id, full_name: admin.full_name} : null,
+          course_admin: courseAdmin ? {id: courseAdmin.id, full_name: courseAdmin.full_name} : null,
         };
       })
       .sort(byName),
-    courses: db.courses.map(({id, title}) => ({id, title})).sort(byTitle),
   };
 }
 
 const hasModule: Record<StaffModule, (member: StaffMember) => boolean> = {
   groups: member => member.groups.length > 0,
-  courses: member => member.courses.length > 0,
+  courses: member => member.course_group !== null,
 };
 
 export const staffHandlers = [
@@ -216,7 +219,7 @@ export const staffHandlers = [
       // New accounts, and existing ones that never set a password, get an invitation.
       if (member.password === null && member.is_active) issueLink('invitation', member);
       db.staff.push({user_id: member.id, created_at: nowIso()});
-      applyPermissions(member, permissions.groupIds, permissions.courseIds);
+      applyPermissions(member, permissions.groupIds, permissions.courseGroupId);
       commit();
       return HttpResponse.json(toStaffMember(member), {status: 201});
     }),
@@ -252,7 +255,7 @@ export const staffHandlers = [
       if (!member) return staffNotFound();
       const permissions = readPermissions(await readJson<PermissionsBody>(request));
       if (permissions.error) return permissions.error;
-      applyPermissions(member, permissions.groupIds, permissions.courseIds);
+      applyPermissions(member, permissions.groupIds, permissions.courseGroupId);
       commit();
       return HttpResponse.json(toStaffMember(member));
     }),
@@ -263,7 +266,7 @@ export const staffHandlers = [
     withMaster<{userId: string}>(({params}) => {
       const member = findStaff(params.userId);
       if (!member) return staffNotFound();
-      applyPermissions(member, [], []);
+      applyPermissions(member, [], null);
       db.staff = db.staff.filter(row => row.user_id !== member.id);
       commit();
       return noContent();

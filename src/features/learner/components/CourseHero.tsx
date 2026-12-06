@@ -4,12 +4,11 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {ArrowRight, Award, BookOpen, Layers, type LucideIcon} from 'lucide-react';
+import {ArrowRight, Award, BookOpen} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon, CoverImage, ProgressMeter, StatusBadge} from '@/shared/components';
-import {LESSON_KIND_ORDER, LESSON_KINDS} from '../config/lessonKinds';
-import {countLessons} from '../model/progress';
 import type {CourseDetail} from '../model/types';
+import {CourseRequiredBadge, CourseSequentialBadge} from './CourseFlagBadges';
 
 export interface CourseHeroProps {
   course: CourseDetail;
@@ -20,7 +19,7 @@ export interface CourseHeroProps {
   isDownloadingCertificate?: boolean;
 }
 
-/** Course header: status, title, description, facts, progress and the one main action. */
+/** Course header: status, title, description, progress (once started) and the one main action. */
 export function CourseHero({
   course,
   startHref,
@@ -28,20 +27,15 @@ export function CourseHero({
   isDownloadingCertificate,
 }: CourseHeroProps) {
   const copy = content.learner.course;
-  const counts = countLessons(course);
-  const facts: {icon: LucideIcon; text: string}[] = [
-    {icon: Layers, text: copy.modules(counts.modules)},
-    {icon: BookOpen, text: copy.lessons(counts.lessons)},
-    ...LESSON_KIND_ORDER.filter(kind => counts.byKind[kind] > 0).map(kind => ({
-      icon: LESSON_KINDS[kind].icon,
-      text: copy.kindCount(counts.byKind[kind], LESSON_KINDS[kind].label),
-    })),
-  ];
 
   return (
     <Grid columns={{minWidth: 320, max: 2, repeat: 'fit'}} gap={8} align="center">
       <VStack gap={5}>
-        <StatusBadge status={course.status} />
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <StatusBadge status={course.status} />
+          {course.is_required && <CourseRequiredBadge />}
+          {course.is_sequential && <CourseSequentialBadge />}
+        </HStack>
         <VStack gap={3}>
           <Heading level={1} type="display-1" weight="bold" textWrap="balance">
             {course.title}
@@ -50,15 +44,9 @@ export function CourseHero({
             {course.description}
           </Text>
         </VStack>
-        <HStack as="ul" gap={4} wrap="wrap">
-          {facts.map(fact => (
-            <HStack as="li" key={fact.text} gap={1.5} vAlign="center">
-              <AppIcon icon={fact.icon} size="sm" color="secondary" />
-              <Text color="secondary">{fact.text}</Text>
-            </HStack>
-          ))}
-        </HStack>
-        <ProgressMeter label={copy.progressLabel(course.title)} value={course.percent} />
+        {course.percent > 0 && (
+          <ProgressMeter label={copy.progressLabel(course.title)} value={course.percent} />
+        )}
         {(startHref || (course.certificate && onDownloadCertificate)) && (
           <HStack gap={3} wrap="wrap">
             {startHref && (
@@ -68,6 +56,7 @@ export function CourseHero({
                 href={startHref}
                 label={copy.actions[course.status]}
                 endContent={<AppIcon icon={ArrowRight} />}
+                className="rounded-full"
               />
             )}
             {course.certificate && onDownloadCertificate && (
@@ -78,6 +67,7 @@ export function CourseHero({
                 icon={<AppIcon icon={Award} />}
                 isLoading={isDownloadingCertificate}
                 onClick={onDownloadCertificate}
+                className="rounded-full"
               />
             )}
           </HStack>

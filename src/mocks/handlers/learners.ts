@@ -10,6 +10,13 @@ import {endpoints} from '@/lib/api/endpoints';
 import type {GroupRecord, MembershipRecord, UserRecord} from '../data/records';
 import {commit, db, findUser, findUserByEmail, membership, newId, seatsUsed} from '../db';
 import {issueLink} from '../lib/emailLinks';
+import {
+  employeeCodeProblem,
+  employeeCodeTaken,
+  groupIdsOf,
+  isEmployeeCodeTaken,
+  normalizeEmployeeCode,
+} from '../lib/employeeCode';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -36,6 +43,7 @@ export function toLearner(group: GroupRecord, member: MembershipRecord): GroupLe
     id: user.id,
     email: user.email,
     full_name: user.full_name,
+    employee_code: user.employee_code ?? null,
     status: user.password === null ? 'pending' : member.blocked ? 'blocked' : 'active',
     is_group_admin: group.admin_id === user.id,
     last_login: user.last_login,
@@ -50,10 +58,20 @@ const COMPARATORS: Record<LearnerOrdering, (a: GroupLearner, b: GroupLearner) =>
   '-full_name': (a, b) => b.full_name.localeCompare(a.full_name, 'vi'),
   email: (a, b) => a.email.localeCompare(b.email),
   '-email': (a, b) => b.email.localeCompare(a.email),
+  employee_code: (a, b) => byCode(a, b, 1),
+  '-employee_code': (a, b) => byCode(a, b, -1),
 };
 
+/** By employee code (natural order: XYZ-2 before XYZ-10); learners without one go last. */
+function byCode(a: GroupLearner, b: GroupLearner, direction: 1 | -1): number {
+  if (!a.employee_code || !b.employee_code) {
+    return Number(!a.employee_code) - Number(!b.employee_code);
+  }
+  return direction * a.employee_code.localeCompare(b.employee_code, 'vi', {numeric: true});
+}
+
 const learnerNotFound = () => apiError(404, 'learner_not_found', 'Không tìm thấy học viên.');
-const seatLimitReached = () => apiError(409, 'seat_limit_reached', 'Nhóm đã hết chỗ.');
+const seatLimitReached = () => apiError(409, 'seat_limit_reached', 'Lớp đã hết chỗ.');
 
 /** Resolve group (admin) + the target member, refusing the group admin and oneself. */
 function resolveTarget(
@@ -81,14 +99,25 @@ function isNewMemberAllowed(group: GroupRecord, count = 1): boolean {
   return seatsUsed(group) + count <= group.seat_limit;
 }
 
-/** Adds an existing or new account to the group; new accounts get an invitation. */
-function addMember(group: GroupRecord, email: string, fullName: string): UserRecord {
+/**
+ * Adds an existing or new account to the group; new accounts get an invitation. An existing
+ * account keeps its name, and its employee code unless it had none.
+ */
+function addMember(
+  group: GroupRecord,
+  email: string,
+  fullName: string,
+  employeeCode: string | null,
+): UserRecord {
   let user = findUserByEmail(email);
-  if (!user) {
+  if (user) {
+    user.employee_code ??= employeeCode;
+  } else {
     user = {
       id: newId('u'),
       email: email.trim().toLowerCase(),
       full_name: fullName.trim(),
+      employee_code: employeeCode,
       password: null,
       is_active: true,
       is_staff: false,
@@ -121,7 +150,11 @@ export const learnerManagementHandlers = [
   http.get(
     apiPath(endpoints.learnersImportTemplate),
     withUser(() => {
-      const csv = '\uFEFFemail,full_name\nhoc.vien@example.com,Nguyễn Văn A\n';
+      // employee_code is optional: the column can be left out or left empty.
+      const csv =
+        '\uFEFFemail,full_name,employee_code\n' +
+        'hoc.vien@example.com,Nguyễn Văn A,NV-0001\n' +
+        'hoc.vien.2@example.com,Trần Thị B,\n';
       return new HttpResponse(csv, {
         headers: {
           'Content-Type': 'text/csv; charset=utf-8',
@@ -147,6 +180,7 @@ export const learnerManagementHandlers = [
       const [header = [], ...rows] = parseCsv(await file.text());
       const emailColumn = header.findIndex(cell => cell.toLowerCase() === 'email');
       const nameColumn = header.findIndex(cell => cell.toLowerCase() === 'full_name');
+      const codeColumn = header.findIndex(cell => cell.toLowerCase() === 'employee_code');
       if (emailColumn < 0 || nameColumn < 0) {
         return invalidImport('Thiếu cột email hoặc full_name. Hãy dùng file mẫu.');
       }
@@ -154,33 +188,51 @@ export const learnerManagementHandlers = [
 
       const errors: Record<string, string[]> = {};
       const skipped: ImportResult['skipped'] = [];
-      const toAdd: {email: string; fullName: string}[] = [];
+      const toAdd: {email: string; fullName: string; employeeCode: string | null}[] = [];
       const seen = new Set<string>();
+      const codesInFile = new Map<string, number>();
 
       rows.forEach((cells, index) => {
         const row = index + 2; // 1-based, after the header
         const email = (cells[emailColumn] ?? '').toLowerCase();
         const fullName = cells[nameColumn] ?? '';
+        const rawCode = codeColumn < 0 ? undefined : (cells[codeColumn] ?? '');
+        const employeeCode = normalizeEmployeeCode(rawCode);
+        const existing = findUserByEmail(email);
+        const codeKey = employeeCode?.toLocaleLowerCase('vi');
+        const firstRowWithCode = codeKey ? codesInFile.get(codeKey) : undefined;
+        const codeProblem = employeeCodeProblem(rawCode);
         const problems = [
           ...(EMAIL_PATTERN.test(email) ? [] : ['Email không hợp lệ.']),
           ...(fullName ? [] : ['Thiếu họ tên.']),
+          ...(codeProblem ? [codeProblem] : []),
+          ...(firstRowWithCode !== undefined && !seen.has(email)
+            ? [`Mã số nhân viên trùng với dòng ${firstRowWithCode}.`]
+            : []),
+          ...(employeeCode &&
+          !(existing && membership(group.id, existing.id)) &&
+          isEmployeeCodeTaken(employeeCode, [group.id], existing?.id)
+            ? ['Mã số nhân viên đã có người khác dùng trong lớp.']
+            : []),
         ];
+        if (codeKey && firstRowWithCode === undefined) codesInFile.set(codeKey, row);
         if (problems.length) {
           errors[`row_${row}`] = problems;
           return;
         }
-        const existing = findUserByEmail(email);
         if (seen.has(email)) skipped.push({row, email, reason: 'duplicate_in_file'});
         else if (existing && membership(group.id, existing.id)) {
           skipped.push({row, email, reason: 'already_member'});
-        } else toAdd.push({email, fullName});
+        } else toAdd.push({email, fullName, employeeCode});
         seen.add(email);
       });
 
       if (Object.keys(errors).length) return invalidImport('File có dòng không hợp lệ.', errors);
       if (!isNewMemberAllowed(group, toAdd.length)) return seatLimitReached();
 
-      toAdd.forEach(({email, fullName}) => addMember(group, email, fullName));
+      toAdd.forEach(({email, fullName, employeeCode}) =>
+        addMember(group, email, fullName, employeeCode),
+      );
       commit();
       const result: ImportResult = {added: toAdd.length, restored: 0, skipped};
       return HttpResponse.json(result, {status: 201});
@@ -203,7 +255,14 @@ export const learnerManagementHandlers = [
         .map(m => toLearner(group, m))
         .filter((learner): learner is GroupLearner => learner !== null)
         .filter(learner => !status || learner.status === status)
-        .filter(learner => matches(query.get('search'), learner.full_name, learner.email))
+        .filter(learner =>
+          matches(
+            query.get('search'),
+            learner.full_name,
+            learner.email,
+            learner.employee_code ?? '',
+          ),
+        )
         .sort(COMPARATORS[ordering]);
       return paginate(request, learners);
     }),
@@ -214,7 +273,12 @@ export const learnerManagementHandlers = [
     withUser(async ({request, user}) => {
       const wait = hit('invitation', user.id);
       if (wait) return throttled(wait);
-      const body = await readJson<{group: string; email: string; full_name: string}>(request);
+      const body = await readJson<{
+        group: string;
+        email: string;
+        full_name: string;
+        employee_code?: unknown;
+      }>(request);
       const {group, error} = resolveGroup(body.group, user, 'admin');
       if (error) return error;
 
@@ -222,15 +286,21 @@ export const learnerManagementHandlers = [
       if (!EMAIL_PATTERN.test(body.email?.trim() ?? ''))
         errors.email = ['Nhập địa chỉ email hợp lệ.'];
       if (!body.full_name?.trim()) errors.full_name = ['Không được để trống.'];
+      const codeProblem = employeeCodeProblem(body.employee_code);
+      if (codeProblem) errors.employee_code = [codeProblem];
       if (Object.keys(errors).length) return validationError(errors);
 
       const existing = findUserByEmail(body.email as string);
       if (existing && membership(group.id, existing.id)) {
-        return apiError(409, 'already_member', 'Học viên đã ở trong nhóm.');
+        return apiError(409, 'already_member', 'Học viên đã ở trong lớp.');
+      }
+      const employeeCode = normalizeEmployeeCode(body.employee_code);
+      if (employeeCode && isEmployeeCodeTaken(employeeCode, [group.id], existing?.id)) {
+        return employeeCodeTaken();
       }
       if (!isNewMemberAllowed(group)) return seatLimitReached();
 
-      const added = addMember(group, body.email as string, body.full_name as string);
+      const added = addMember(group, body.email as string, body.full_name as string, employeeCode);
       commit();
       return HttpResponse.json(toLearner(group, membership(group.id, added.id)!), {status: 201});
     }),
@@ -249,14 +319,30 @@ export const learnerManagementHandlers = [
   http.patch(
     apiPath(endpoints.learner(':userId')),
     withUser<{userId: string}>(async ({request, params, user}) => {
-      const body = await readJson<{group: string; full_name: string}>(request);
+      const body = await readJson<{group: string; full_name?: string; employee_code?: unknown}>(
+        request,
+      );
       const groupId = queryParams(request).get('group') ?? body.group;
       const target = resolveTarget(groupId, params.userId, user, {protectAdmin: false});
       if (target.error) return target.error;
+
+      // Both fields are optional; the ones sent are changed. employee_code: null clears it.
+      const errors: Record<string, string[]> = {};
       const fullName = body.full_name?.trim();
-      if (!fullName) return validationError({full_name: ['Không được để trống.']});
+      if (body.full_name !== undefined && !fullName) errors.full_name = ['Không được để trống.'];
+      const codeProblem = employeeCodeProblem(body.employee_code);
+      if (codeProblem) errors.employee_code = [codeProblem];
+      if (Object.keys(errors).length) return validationError(errors);
+
       const learner = findUser(params.userId)!;
-      learner.full_name = fullName;
+      if ('employee_code' in body) {
+        const employeeCode = normalizeEmployeeCode(body.employee_code);
+        if (employeeCode && isEmployeeCodeTaken(employeeCode, groupIdsOf(learner.id), learner.id)) {
+          return employeeCodeTaken();
+        }
+        learner.employee_code = employeeCode;
+      }
+      if (fullName) learner.full_name = fullName;
       commit();
       return HttpResponse.json(toLearner(target.group, target.member));
     }),

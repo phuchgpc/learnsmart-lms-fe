@@ -1,6 +1,8 @@
 import {z} from 'zod';
+import {content} from '@/content/vi';
 import {
   DATE_FORMATS,
+  EMPLOYEE_CODE_PREFIX_MAX,
   FONT_SIZE_LIMITS,
   TEXT_ALIGNS,
   TEXT_COLORS,
@@ -26,6 +28,16 @@ const fieldSchema = z.object({
 
 export const templateFormSchema = z.object({
   learner_name: fieldSchema,
+  employee_code: fieldSchema.extend({
+    is_shown: z.boolean(),
+    // Not trimmed: a trailing space separates it from the code.
+    prefix: z
+      .string()
+      .max(
+        EMPLOYEE_CODE_PREFIX_MAX,
+        content.certificates.editor.prefixTooLong(EMPLOYEE_CODE_PREFIX_MAX),
+      ),
+  }),
   completion_date: fieldSchema.extend({format: z.enum(DATE_FORMATS)}),
 });
 export type TemplateFormValues = z.infer<typeof templateFormSchema>;
@@ -51,6 +63,11 @@ const fieldFromForm = (field: FieldFormValues): CertificateField => ({
 export function toTemplateForm(fields: CertificateFields): TemplateFormValues {
   return {
     learner_name: fieldToForm(fields.learner_name),
+    employee_code: {
+      ...fieldToForm(fields.employee_code),
+      is_shown: fields.employee_code.is_shown,
+      prefix: fields.employee_code.prefix,
+    },
     completion_date: {
       ...fieldToForm(fields.completion_date),
       format: fields.completion_date.format,
@@ -61,6 +78,11 @@ export function toTemplateForm(fields: CertificateFields): TemplateFormValues {
 export function toTemplateFields(values: TemplateFormValues): CertificateFields {
   return {
     learner_name: fieldFromForm(values.learner_name),
+    employee_code: {
+      ...fieldFromForm(values.employee_code),
+      is_shown: values.employee_code.is_shown,
+      prefix: values.employee_code.prefix,
+    },
     completion_date: {
       ...fieldFromForm(values.completion_date),
       format: values.completion_date.format,

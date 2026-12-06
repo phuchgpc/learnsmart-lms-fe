@@ -1,17 +1,18 @@
-import {useId} from 'react';
+import {useEffect, useId} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {BookOpen} from 'lucide-react';
 import {useSearchParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
+import {useActiveGroup} from '@/features/accent';
 import {useAuth} from '@/features/auth';
 import {CoverHero, ErrorState, PageFrame, SectionHeader, StateMessage} from '@/shared/components';
+import {groupCoverOrDefault} from '@/shared/config/groupCovers';
 import {CourseGrid} from '../components/CourseGrid';
 import {DashboardSkeleton} from '../components/DashboardSkeleton';
 import {ALL_GROUPS, GroupFilter} from '../components/GroupFilter';
-import {HeroStats} from '../components/HeroStats';
 import {LearningPathSection} from '../components/LearningPathSection';
-import {ResumeCard} from '../components/ResumeCard';
+import {ResumeBento} from '../components/ResumeBento';
 import {useLearnerDashboard} from '../hooks/useLearnerDashboard';
 import {givenName} from '../model/progress';
 import type {CourseSummary} from '../model/types';
@@ -24,12 +25,21 @@ export default function LearnerDashboardPage() {
   const {user} = useAuth();
   const otherCoursesId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
-  const groupParam = searchParams.get('group') ?? ALL_GROUPS;
-  const groupId = groupParam === ALL_GROUPS ? undefined : groupParam;
+  // The group in view: the link's `?group=`, else the one remembered from last time. The
+  // accent color follows the same remembered group (see useLearnerAccent).
+  const [activeGroup, setActiveGroup] = useActiveGroup();
+  const groupParam = searchParams.get('group');
+  const groupId = groupParam ? (groupParam === ALL_GROUPS ? undefined : groupParam) : activeGroup;
   const {view, groups, selectedGroup, isPending, error, retry} = useLearnerDashboard(groupId);
 
-  const selectGroup = (value: string) =>
+  useEffect(() => {
+    if (groupParam) setActiveGroup(groupParam === ALL_GROUPS ? undefined : groupParam);
+  }, [groupParam, setActiveGroup]);
+
+  const selectGroup = (value: string) => {
+    setActiveGroup(value === ALL_GROUPS ? undefined : value);
     setSearchParams(value === ALL_GROUPS ? {} : {group: value}, {replace: true});
+  };
 
   if (isPending) return <DashboardSkeleton />;
   if (error || !view) {
@@ -46,52 +56,51 @@ export default function LearnerDashboardPage() {
     <PageFrame width="wide" gap={10}>
       <VStack gap={4}>
         <CoverHero
-          coverUrl={selectedGroup?.cover_url}
+          coverUrl={groupCoverOrDefault(selectedGroup?.cover_url)}
           eyebrow={selectedGroup?.name}
           title={copy.greeting(givenName(user?.fullName ?? ''))}
-        >
-          {summary.total > 0 && (
-            <HeroStats
-              items={[
-                copy.stats.courses(summary.total),
-                copy.stats.completed(summary.completed),
-                copy.stats.progress(summary.percent),
-              ]}
-            />
-          )}
-        </CoverHero>
+          isCentered
+        />
         {groups.length > 1 && (
-          <GroupFilter groups={groups} value={groupId ?? ALL_GROUPS} onChange={selectGroup} />
+          <GroupFilter
+            groups={groups}
+            value={selectedGroup?.id ?? ALL_GROUPS}
+            onChange={selectGroup}
+          />
+        )}
+
+        {summary.total === 0 ? (
+          <StateMessage
+            icon={BookOpen}
+            title={copy.empty.title}
+            description={copy.empty.description}
+          />
+        ) : (
+          <VStack gap={10}>
+            <ResumeBento
+              resume={resume}
+              resumeHref={resume && courseHref(resume)}
+              summary={summary}
+            />
+
+            {learningPaths.map(path => (
+              <LearningPathSection
+                key={path.id}
+                path={path}
+                pathHref={paths.learningPath(path.id)}
+                courseHref={courseHref}
+              />
+            ))}
+
+            {otherCourses.length > 0 && (
+              <VStack as="section" gap={4} aria-labelledby={otherCoursesId}>
+                <SectionHeader id={otherCoursesId} title={copy.otherCourses} />
+                <CourseGrid courses={otherCourses} hrefFor={courseHref} />
+              </VStack>
+            )}
+          </VStack>
         )}
       </VStack>
-
-      {summary.total === 0 ? (
-        <StateMessage
-          icon={BookOpen}
-          title={copy.empty.title}
-          description={copy.empty.description}
-        />
-      ) : (
-        <>
-          {resume && <ResumeCard course={resume} href={courseHref(resume)} />}
-
-          {learningPaths.map(path => (
-            <LearningPathSection
-              key={path.id}
-              path={path}
-              pathHref={paths.learningPath(path.id)}
-              courseHref={courseHref}
-            />
-          ))}
-
-          {otherCourses.length > 0 && (
-            <VStack as="section" gap={4} aria-labelledby={otherCoursesId}>
-              <SectionHeader id={otherCoursesId} title={copy.otherCourses} />
-              <CourseGrid courses={otherCourses} hrefFor={courseHref} />
-            </VStack>
-          )}
-        </>
-      )}
     </PageFrame>
   );
 }

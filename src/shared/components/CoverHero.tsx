@@ -3,20 +3,33 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
+import {cn} from '@/lib/cn';
 
 export interface CoverHeroProps {
   /** Background image; a solid black hero without it. */
   coverUrl?: string | null;
   eyebrow?: string;
+  /** A short line above the title that names the kind of page ("Learning Path"). */
+  overline?: string;
   /** The page's h1. */
   title: string;
   description?: string;
   /** Stats, progress, actions — white text on the dark overlay. */
   children?: ReactNode;
+  /** Text centered both ways in the hero (default: bottom-left). */
+  isCentered?: boolean;
 }
 
-/** Bold page hero: cover image under a black gradient, white text bottom-left. */
-export function CoverHero({coverUrl, eyebrow, title, description, children}: CoverHeroProps) {
+/** Bold page hero: cover image under a black gradient, white text bottom-left (or centered). */
+export function CoverHero({
+  coverUrl,
+  eyebrow,
+  overline,
+  title,
+  description,
+  children,
+  isCentered = false,
+}: CoverHeroProps) {
   return (
     <VStack
       as="section"
@@ -27,18 +40,49 @@ export function CoverHero({coverUrl, eyebrow, title, description, children}: Cov
       )}
       <StackItem
         size="fill"
-        className="relative flex flex-col justify-end gap-3 bg-linear-to-t from-black/90 via-black/55 to-black/10 p-6 lg:p-8"
+        className={cn(
+          'relative flex flex-col gap-3 bg-linear-to-t from-black/90 via-black/55 to-black/10 p-6 lg:p-8',
+          isCentered ? 'items-center justify-center text-center' : 'justify-end',
+        )}
       >
+        {overline && (
+          <Text
+            type="label"
+            color="inherit"
+            weight="bold"
+            className="tracking-widest text-white/85 uppercase"
+          >
+            {overline}
+          </Text>
+        )}
+        <Heading
+          level={1}
+          type="display-1"
+          weight="bold"
+          color="inherit"
+          justify={isCentered ? 'center' : undefined}
+          textWrap="balance"
+        >
+          {title}
+        </Heading>
         {eyebrow && (
-          <Text type="label" color="inherit" weight="semibold" className="text-white/80">
+          <Text
+            type="label"
+            color="inherit"
+            weight="semibold"
+            className="absolute bottom-6 text-white/80"
+          >
             {eyebrow}
           </Text>
         )}
-        <Heading level={1} type="display-1" weight="bold" color="inherit" textWrap="balance">
-          {title}
-        </Heading>
         {description && (
-          <Text type="large" color="inherit" className="max-w-2xl text-white/85" textWrap="pretty">
+          <Text
+            type="large"
+            color="inherit"
+            weight="normal"
+            className="max-w-2xl text-white/85"
+            textWrap="pretty"
+          >
             {description}
           </Text>
         )}

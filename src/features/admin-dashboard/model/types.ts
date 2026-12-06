@@ -100,6 +100,8 @@ export type LearnerRef = {
   id: string;
   full_name: string;
   email: string;
+  /** Proposed (absent from the real backend so far). */
+  employee_code?: string | null;
 };
 
 export type CourseLearner = CourseProgressFields & {
@@ -108,7 +110,7 @@ export type CourseLearner = CourseProgressFields & {
 
 export type CourseLearnerListParams = PageParams & {
   status?: LearningStatus;
-  /** Name or email, accent-insensitive. */
+  /** Name, email or employee code, accent-insensitive. */
   search?: string;
 };
 

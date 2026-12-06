@@ -6,7 +6,10 @@ import type {
   LessonRecord,
   UserRecord,
 } from '../data/records';
+import {lockedLessonIds} from '@/features/learner/model/access';
 import {activeGroupIds, db, rolesOf} from '../db';
+import {learnerSettings} from './courseSettings';
+import {apiError} from './http';
 
 /** Learner-side queries shared by the course and lesson handlers. */
 
@@ -105,4 +108,34 @@ export function courseOfLesson(lessonId: string): CourseRecord | undefined {
   return db.courses.find(course =>
     course.modules.some(module => module.lessons.some(lesson => lesson.id === lessonId)),
   );
+}
+
+/**
+ * 403 `lesson_locked` while the lesson is still locked in a sequential course (proposed API);
+ * null when the learner may open it.
+ */
+export function lessonLockedResponse(
+  user: UserRecord,
+  found: {course: CourseRecord; lesson: LessonRecord},
+) {
+  // A learner in several groups is held to the strictest of them (see learnerSettings).
+  if (!learnerSettings(user, found.course).is_sequential) return null;
+  const locked = lockedLessonIds({
+    is_sequential: true,
+    modules: found.course.modules.map(module => ({
+      id: module.id,
+      title: module.title,
+      order: module.order,
+      lessons: module.lessons.map(lesson => ({
+        id: lesson.id,
+        title: lesson.title,
+        kind: lesson.kind,
+        order: lesson.order,
+        status: lessonStatusOf(user.id, lesson.id),
+      })),
+    })),
+  });
+  return locked.has(found.lesson.id)
+    ? apiError(403, 'lesson_locked', 'Hãy hoàn thành bài học trước để mở bài này.')
+    : null;
 }

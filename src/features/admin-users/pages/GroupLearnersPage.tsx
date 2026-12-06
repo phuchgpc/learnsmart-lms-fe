@@ -6,6 +6,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {Upload, UserPlus, UsersRound} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import {useCurrentGroup} from '@/features/admin-groups/hooks/useCurrentGroup';
 import {usePermissions} from '@/features/auth';
@@ -16,12 +17,13 @@ import {useListParams} from '@/shared/hooks/useListParams';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {useBlockLearner, useLearners, useRemoveLearner, useResendInvitation} from '../api/queries';
 import {AddLearnerDialog} from '../components/AddLearnerDialog';
+import {EditLearnerDialog} from '../components/EditLearnerDialog';
 import {ImportLearnersDialog} from '../components/ImportLearnersDialog';
 import {LearnersTable} from '../components/LearnersTable';
-import {RenameLearnerDialog} from '../components/RenameLearnerDialog';
 import type {LearnerAction} from '../config/learnerActions';
 import {ALL, ORDERING_OPTIONS, STATUS_FILTER_OPTIONS} from '../config/learnerStatus';
 import {
+  EMPLOYEE_CODE_ORDERINGS,
   LEARNER_ORDERINGS,
   type GroupLearner,
   type LearnerOrdering,
@@ -30,10 +32,15 @@ import {
 
 const FILTERS = ['q', 'status', 'ordering'] as const;
 const STATUSES: readonly string[] = ['active', 'pending', 'blocked'];
+/** Sorting by employee code only where the backend has it. */
+const ORDERINGS: readonly string[] = LEARNER_ORDERINGS.filter(
+  ordering => features.employeeCode || !EMPLOYEE_CODE_ORDERINGS.includes(ordering),
+);
+const ORDERING_CHOICES = ORDERING_OPTIONS.filter(option => ORDERINGS.includes(option.value));
 
 type Confirming = {kind: 'remove' | 'block'; learner: GroupLearner} | null;
 
-/** C3–C7 — a group's learners: find, add, import, rename, block, invite again, remove. */
+/** C3–C7 — a group's learners: find, add, import, edit, block, invite again, remove. */
 export default function GroupLearnersPage() {
   const group = useCurrentGroup();
   const {can} = usePermissions();
@@ -46,7 +53,7 @@ export default function GroupLearnersPage() {
   const status = STATUSES.includes(list.filters.status ?? '')
     ? (list.filters.status as LearnerStatus)
     : undefined;
-  const ordering = (LEARNER_ORDERINGS as readonly string[]).includes(list.filters.ordering ?? '')
+  const ordering = ORDERINGS.includes(list.filters.ordering ?? '')
     ? (list.filters.ordering as LearnerOrdering)
     : '-created_at';
 
@@ -61,7 +68,7 @@ export default function GroupLearnersPage() {
 
   const addDialog = useDisclosure();
   const importDialog = useDisclosure();
-  const [renaming, setRenaming] = useState<GroupLearner | null>(null);
+  const [editing, setEditing] = useState<GroupLearner | null>(null);
   const [confirming, setConfirming] = useState<Confirming>(null);
 
   const block = useBlockLearner(group.id);
@@ -70,8 +77,8 @@ export default function GroupLearnersPage() {
 
   const handleAction = (action: LearnerAction, learner: GroupLearner) => {
     switch (action) {
-      case 'rename':
-        setRenaming(learner);
+      case 'edit':
+        setEditing(learner);
         return;
       case 'remove':
       case 'block':
@@ -144,7 +151,9 @@ export default function GroupLearnersPage() {
       <HStack gap={3} wrap="wrap" vAlign="end">
         <SearchField
           label={copy.searchLabel}
-          placeholder={copy.searchPlaceholder}
+          placeholder={
+            features.employeeCode ? copy.searchPlaceholderWithCode : copy.searchPlaceholder
+          }
           value={list.filters.q}
           onChange={value => list.setFilter('q', value)}
         />
@@ -161,7 +170,7 @@ export default function GroupLearnersPage() {
         <Selector
           label={copy.orderingLabel}
           isLabelHidden
-          options={ORDERING_OPTIONS}
+          options={ORDERING_CHOICES}
           value={ordering}
           onChange={value =>
             list.setFilter('ordering', value === '-created_at' ? undefined : (value ?? undefined))
@@ -211,11 +220,7 @@ export default function GroupLearnersPage() {
         isOpen={importDialog.isOpen}
         onOpenChange={importDialog.setIsOpen}
       />
-      <RenameLearnerDialog
-        groupId={group.id}
-        learner={renaming}
-        onClose={() => setRenaming(null)}
-      />
+      <EditLearnerDialog groupId={group.id} learner={editing} onClose={() => setEditing(null)} />
       <ConfirmDialog
         isOpen={confirming !== null}
         onOpenChange={isOpen => !isOpen && setConfirming(null)}

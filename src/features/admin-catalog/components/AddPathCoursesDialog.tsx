@@ -4,15 +4,15 @@ import {Text} from '@astryxdesign/core/Text';
 import {content} from '@/content/vi';
 import {FormDialog} from '@/shared/components/data';
 import {useResetOnOpen} from '@/shared/hooks/useResetOnOpen';
-import type {CatalogCourseSummary} from '../model/types';
+import type {PathCourse} from '../model/types';
 
 const copy = content.catalog.paths.add;
 
 export interface AddPathCoursesDialogProps {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  /** Courses the user may add (theirs, not in the path yet). */
-  courses: readonly CatalogCourseSummary[];
+  /** Courses the user may add (not in the path yet). */
+  courses: readonly Pick<PathCourse, 'id' | 'title'>[];
   onAdd: (courseIds: string[]) => void;
 }
 

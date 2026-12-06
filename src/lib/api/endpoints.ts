@@ -87,11 +87,13 @@ export const endpoints = {
   staffUnlock: (userId: Id) => `/staff/${userId}/unlock/`,
   staffResendInvitation: (userId: Id) => `/staff/${userId}/resend-invitation/`,
 
-  // Course admin / master admin — catalog (proposed, docs/catalog-api-de-xuat.md)
+  // Master admin — catalog; course admins only reach learning paths (proposed, docs/catalog-api-de-xuat.md)
   catalogCourses: '/catalog/courses/',
   catalogCourse: (courseId: Id) => `/catalog/courses/${courseId}/`,
   catalogCourseThumbnail: (courseId: Id) => `/catalog/courses/${courseId}/thumbnail/`,
   catalogCoursePublish: (courseId: Id) => `/catalog/courses/${courseId}/publish/`,
+  catalogCourseGroups: (courseId: Id) => `/catalog/courses/${courseId}/groups/`,
+  catalogGroups: '/catalog/groups/',
   catalogCourseUnpublish: (courseId: Id) => `/catalog/courses/${courseId}/unpublish/`,
   catalogCourseStructure: (courseId: Id) => `/catalog/courses/${courseId}/structure/`,
   catalogCourseModules: (courseId: Id) => `/catalog/courses/${courseId}/modules/`,

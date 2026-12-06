@@ -28,7 +28,7 @@ import {ApiError} from '@/lib/api/errors';
 import {apiRequest} from '@/lib/api/request';
 import {tokenStore} from '@/lib/auth/tokenStore';
 import {ScormRuntime, type Scorm12Api} from '@/lib/scorm/runtime';
-import {MOCK_PASSWORD} from './data/seed';
+import {GROUP_A, GROUP_B, MOCK_PASSWORD} from './data/seed';
 import {resetDb} from './db';
 import {mockTiming} from './lib/assets';
 import {handlers} from './handlers';
@@ -72,7 +72,7 @@ describe('sign in (§2)', () => {
     const me = await authApi.me();
     expect(me).toMatchObject({email: 'groupadmin@example.com', isStaff: false});
     expect(me.roles).toEqual(['group_admin', 'learner']);
-    expect(me.adminGroups.map(group => group.name)).toEqual(['Lớp A', 'Lớp B']);
+    expect(me.adminGroups.map(group => group.name)).toEqual([GROUP_A, GROUP_B]);
   });
 
   it('rejects wrong passwords and pending accounts alike, then locks after 5 failures', async () => {
@@ -174,23 +174,36 @@ describe('learner (§7)', () => {
   it('lists assigned courses with own progress, course outline and learning paths', async () => {
     await signIn('an.nguyen@example.com');
     const courses = await learnerApi.listCourses();
-    expect(courses.count).toBe(3);
+    // 3 customer-experience courses + 6 training and leadership courses.
+    expect(courses.count).toBe(9);
     expect(courses.results.find(c => c.id === 'c-cx-101')).toMatchObject({
       status: 'completed',
       percent: 100,
+      estimated_minutes: 45,
     });
 
     const course = await learnerApi.getCourse('c-cx-complaints');
+    expect(course.estimated_minutes).toBe(55);
     const statuses = course.modules.flatMap(m => m.lessons.map(l => l.status));
     expect(statuses).toEqual(['completed', 'completed', 'in_progress', 'not_started']);
     await expectApiError(learnerApi.getCourse('c-cx-journey'), 404, 'course_not_found');
 
     const paths = await learnerApi.listLearningPaths();
-    expect(paths.results.map(p => p.id)).toEqual(['lp-cx-foundation', 'lp-cx-service']);
-    expect(paths.results[1]?.courses.map(c => c.id)).toEqual(['c-cx-complaints']);
+    expect(paths.results.map(p => p.id)).toEqual(['lp-cx', 'lp-training', 'lp-leadership']);
+    // Only the assigned courses of a path, in the path's order.
+    expect(paths.results[0]?.courses.map(c => c.id)).toEqual([
+      'c-cx-101',
+      'c-cx-standards',
+      'c-cx-complaints',
+    ]);
+    expect(paths.results[1]?.courses[0]).toMatchObject({
+      id: 'c-td-design',
+      status: 'in_progress',
+      percent: 50,
+    });
   });
 
-  it('a learner in one group is assigned 8–10 lessons', async () => {
+  it("a learner gets every lesson of their groups' courses", async () => {
     for (const email of [
       'an.nguyen@example.com',
       'anh.nguyen1@example.com',
@@ -203,10 +216,8 @@ describe('learner (§7)', () => {
         (sum, c) => sum + c.modules.reduce((n, m) => n + m.lessons.length, 0),
         0,
       );
-      // binh.tran is in two groups: 9 + 10 lessons.
-      const [min, max] = email.startsWith('binh') ? [19, 19] : [8, 10];
-      expect(total).toBeGreaterThanOrEqual(min);
-      expect(total).toBeLessThanOrEqual(max);
+      // Lớp A: 9 CX + 20 training/leadership lessons. binh.tran is also in Lớp B (10 more CX).
+      expect(total).toBe(email.startsWith('binh') ? 39 : 29);
       tokenStore.clear();
     }
   });
@@ -327,6 +338,81 @@ describe('lesson content & progress (doc §7.4–7.7)', () => {
   });
 });
 
+describe('course attributes (proposed): required, in order, no skipping ahead', () => {
+  it('tells learners which courses and videos are required and which course is in order', async () => {
+    await signIn('binh.tran@example.com');
+    const courses = await learnerApi.listCourses({pageSize: 50});
+    const flags = Object.fromEntries(courses.results.map(c => [c.id, c.is_required]));
+    expect(flags).toMatchObject({
+      'c-cx-101': true,
+      'c-ld-foundation': true,
+      'c-td-elearning': false,
+    });
+    const foundation = await learnerApi.getCourse('c-ld-foundation');
+    expect(foundation.is_sequential).toBe(true);
+    expect(foundation.modules[0]?.lessons.map(lesson => lesson.is_required)).toEqual([true, true]);
+    expect((await learnerApi.getCourse('c-td-elearning')).is_sequential).toBe(false);
+  });
+
+  it('opens a lesson of a sequential course only after the one before is completed', async () => {
+    await signIn('binh.tran@example.com');
+    // binh finished the 1st lesson of "Nền tảng năng lực lãnh đạo": the 2nd is open, the rest not.
+    expect((await learnerApi.getLesson('c-ld-foundation-m1-l2')).is_required).toBe(true);
+    await expectApiError(learnerApi.getLesson('c-ld-foundation-m2-l1'), 403, 'lesson_locked');
+    await expectApiError(
+      learnerApi.reportVideoProgress('c-ld-foundation-m2-l1', {position_seconds: 3}),
+      403,
+      'lesson_locked',
+    );
+
+    // Watching the 2nd lesson through opens the 3rd.
+    const first = await learnerApi.reportVideoProgress('c-ld-foundation-m1-l2', {
+      position_seconds: 15,
+    });
+    expect(first.status).toBe('in_progress');
+    const done = await learnerApi.reportVideoProgress('c-ld-foundation-m1-l2', {
+      position_seconds: 21,
+    });
+    expect(done.status).toBe('completed');
+    expect((await learnerApi.getLesson('c-ld-foundation-m2-l1')).id).toBe('c-ld-foundation-m2-l1');
+  });
+
+  it('keeps the position of a required video near its furthest point', async () => {
+    await signIn('an.nguyen@example.com');
+    // An's first required video is new: a jump to 20 s is held to one heartbeat ahead (15 s).
+    const jumped = await learnerApi.reportVideoProgress('c-ld-foundation-m1-l1', {
+      position_seconds: 20,
+    });
+    expect(jumped).toMatchObject({status: 'in_progress', max_position_seconds: 15});
+    const lesson = await learnerApi.getLesson('c-ld-foundation-m1-l1');
+    expect(lesson.video?.max_position_seconds).toBe(15);
+    // Playing on from there is fine; the same jump in an optional video is taken as it comes.
+    const done = await learnerApi.reportVideoProgress('c-ld-foundation-m1-l1', {
+      position_seconds: 21,
+    });
+    expect(done.status).toBe('completed');
+  });
+
+  it('lets master admins set the defaults: videos only, courses freely', async () => {
+    await signIn('master@example.com');
+    const course = await catalogApi.updateCourse('c-cx-101', {is_sequential: true});
+    expect(course).toMatchObject({is_required: true, is_sequential: true});
+    const lessons = course.modules.flatMap(module => module.lessons);
+    expect(lessons.map(lesson => lesson.is_required)).toEqual([true, false, false]);
+
+    const video = await catalogApi.updateLesson('c-cx-101-m1-l2', {is_required: true});
+    expect(video.is_required).toBe(true);
+    await expectApiError(
+      catalogApi.updateLesson('c-cx-101-m1-l3', {is_required: true}),
+      400,
+      'validation_error',
+    );
+    expect((await catalogApi.updateCourse('c-cx-101', {is_required: false})).is_required).toBe(
+      false,
+    );
+  });
+});
+
 describe('surveys (doc §7.8) & certificates (mock only)', () => {
   const surveyLesson = 'c-cx-complaints-m2-l2';
 
@@ -406,8 +492,9 @@ describe('dashboard & reports (phase 3, proposed)', () => {
   it('sums every administered group, or one group; learners and members get 403', async () => {
     await signIn('groupadmin@example.com');
     const all = await reportsApi.getDashboard();
-    expect(all.groups.map(g => g.name)).toEqual(['Lớp A', 'Lớp B']);
-    expect(all.courses).toHaveLength(6);
+    expect(all.groups.map(g => g.name)).toEqual([GROUP_B, GROUP_A]); // sorted by name
+    // One row per group and course: 9 + 9.
+    expect(all.courses).toHaveLength(18);
     const {progress} = all;
     expect(progress.not_started + progress.in_progress + progress.completed).toBe(progress.total);
     expect(progress.total).toBe(all.courses.reduce((sum, row) => sum + row.progress.total, 0));
@@ -476,11 +563,13 @@ describe('dashboard & reports (phase 3, proposed)', () => {
     const binh = await reportsApi.getLearnerProgress('g-lop-a', 'u-binh');
     expect(binh.learner.email).toBe('binh.tran@example.com');
     expect(binh.learning_paths.map(p => p.courses.map(c => c.id))).toEqual([
-      ['c-cx-101'],
-      ['c-cx-complaints'],
+      ['c-cx-101', 'c-cx-standards', 'c-cx-complaints'],
+      ['c-td-design', 'c-td-elearning', 'c-td-classroom'],
+      ['c-ld-foundation', 'c-ld-middle', 'c-ld-communication'],
     ]);
-    expect(binh.other_courses.map(c => c.id)).toEqual(['c-cx-standards']);
-    expect(binh.summary).toMatchObject({total: 3, completed: 2, in_progress: 1, certificates: 2});
+    // Every seed course is in a path.
+    expect(binh.other_courses).toEqual([]);
+    expect(binh.summary).toMatchObject({total: 9, completed: 2, in_progress: 3, certificates: 2});
     await expectApiError(
       reportsApi.getLearnerProgress('g-lop-b', 'u-an'),
       404,
@@ -527,6 +616,9 @@ describe('dashboard & reports (phase 3, proposed)', () => {
 describe('staff & module permissions (proposed)', () => {
   const groupAdminOf = async (groupId: string) =>
     (await staffApi.scopeOptions()).groups.find(group => group.id === groupId)?.admin?.id ?? null;
+  const courseAdminOf = async (groupId: string) =>
+    (await staffApi.scopeOptions()).groups.find(group => group.id === groupId)?.course_admin?.id ??
+    null;
 
   it('lists staff for the master admin only; /me carries the new roles', async () => {
     await signIn('master@example.com');
@@ -540,13 +632,11 @@ describe('staff & module permissions (proposed)', () => {
     ]);
     const groupAdmins = await staffApi.list({module: 'groups'});
     expect(groupAdmins.results.map(member => member.id)).toEqual(['u-groupadmin']);
-    expect(groupAdmins.results[0]?.groups.map(group => group.name)).toEqual(['Lớp A', 'Lớp B']);
+    expect(groupAdmins.results[0]?.groups.map(group => group.name)).toEqual([GROUP_B, GROUP_A]);
     const [trang] = (await staffApi.list({search: 'TRANG', status: 'active'})).results;
-    expect(trang?.courses.map(course => course.id).sort()).toEqual([
-      'c-cx-101',
-      'c-cx-complaints',
-      'c-cx-welcome',
-    ]);
+    expect(trang?.course_group).toEqual({id: 'g-lop-a', name: GROUP_A});
+    const courseAdmins = await staffApi.list({module: 'courses'});
+    expect(courseAdmins.results.map(member => member.id)).toEqual(['u-huy', 'u-trang']);
 
     await signIn('trang.dang@example.com');
     expect((await authApi.me()).roles).toEqual(['course_admin']);
@@ -562,7 +652,7 @@ describe('staff & module permissions (proposed)', () => {
       email: 'Moi.Staff@Example.com',
       full_name: 'Lê Thị Mới',
       group_ids: [],
-      course_ids: ['c-cx-voc'],
+      course_group_id: 'g-lop-b',
     });
     expect(created).toMatchObject({email: 'moi.staff@example.com', status: 'pending'});
     expect(outbox.map(mail => mail.to)).toEqual(['moi.staff@example.com']);
@@ -570,39 +660,59 @@ describe('staff & module permissions (proposed)', () => {
     const learner = await staffApi.add({
       email: 'an.nguyen@example.com',
       full_name: 'Tên khác',
-      group_ids: [],
-      course_ids: ['c-cx-101'],
+      group_ids: ['g-lop-a'],
+      course_group_id: null,
     });
     expect(learner).toMatchObject({full_name: 'Nguyễn Văn An', status: 'active'});
     expect(outbox).toHaveLength(1);
+    // One course admin per group: the new one replaces Bùi Quốc Huy.
+    expect(await courseAdminOf('g-lop-b')).toBe(created.id);
+    expect((await staffApi.get('u-huy')).course_group).toBeNull();
 
     await expectApiError(
       staffApi.add({
         email: 'an.nguyen@example.com',
         full_name: 'An',
         group_ids: [],
-        course_ids: ['c-cx-voc'],
+        course_group_id: 'g-lop-b',
       }),
       409,
       'already_staff',
     );
     const error = await expectApiError(
-      staffApi.add({email: 'x@example.com', full_name: 'X', group_ids: [], course_ids: []}),
+      staffApi.add({email: 'x@example.com', full_name: 'X', group_ids: [], course_group_id: null}),
       400,
       'validation_error',
     );
     expect(error.fields.permissions).toBeTruthy();
+    const unknown = await expectApiError(
+      staffApi.add({
+        email: 'x@example.com',
+        full_name: 'X',
+        group_ids: [],
+        course_group_id: 'g-none',
+      }),
+      400,
+      'validation_error',
+    );
+    expect(unknown.fields.course_group_id).toBeTruthy();
   });
 
   it('moves a group to its new admin, frees groups on removal', async () => {
     await signIn('master@example.com');
     const trang = await staffApi.setPermissions('u-trang', {
       group_ids: ['g-lop-b'],
-      course_ids: ['c-cx-101'],
+      course_group_id: 'g-lop-b',
     });
     expect(trang.groups.map(group => group.id)).toEqual(['g-lop-b']);
+    expect(trang.course_group?.id).toBe('g-lop-b');
     expect((await staffApi.get('u-groupadmin')).groups.map(group => group.id)).toEqual(['g-lop-a']);
     expect(await groupAdminOf('g-lop-b')).toBe('u-trang');
+    // A group has one course admin, and an admin one group: Lớp B moves from Huy to Trang,
+    // Lớp A is left without.
+    expect(await courseAdminOf('g-lop-b')).toBe('u-trang');
+    expect(await courseAdminOf('g-lop-a')).toBeNull();
+    expect((await staffApi.get('u-huy')).course_group).toBeNull();
 
     await signIn('trang.dang@example.com');
     expect((await authApi.me()).roles).toEqual(['group_admin', 'course_admin', 'learner']);
@@ -610,6 +720,7 @@ describe('staff & module permissions (proposed)', () => {
     await signIn('master@example.com');
     await staffApi.remove('u-trang');
     expect(await groupAdminOf('g-lop-b')).toBeNull();
+    expect(await courseAdminOf('g-lop-b')).toBeNull();
     await expectApiError(staffApi.get('u-trang'), 404, 'staff_not_found');
     await expectApiError(staffApi.get('u-master'), 404, 'staff_not_found');
   });
@@ -724,34 +835,83 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
   beforeAll(() => Object.assign(mockTiming, {videoProcessingMs: 0, scormValidationMs: 0}));
   afterAll(() => Object.assign(mockTiming, timing));
 
-  it('scopes courses: course admins see theirs (drafts too), master admins all', async () => {
-    await signIn('trang.dang@example.com');
-    const mine = await catalogApi.listCourses();
-    expect(mine.results.map(course => [course.id, course.status])).toEqual([
-      ['c-cx-welcome', 'draft'],
-      ['c-cx-101', 'published'],
-      ['c-cx-complaints', 'published'],
-    ]);
+  it('keeps the catalog for master admins; a course shows the groups it is given to', async () => {
+    await signIn('master@example.com');
+    const all = await catalogApi.listCourses();
+    expect(all.count).toBe(16);
     expect((await catalogApi.listCourses({status: 'draft'})).count).toBe(1);
     const complaints = await catalogApi.getCourse('c-cx-complaints');
     expect(complaints).toMatchObject({group_count: 1, module_count: 2, lesson_count: 4});
+    expect(complaints.groups.map(group => group.id)).toEqual(['g-lop-a']);
     expect(complaints.admins.map(admin => admin.full_name)).toEqual(['Đặng Thu Trang']);
-    await expectApiError(catalogApi.getCourse('c-cx-journey'), 404, 'course_not_found');
+    // A draft nobody took yet.
+    expect(await catalogApi.getCourse('c-cx-welcome')).toMatchObject({
+      status: 'draft',
+      group_count: 0,
+      groups: [],
+      admins: [],
+    });
+
+    for (const email of ['trang.dang@example.com', 'groupadmin@example.com']) {
+      await signIn(email);
+      await expectApiError(catalogApi.listCourses(), 403, 'permission_denied');
+      await expectApiError(catalogApi.getCourse('c-cx-101'), 403, 'permission_denied');
+      await expectApiError(
+        catalogApi.updateCourse('c-cx-101', {title: 'Đổi tên'}),
+        403,
+        'permission_denied',
+      );
+      await expectApiError(catalogApi.deleteCourse('c-cx-welcome'), 403, 'permission_denied');
+    }
+  });
+
+  it('gives a course to groups: new ones start from the defaults, kept ones keep their settings', async () => {
+    await signIn('master@example.com');
+    expect((await catalogApi.listGroups()).results.map(group => group.id)).toEqual([
+      'g-lop-b',
+      'g-lop-a',
+    ]);
+    const given = await catalogApi.setCourseGroups('c-cx-welcome', ['g-lop-a', 'g-lop-b']);
+    expect(given.groups.map(group => group.id)).toEqual(['g-lop-b', 'g-lop-a']);
+    expect(given.groups.map(group => group.course_admin?.id)).toEqual(['u-huy', 'u-trang']);
+    expect(given.group_count).toBe(2);
+
+    // A group's own setting survives the course staying in that group.
+    await signIn('trang.dang@example.com');
+    await groupsApi.updateGroupCourse('g-lop-a', 'c-cx-welcome', {is_required: true});
+    await signIn('master@example.com');
+    await catalogApi.setCourseGroups('c-cx-welcome', ['g-lop-a']);
+    await signIn('trang.dang@example.com');
+    const kept = (await groupsApi.listGroupCourses('g-lop-a')).results.find(
+      course => course.id === 'c-cx-welcome',
+    );
+    expect(kept?.is_required).toBe(true);
 
     await signIn('master@example.com');
-    expect((await catalogApi.listCourses()).count).toBe(10);
-    await signIn('groupadmin@example.com');
-    await expectApiError(catalogApi.listCourses(), 403, 'permission_denied');
+    await catalogApi.setCourseGroups('c-cx-welcome', []);
+    expect((await catalogApi.getCourse('c-cx-welcome')).group_count).toBe(0);
+    await expectApiError(
+      catalogApi.setCourseGroups('c-cx-welcome', ['g-none']),
+      400,
+      'validation_error',
+    );
+    await signIn('trang.dang@example.com');
+    await expectApiError(catalogApi.listGroups(), 403, 'permission_denied');
+    await expectApiError(
+      catalogApi.setCourseGroups('c-cx-welcome', ['g-lop-a']),
+      403,
+      'permission_denied',
+    );
   });
 
   it('builds a course: modules, lessons, survey, order, publish rules', async () => {
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     const course = await catalogApi.createCourse({
       title: '  Giữ chân khách hàng ',
       description: '',
     });
     expect(course).toMatchObject({title: 'Giữ chân khách hàng', status: 'draft', modules: []});
-    expect(course.admins.map(admin => admin.id)).toEqual(['u-trang']);
+    expect(course.groups).toEqual([]);
     await expectApiError(catalogApi.publish(course.id), 409, 'course_not_ready');
 
     const first = await catalogApi.addModule(course.id, 'Chương 1');
@@ -836,7 +996,7 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
   });
 
   it('uploads a video in parts, encodes it, attaches it to a lesson', async () => {
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     const mp4 = new Blob([new Uint8Array(9 * 1024 * 1024)]);
     await expectApiError(
       apiRequest(endpoints.videos, {
@@ -879,7 +1039,7 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
   });
 
   it('validates SCORM packages: manifest at the root, one SCO, 1.2 or 2004', async () => {
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     const check = async (file: Blob) =>
       await (await uploadByHand('scorm', file, 'goi.zip')).complete();
 
@@ -912,19 +1072,19 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
   });
 
   it('hides drafts from learners; answered surveys keep their questions', async () => {
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     await catalogApi.unpublish('c-cx-101');
     await signIn('an.nguyen@example.com');
     expect((await learnerApi.listCourses()).results.map(course => course.id)).not.toContain(
       'c-cx-101',
     );
     await expectApiError(learnerApi.getCourse('c-cx-101'), 404, 'course_not_found');
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     await catalogApi.publish('c-cx-101');
     await signIn('an.nguyen@example.com');
     expect((await learnerApi.listCourses()).results.map(course => course.id)).toContain('c-cx-101');
 
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     const course = await catalogApi.getCourse('c-cx-complaints');
     const survey = course.modules[1]?.lessons[1];
     const questions = survey?.survey?.questions ?? [];
@@ -951,39 +1111,84 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     expect(reworded.survey?.questions[0]?.prompt).toBe('Câu hỏi mới?');
   });
 
-  it('learning paths: order courses, course admins add only their own', async () => {
-    await signIn('trang.dang@example.com');
+  it('learning paths: master admins fill them, course admins see and order their group courses', async () => {
+    await signIn('master@example.com');
     const path = await learningPathsApi.create({title: 'Lộ trình mới', description: ''});
     expect(path.courses).toEqual([]);
+    const filled = await learningPathsApi.setCourses(path.id, [
+      'c-cx-101',
+      'c-cx-journey',
+      'c-cx-standards',
+      'c-cx-welcome',
+    ]);
+    expect(filled.courses.map(course => [course.id, course.status])).toEqual([
+      ['c-cx-101', 'published'],
+      ['c-cx-journey', 'published'],
+      ['c-cx-standards', 'published'],
+      ['c-cx-welcome', 'draft'],
+    ]);
+
+    // Trang (course admin of Lớp A) sees only the courses given to Lớp A.
+    await signIn('trang.dang@example.com');
+    const seen = await learningPathsApi.get(path.id);
+    expect(seen.courses.map(course => course.id)).toEqual(['c-cx-101', 'c-cx-standards']);
+    expect((await learningPathsApi.list()).results.find(p => p.id === path.id)?.courses).toEqual(
+      seen.courses,
+    );
     await expectApiError(
-      learningPathsApi.setCourses(path.id, ['c-cx-journey']),
+      learningPathsApi.setCourses(path.id, ['c-cx-101', 'c-cx-standards', 'c-cx-voc']),
       400,
       'validation_error',
     );
-    const filled = await learningPathsApi.setCourses(path.id, ['c-cx-welcome', 'c-cx-101']);
-    expect(filled.courses.map(course => [course.id, course.status])).toEqual([
-      ['c-cx-welcome', 'draft'],
-      ['c-cx-101', 'published'],
+    // Reorder, add and remove theirs; the hidden courses keep their places.
+    const reordered = await learningPathsApi.setCourses(path.id, [
+      'c-cx-standards',
+      'c-cx-101',
+      'c-cx-complaints',
     ]);
-    // Courses of other admins already in a path stay and can be reordered.
-    const foundation = await learningPathsApi.setCourses('lp-cx-foundation', [
-      'c-cx-voc',
+    expect(reordered.courses.map(course => course.id)).toEqual([
+      'c-cx-standards',
+      'c-cx-101',
+      'c-cx-complaints',
+    ]);
+    await learningPathsApi.setCourses(path.id, ['c-cx-101']);
+    await signIn('master@example.com');
+    expect((await learningPathsApi.get(path.id)).courses.map(course => course.id)).toEqual([
       'c-cx-101',
       'c-cx-journey',
+      'c-cx-welcome',
     ]);
-    expect(foundation.courses.map(course => course.id)).toEqual([
-      'c-cx-voc',
-      'c-cx-101',
-      'c-cx-journey',
-    ]);
+    await signIn('trang.dang@example.com');
+
+    // Creating, renaming and deleting paths stays with master admins.
+    await expectApiError(
+      learningPathsApi.create({title: 'Của Trang', description: ''}),
+      403,
+      'permission_denied',
+    );
+    await expectApiError(
+      learningPathsApi.update(path.id, {title: 'Đổi'}),
+      403,
+      'permission_denied',
+    );
+    await expectApiError(learningPathsApi.remove(path.id), 403, 'permission_denied');
+    await signIn('groupadmin@example.com');
+    await expectApiError(learningPathsApi.list(), 403, 'permission_denied');
+    await expectApiError(
+      learningPathsApi.setCourses(path.id, ['c-cx-101']),
+      403,
+      'permission_denied',
+    );
+
+    await signIn('master@example.com');
     await learningPathsApi.remove(path.id);
     await expectApiError(learningPathsApi.get(path.id), 404, 'learning_path_not_found');
   });
 
   it('resource library: shared uploads, filters, usage, reuse, preview, delete rules', async () => {
-    await signIn('trang.dang@example.com');
+    await signIn('master@example.com');
     const all = await resourcesApi.list({pageSize: 100});
-    // Shared by every course admin, newest first.
+    // One library for the catalog, newest first.
     expect(all.results[0]).toMatchObject({
       id: 'v-lib-ceo-message',
       kind: 'video',
@@ -991,7 +1196,7 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
       duration_seconds: 21,
       uploaded_by: {id: 'u-master', full_name: 'Vũ Thanh Tùng'},
       usages: [],
-      can_delete: false,
+      can_delete: true,
     });
     expect(all.results.some(resource => resource.uploaded_by.id === 'u-huy')).toBe(true);
     const dates = all.results.map(resource => resource.created_at);
@@ -1001,7 +1206,7 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
       {
         course: {id: 'c-cx-journey', title: 'Bản đồ hành trình khách hàng', status: 'published'},
         lesson: {id: 'c-cx-journey-m1-l1', title: 'Điểm chạm và khoảnh khắc sự thật'},
-        can_manage: false,
+        can_manage: true,
       },
     ]);
 
@@ -1019,7 +1224,7 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     ]);
     await expectApiError(resourcesApi.list({kind: 'pdf' as UploadKind}), 400, 'validation_error');
 
-    // Reuse: another admin's ready video in one's own lesson.
+    // Reuse: a ready video from the library in another lesson.
     const welcome = await catalogApi.getCourse('c-cx-welcome');
     const reused = await catalogApi.addLesson(welcome.modules[0]?.id ?? '', {
       title: 'Thông điệp từ tổng giám đốc',
@@ -1035,14 +1240,12 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     });
     await expectApiError(resourcesApi.videoPreview('v-lib-roleplay-raw'), 409, 'video_not_ready');
 
-    // Delete: the uploader or a master admin, once no lesson uses the file.
+    // Delete: only once no lesson uses the file.
     const remove = (kind: UploadKind, id: string) => resourcesApi.remove({kind, id});
-    await expectApiError(remove('video', 'v-lib-ceo-message'), 403, 'permission_denied');
     await expectApiError(remove('video', 'v-c-cx-101-m1-l1'), 409, 'resource_in_use');
     await remove('video', 'v-lib-heard-old');
     await remove('scorm', 's-lib-full-course');
     await expectApiError(remove('scorm', 's-lib-full-course'), 404, 'scorm_package_not_found');
-    await signIn('master@example.com');
     await expectApiError(remove('video', 'v-lib-ceo-message'), 409, 'resource_in_use');
     await catalogApi.deleteLesson(reused.id);
     await remove('video', 'v-lib-ceo-message');
@@ -1055,8 +1258,12 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     const listed = await resourcesApi.list({pageSize: 100});
     expect(listed.results.map(resource => resource.id)).not.toContain(started.video.id);
 
-    await signIn('groupadmin@example.com');
-    await expectApiError(resourcesApi.list(), 403, 'permission_denied');
+    // The course content library is for master admins; a group's library is its own API.
+    for (const email of ['trang.dang@example.com', 'groupadmin@example.com']) {
+      await signIn(email);
+      await expectApiError(resourcesApi.list(), 403, 'permission_denied');
+      await expectApiError(remove('video', 'v-lib-heard-old'), 403, 'permission_denied');
+    }
   });
 });
 
@@ -1068,7 +1275,7 @@ describe('certificate templates (proposed)', () => {
     const templates = certificateTemplatesApi;
     await signIn('master@example.com');
     const all = await templates.list();
-    expect(all.count).toBe(10);
+    expect(all.count).toBe(16);
     expect(all.results.every(row => row.is_default)).toBe(true);
 
     const id = 'c-cx-101';
@@ -1149,6 +1356,33 @@ describe('group admin (§8)', () => {
     await expectApiError(groupsApi.updateGroup('g-lop-a', {name: 'X'}), 403, 'permission_denied');
   });
 
+  it('stores a group accent color (#RRGGBB, any case), clears it with null, refuses a bad one', async () => {
+    await signIn('groupadmin@example.com');
+    expect((await groupsApi.getGroup('g-lop-a')).accent_color).toBeNull();
+
+    const saved = await groupsApi.updateGroup('g-lop-a', {accent_color: '#2563EB'});
+    expect(saved.accent_color).toBe('#2563eb');
+    const listed = (await groupsApi.listGroups()).results;
+    expect(listed.find(group => group.id === 'g-lop-a')?.accent_color).toBe('#2563eb');
+    expect(listed.find(group => group.id === 'g-lop-b')?.accent_color).toBeNull();
+
+    // Other fields stay put when only the color changes, and the color stays when only they do.
+    const renamed = await groupsApi.updateGroup('g-lop-a', {description: 'Mô tả mới'});
+    expect(renamed).toMatchObject({accent_color: '#2563eb', description: 'Mô tả mới'});
+
+    for (const bad of ['blue', '#12345', '#2563e', 'rgb(1,2,3)']) {
+      const error = await expectApiError(
+        groupsApi.updateGroup('g-lop-a', {accent_color: bad}),
+        400,
+        'validation_error',
+      );
+      expect(error.fields).toHaveProperty('accent_color');
+    }
+    expect((await groupsApi.getGroup('g-lop-a')).accent_color).toBe('#2563eb');
+
+    expect((await groupsApi.updateGroup('g-lop-a', {accent_color: null})).accent_color).toBeNull();
+  });
+
   it('pages, searches (accent-insensitive) and filters learners', async () => {
     await signIn('groupadmin@example.com');
     const firstPage = await learnersApi.list({group: 'g-lop-a', pageSize: 10});
@@ -1210,14 +1444,24 @@ describe('group admin (§8)', () => {
     });
   });
 
-  it('manages topics and course topics', async () => {
+  it('leaves topics to the course admin of the group', async () => {
     await signIn('groupadmin@example.com');
+    await expectApiError(groupsApi.createTopic('g-lop-a', 'Mới'), 403, 'permission_denied');
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-a', 'c-cx-standards', {topic_ids: []}),
+      403,
+      'permission_denied',
+    );
+
+    await signIn('trang.dang@example.com');
     const topic = await groupsApi.createTopic('g-lop-a', 'Mới');
     await expectApiError(groupsApi.createTopic('g-lop-a', 'Mới'), 409, 'topic_exists');
-    const course = await groupsApi.setCourseTopics('g-lop-a', 'c-cx-standards', [topic.id]);
+    const course = await groupsApi.updateGroupCourse('g-lop-a', 'c-cx-standards', {
+      topic_ids: [topic.id],
+    });
     expect(course.topics).toEqual([topic]);
     await expectApiError(
-      groupsApi.setCourseTopics('g-lop-a', 'c-cx-standards', ['t-leadership']),
+      groupsApi.updateGroupCourse('g-lop-a', 'c-cx-standards', {topic_ids: ['t-leadership']}),
       400,
       'topic_not_in_group',
     );
@@ -1249,5 +1493,317 @@ describe('group admin (§8)', () => {
     expect(link.expires_in).toBe(300);
     await expectApiError(libraryApi.remove('g-lop-a', 'f-1'), 403, 'permission_denied');
     await libraryApi.remove('g-lop-a', file.id);
+
+    // The group's course admin adds to and clears out its library, whoever uploaded the file.
+    await signIn('trang.dang@example.com');
+    const listed = (await libraryApi.list('g-lop-a')).results.find(item => item.id === 'f-1');
+    expect(listed?.can_delete).toBe(true);
+    await libraryApi.remove('g-lop-a', 'f-1');
+    const own = await apiRequest<{id: string; upload_url: string; headers: Record<string, string>}>(
+      endpoints.libraryUploadUrl('g-lop-a'),
+      {method: 'POST', body: {filename: 'quy-trinh.pdf', content_type: 'application/pdf', size: 3}},
+    );
+    await fetch(own.upload_url, {method: 'PUT', headers: own.headers, body: 'pdf'});
+    const uploaded = await apiRequest<{id: string; can_delete: boolean}>(
+      endpoints.libraryConfirm('g-lop-a', own.id),
+      {method: 'POST'},
+    );
+    expect(uploaded.can_delete).toBe(true);
+    // ...but only their own group's.
+    await expectApiError(libraryApi.list('g-lop-b'), 404, 'group_not_found');
+  });
+});
+
+describe('employee code (proposed)', () => {
+  it('is shown, searched and sorted wherever learners are listed, and on /me', async () => {
+    await signIn('groupadmin@example.com');
+    const found = await learnersApi.list({group: 'g-lop-a', search: 'xyz-1002'});
+    expect(found.results.map(l => [l.email, l.employee_code])).toEqual([
+      ['binh.tran@example.com', 'XYZ-1002'],
+    ]);
+
+    const byCode = (await learnersApi.list({group: 'g-lop-a', ordering: 'employee_code'})).results;
+    expect(byCode[0]?.employee_code).toBe('XYZ-1001');
+    const all = await learnersApi.list({
+      group: 'g-lop-a',
+      ordering: '-employee_code',
+      pageSize: 100,
+    });
+    const codes = all.results.map(l => l.employee_code ?? null);
+    // Learners without a code come last, whichever way the list is sorted.
+    expect(codes.indexOf(null)).toBeGreaterThan(0);
+    expect(codes.slice(codes.indexOf(null)).every(code => code === null)).toBe(true);
+
+    const report = await reportsApi.listCourseLearners('g-lop-a', 'c-cx-complaints', {
+      search: 'XYZ-1001',
+    });
+    expect(report.results.map(r => r.learner)).toEqual([
+      expect.objectContaining({email: 'an.nguyen@example.com', employee_code: 'XYZ-1001'}),
+    ]);
+
+    await signIn('an.nguyen@example.com');
+    expect((await authApi.me()).employeeCode).toBe('XYZ-1001');
+    await signIn('trang.dang@example.com');
+    expect((await authApi.me()).employeeCode).toBeNull();
+  });
+
+  it('is optional, trimmed, at most 50 characters and unique within a group', async () => {
+    await signIn('groupadmin@example.com');
+    const added = await learnersApi.add({
+      group: 'g-lop-b',
+      email: 'ld1@example.com',
+      full_name: 'Lãnh Đạo Một',
+      employee_code: '  LD-01  ',
+    });
+    expect(added.employee_code).toBe('LD-01');
+    const without = await learnersApi.add({
+      group: 'g-lop-b',
+      email: 'ld2@example.com',
+      full_name: 'Lãnh Đạo Hai',
+    });
+    expect(without.employee_code).toBeNull();
+
+    // Same code in the same group (any case) → 409, with the field named.
+    const taken = await expectApiError(
+      learnersApi.add({
+        group: 'g-lop-b',
+        email: 'ld3@example.com',
+        full_name: 'Lãnh Đạo Ba',
+        employee_code: 'ld-01',
+      }),
+      409,
+      'employee_code_taken',
+    );
+    expect(taken.fields).toHaveProperty('employee_code');
+    const tooLong = await expectApiError(
+      learnersApi.add({
+        group: 'g-lop-b',
+        email: 'ld3@example.com',
+        full_name: 'Lãnh Đạo Ba',
+        employee_code: 'x'.repeat(51),
+      }),
+      400,
+      'validation_error',
+    );
+    expect(tooLong.fields).toHaveProperty('employee_code');
+
+    // Another group may use it: the rule is per group.
+    const elsewhere = await learnersApi.update('g-lop-a', 'u-an', {employee_code: 'LD-01'});
+    expect(elsewhere.employee_code).toBe('LD-01');
+    // Bình is in both groups: her new code must be free in each (Chi has XYZ-1003 in lớp A).
+    await expectApiError(
+      learnersApi.update('g-lop-b', 'u-binh', {employee_code: 'XYZ-1003'}),
+      409,
+      'employee_code_taken',
+    );
+
+    // Only the fields sent change; null or '' clears the code.
+    const renamed = await learnersApi.update('g-lop-a', 'u-an', {full_name: 'Nguyễn Văn An Mới'});
+    expect(renamed).toMatchObject({full_name: 'Nguyễn Văn An Mới', employee_code: 'LD-01'});
+    const kept = await learnersApi.update('g-lop-a', 'u-an', {employee_code: 'XYZ-1001'});
+    expect(kept).toMatchObject({full_name: 'Nguyễn Văn An Mới', employee_code: 'XYZ-1001'});
+    expect((await learnersApi.update('g-lop-a', 'u-an', {employee_code: ''})).employee_code).toBe(
+      null,
+    );
+    expect(
+      (await learnersApi.update('g-lop-a', 'u-binh', {employee_code: null})).employee_code,
+    ).toBeNull();
+
+    // One account, one code: the change shows in every group the learner is in.
+    expect((await learnersApi.get('g-lop-b', 'u-binh')).employee_code).toBeNull();
+  });
+
+  it('imports an optional employee_code column, refusing clashes row by row', async () => {
+    await signIn('groupadmin@example.com');
+    const template = await learnersApi.downloadImportTemplate('csv');
+    expect(await template.blob.text()).toContain('employee_code');
+
+    const clashing =
+      'email,full_name,employee_code\n' +
+      'moi1@example.com,Mới Một,XYZ-1001\n' + // An has it in lớp A
+      'moi2@example.com,Mới Hai,NV-9\n' +
+      'moi3@example.com,Mới Ba,nv-9\n' + // same as row 3
+      'moi4@example.com,Mới Bốn,\n';
+    const error = await expectApiError(
+      learnersApi.import('g-lop-a', new File([clashing], 'hoc-vien.csv')),
+      400,
+      'invalid_import_file',
+    );
+    expect(Object.keys(error.fields).sort()).toEqual(['row_2', 'row_4']);
+
+    const ok =
+      'email,full_name,employee_code\n' +
+      'moi2@example.com,Mới Hai,NV-9\n' +
+      'moi4@example.com,Mới Bốn,\n';
+    expect(await learnersApi.import('g-lop-a', new File([ok], 'hoc-vien.csv'))).toMatchObject({
+      added: 2,
+    });
+    const added = await learnersApi.list({group: 'g-lop-a', search: 'moi'});
+    expect(Object.fromEntries(added.results.map(l => [l.email, l.employee_code]))).toEqual({
+      'moi2@example.com': 'NV-9',
+      'moi4@example.com': null,
+    });
+
+    // Files without the column still import.
+    const old = 'email,full_name\nmoi5@example.com,Mới Năm\n';
+    expect(await learnersApi.import('g-lop-a', new File([old], 'hoc-vien.csv'))).toMatchObject({
+      added: 1,
+    });
+  });
+
+  it('has a place on the certificate template, switched on by default', async () => {
+    await signIn('master@example.com');
+    const {fields} = await certificateTemplatesApi.get('c-cx-101');
+    expect(fields.employee_code).toMatchObject({is_shown: true, prefix: 'Mã nhân viên: '});
+
+    const background = new File([new Uint8Array(4096)], 'nen.png', {type: 'image/png'});
+    const hidden = await certificateTemplatesApi.save('c-cx-101', {
+      background,
+      fields: {...fields, employee_code: {...fields.employee_code, is_shown: false, prefix: ''}},
+    });
+    expect(hidden.fields.employee_code).toMatchObject({is_shown: false, prefix: ''});
+
+    const error = await expectApiError(
+      certificateTemplatesApi.save('c-cx-101', {
+        fields: {...fields, employee_code: {...fields.employee_code, prefix: 'x'.repeat(41)}},
+      }),
+      400,
+      'validation_error',
+    );
+    expect(error.fields).toHaveProperty('fields');
+  });
+});
+
+describe('course admin: how a group takes its courses (proposed)', () => {
+  const courseOf = async (groupId: string, courseId: string) =>
+    (await groupsApi.listGroupCourses(groupId)).results.find(course => course.id === courseId);
+
+  it('sets required / in order for their group only; master admins reset it for all', async () => {
+    await signIn('trang.dang@example.com');
+    expect(await courseOf('g-lop-a', 'c-ld-foundation')).toMatchObject({
+      is_required: true,
+      is_sequential: true,
+    });
+    const changed = await groupsApi.updateGroupCourse('g-lop-a', 'c-ld-foundation', {
+      is_required: false,
+      is_sequential: false,
+    });
+    expect(changed).toMatchObject({is_required: false, is_sequential: false});
+
+    // The other group keeps the course's default.
+    await signIn('groupadmin@example.com');
+    expect(await courseOf('g-lop-a', 'c-ld-foundation')).toMatchObject({is_sequential: false});
+    expect(await courseOf('g-lop-b', 'c-ld-foundation')).toMatchObject({
+      is_required: true,
+      is_sequential: true,
+    });
+    // Learners get the setting of their group: An (Lớp A only) is free, Bình (both groups)
+    // gets the stricter one.
+    await signIn('an.nguyen@example.com');
+    expect(await learnerApi.getCourse('c-ld-foundation')).toMatchObject({is_sequential: false});
+    await signIn('binh.tran@example.com');
+    expect(await learnerApi.getCourse('c-ld-foundation')).toMatchObject({is_sequential: true});
+
+    // A master admin changing the course's default applies to every group again.
+    await signIn('master@example.com');
+    await catalogApi.updateCourse('c-ld-foundation', {is_required: false, is_sequential: false});
+    await signIn('groupadmin@example.com');
+    expect(await courseOf('g-lop-b', 'c-ld-foundation')).toMatchObject({
+      is_required: false,
+      is_sequential: false,
+    });
+    await signIn('master@example.com');
+    await catalogApi.updateCourse('c-ld-foundation', {is_sequential: true});
+    await signIn('groupadmin@example.com');
+    expect(await courseOf('g-lop-a', 'c-ld-foundation')).toMatchObject({is_sequential: true});
+  });
+
+  it('sets which videos must be watched through, for their group only', async () => {
+    await signIn('trang.dang@example.com');
+    const detail = await groupsApi.getGroupCourse('g-lop-a', 'c-ld-foundation');
+    const first = detail.modules[0]?.lessons[0];
+    expect(first).toMatchObject({id: 'c-ld-foundation-m1-l1', kind: 'video', is_required: true});
+    const saved = await groupsApi.updateGroupCourse('g-lop-a', 'c-ld-foundation', {
+      lessons: [{id: 'c-ld-foundation-m1-l1', is_required: false}],
+    });
+    expect(saved.modules[0]?.lessons[0]?.is_required).toBe(false);
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-a', 'c-cx-101', {
+        lessons: [{id: 'c-cx-101-m1-l3', is_required: true}],
+      }),
+      400,
+      'validation_error',
+    );
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-a', 'c-ld-foundation', {
+        lessons: [{id: 'c-cx-101-m1-l1', is_required: true}],
+      }),
+      400,
+      'validation_error',
+    );
+
+    // Lớp B keeps the default; An (Lớp A only) may skip ahead, Bình (both groups) may not.
+    await signIn('groupadmin@example.com');
+    const other = await groupsApi.getGroupCourse('g-lop-b', 'c-ld-foundation');
+    expect(other.modules[0]?.lessons[0]?.is_required).toBe(true);
+    await signIn('an.nguyen@example.com');
+    expect((await learnerApi.getLesson('c-ld-foundation-m1-l1')).is_required).toBe(false);
+    const jumped = await learnerApi.reportVideoProgress('c-ld-foundation-m1-l1', {
+      position_seconds: 20,
+    });
+    expect(jumped.max_position_seconds).toBe(20);
+    await signIn('binh.tran@example.com');
+    expect((await learnerApi.getLesson('c-ld-foundation-m1-l1')).is_required).toBe(true);
+
+    // The master admin changing the lesson's default applies to every group again.
+    await signIn('master@example.com');
+    await catalogApi.updateLesson('c-ld-foundation-m1-l1', {is_required: false});
+    await catalogApi.updateLesson('c-ld-foundation-m1-l1', {is_required: true});
+    await signIn('trang.dang@example.com');
+    const reset = await groupsApi.getGroupCourse('g-lop-a', 'c-ld-foundation');
+    expect(reset.modules[0]?.lessons[0]?.is_required).toBe(true);
+  });
+
+  it('checks the values and keeps it to the course admin of that group', async () => {
+    await signIn('trang.dang@example.com');
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-a', 'c-ld-foundation', {
+        is_required: 'yes' as unknown as boolean,
+      }),
+      400,
+      'validation_error',
+    );
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-a', 'c-cx-journey', {is_required: true}),
+      404,
+      'group_course_not_found',
+    );
+    // Lớp B belongs to someone else: it is not even visible.
+    await expectApiError(
+      groupsApi.updateGroupCourse('g-lop-b', 'c-ld-foundation', {is_required: false}),
+      404,
+      'group_not_found',
+    );
+    for (const email of ['groupadmin@example.com', 'an.nguyen@example.com']) {
+      await signIn(email);
+      await expectApiError(
+        groupsApi.updateGroupCourse('g-lop-a', 'c-ld-foundation', {is_required: false}),
+        403,
+        'permission_denied',
+      );
+    }
+  });
+
+  it('is one per group: /me names the group; they manage no learners', async () => {
+    await signIn('trang.dang@example.com');
+    const me = await authApi.me();
+    expect(me.roles).toEqual(['course_admin']);
+    expect(me.courseAdminGroup).toEqual({id: 'g-lop-a', name: GROUP_A});
+    expect(me.adminGroups).toEqual([]);
+    const groups = (await groupsApi.listGroups()).results;
+    expect(groups.map(group => [group.id, group.is_admin, group.is_course_admin])).toEqual([
+      ['g-lop-a', false, true],
+    ]);
+    await expectApiError(learnersApi.list({group: 'g-lop-a'}), 403, 'permission_denied');
   });
 });

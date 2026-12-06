@@ -20,6 +20,7 @@ import {
   StateMessage,
 } from '@/shared/components';
 import {StatGrid} from '@/shared/components/data';
+import {learnerContact} from '@/shared/utils/learnerContact';
 import {useLearnerProgress} from '../api/queries';
 import {LearnerCoursesTable} from '../components/LearnerCoursesTable';
 import type {LearnerCourse, LearnerProgress} from '../model/types';
@@ -90,7 +91,11 @@ export default function LearnerProgressPage() {
           <Text type="supporting" color="secondary">
             {copy.eyebrow}
           </Text>
-          <SectionHeader id={headingId} title={learner.full_name} description={learner.email} />
+          <SectionHeader
+            id={headingId}
+            title={learner.full_name}
+            description={learnerContact(learner)}
+          />
           <HStack gap={3} vAlign="center" wrap="wrap">
             <LearnerStatusBadge status={learner.status} />
             <Text type="supporting" color="secondary">

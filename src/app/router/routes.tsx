@@ -6,7 +6,7 @@ import {LoadingState} from '@/shared/components/LoadingState';
 import NotFoundPage from '../pages/NotFoundPage';
 import {AppRoot} from './AppRoot';
 import {RequireAuth, RequireGuest} from './guards';
-import {patterns} from './paths';
+import {patterns, paths} from './paths';
 import {RouteErrorBoundary} from './RouteErrorBoundary';
 import type {RouteHandle} from './routeHandle';
 
@@ -104,7 +104,10 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.lesson,
-                handle: handle({title: learner.lesson.pageTitle}),
+                handle: handle({
+                  title: learner.lesson.pageTitle,
+                  back: ({courseId = ''}) => paths.course(courseId),
+                }),
                 ...page(() => import('@/features/learner/pages/LessonPage')),
               },
               {
@@ -146,7 +149,7 @@ export const routes: RouteObject[] = [
               {
                 // One group: header + tabs; children read the group from the outlet context.
                 path: patterns.admin.group,
-                handle: handle({requires: 'groups.manage'}),
+                handle: handle({requires: 'groups.access'}),
                 ...page(() => import('@/features/admin-groups/pages/GroupLayout')),
                 children: [
                   {
@@ -169,7 +172,7 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: patterns.admin.groupCourses,
-                    handle: handle({title: admin.courses.pageTitle, requires: 'topics.manage'}),
+                    handle: handle({title: admin.courses.pageTitle, requires: 'courses.view'}),
                     ...page(() => import('@/features/admin-groups/pages/GroupCoursesPage')),
                   },
                   {
@@ -205,12 +208,12 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.admin.learningPaths,
-                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: catalog.paths.pageTitle, requires: 'paths.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/LearningPathsPage')),
               },
               {
                 path: patterns.admin.learningPath,
-                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
+                handle: handle({title: catalog.paths.pageTitle, requires: 'paths.manage'}),
                 ...page(() => import('@/features/admin-catalog/pages/LearningPathPage')),
               },
               {

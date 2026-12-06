@@ -2,11 +2,11 @@ import type {CourseStatus, PersonRef} from '@/features/admin-catalog/model/types
 
 /**
  * Certificate template per course (proposed, docs/catalog-api-de-xuat.md §7; SAD 1.2, 5.7: the
- * master admin uploads it). A background image the size of an A4 page, plus where the two
- * variables go: the learner's name and the completion date.
+ * master admin uploads it). A background image the size of an A4 page, plus where the variables
+ * go: the learner's name, their employee code (optional) and the completion date.
  */
 
-export const CERTIFICATE_FIELD_KEYS = ['learner_name', 'completion_date'] as const;
+export const CERTIFICATE_FIELD_KEYS = ['learner_name', 'employee_code', 'completion_date'] as const;
 export type CertificateFieldKey = (typeof CERTIFICATE_FIELD_KEYS)[number];
 
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
@@ -40,8 +40,18 @@ export interface CertificateField {
   color: TextColor;
 }
 
+/** The employee code line: printed only when switched on and the learner has a code. */
+export interface EmployeeCodeField extends CertificateField {
+  is_shown: boolean;
+  /** Printed right before the code ("Mã nhân viên: "); '' = the code alone. */
+  prefix: string;
+}
+
+export const EMPLOYEE_CODE_PREFIX_MAX = 40;
+
 export interface CertificateFields {
   learner_name: CertificateField;
+  employee_code: EmployeeCodeField;
   completion_date: CertificateField & {format: DateFormat};
 }
 

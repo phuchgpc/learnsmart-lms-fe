@@ -3,6 +3,7 @@ import {coverImage, thumbnailImage, type DemoImage} from './images';
 import {SURVEY_COMPLAINTS, SURVEY_STANDARDS, SURVEY_VOC} from './surveys';
 import type {VideoAssetState} from '@/features/admin-catalog/model/types';
 import type {LessonKind} from '@/features/learner/model/types';
+import {groupCoverUrl} from '@/shared/config/groupCovers';
 import type {
   CourseRecord,
   GroupRecord,
@@ -23,13 +24,19 @@ import type {
 export const MOCK_PASSWORD = 'Passw0rd!dev';
 
 export const SEED_ACCOUNTS = [
-  {email: 'groupadmin@example.com', note: 'Group admin của Lớp A và Lớp B (cũng là học viên)'},
-  {email: 'an.nguyen@example.com', note: 'Học viên — Lớp A'},
-  {email: 'binh.tran@example.com', note: 'Học viên — Lớp A và Lớp B'},
-  {email: 'chi.le@example.com', note: 'Học viên bị khoá ở Lớp A'},
+  {
+    email: 'groupadmin@example.com',
+    note: 'Group admin của lớp Nhân viên tuyến đầu và lớp Cấp lãnh đạo (cũng là học viên)',
+  },
+  {email: 'an.nguyen@example.com', note: 'Học viên — lớp Nhân viên tuyến đầu'},
+  {email: 'binh.tran@example.com', note: 'Học viên — cả hai lớp'},
+  {email: 'chi.le@example.com', note: 'Học viên bị khoá ở lớp Nhân viên tuyến đầu'},
   {email: 'dung.pham@example.com', note: 'Chưa đặt mật khẩu (pending) — thử lời mời'},
   {email: 'master@example.com', note: 'Master admin — quản lý staff và phân quyền'},
-  {email: 'trang.dang@example.com', note: 'Staff — quản lý 2 khoá học'},
+  {
+    email: 'trang.dang@example.com',
+    note: 'Admin khoá học của lớp Nhân viên tuyến đầu (cài đặt khoá, topic, thư viện, learning path)',
+  },
   {email: 'admin@example.com', note: 'Super admin (chỉ Django Admin, không dùng SPA)'},
 ] as const;
 
@@ -45,6 +52,7 @@ function user(
     id,
     email,
     full_name: fullName,
+    employee_code: null,
     password: MOCK_PASSWORD,
     is_active: true,
     is_staff: false,
@@ -103,6 +111,8 @@ const generatedLearners: UserRecord[] = GIVEN.map((given, index) => {
     `${family} ${middle} ${given}`,
     {
       created_at: `2026-10-${day}T02:00:00Z`,
+      // Most have a company ID; a few were added without one (it is optional).
+      employee_code: index % 6 === 4 ? null : `XYZ-${String(1101 + index)}`,
       password: index % 7 === 3 ? null : MOCK_PASSWORD,
       last_login: index % 4 === 0 ? null : `2026-11-${day}T09:30:00Z`,
     },
@@ -116,9 +126,15 @@ const users: UserRecord[] = [
   user('u-groupadmin', 'groupadmin@example.com', 'Trần Văn Quản Lý', {
     last_login: '2026-11-25T01:00:00Z',
   }),
-  user('u-an', 'an.nguyen@example.com', 'Nguyễn Văn An', {last_login: '2026-11-24T02:10:00Z'}),
-  user('u-binh', 'binh.tran@example.com', 'Trần Thị Bình', {last_login: '2026-11-23T08:00:00Z'}),
-  user('u-chi', 'chi.le@example.com', 'Lê Minh Chi'),
+  user('u-an', 'an.nguyen@example.com', 'Nguyễn Văn An', {
+    employee_code: 'XYZ-1001',
+    last_login: '2026-11-24T02:10:00Z',
+  }),
+  user('u-binh', 'binh.tran@example.com', 'Trần Thị Bình', {
+    employee_code: 'XYZ-1002',
+    last_login: '2026-11-23T08:00:00Z',
+  }),
+  user('u-chi', 'chi.le@example.com', 'Lê Minh Chi', {employee_code: 'XYZ-1003'}),
   user('u-dung', 'dung.pham@example.com', 'Phạm Quốc Dũng', {password: null}),
   // Staff and master admin (proposed staff API)
   user('u-master', 'master@example.com', 'Vũ Thanh Tùng', {
@@ -141,23 +157,31 @@ const users: UserRecord[] = [
   ...generatedLearners,
 ];
 
+/** Group names: [Khách hàng] - [Đơn vị] - [Lớp]. */
+export const GROUP_A = 'Ngân hàng XYZ - Nhân viên tuyến đầu - Lớp 01';
+export const GROUP_B = 'Ngân hàng XYZ - Cấp lãnh đạo - Lớp 01';
+
 const groups: GroupRecord[] = [
   {
     id: 'g-lop-a',
-    name: 'Lớp A',
-    description: 'Đội chăm sóc khách hàng tuyến đầu — khoá tháng 11.',
-    cover_url: coverImage('team-cheering'),
+    name: GROUP_A,
+    description: 'Giao dịch viên và nhân viên chăm sóc khách hàng tuyến đầu — khoá tháng 11.',
+    cover_url: groupCoverUrl('blue-particle-waves'),
+    accent_color: null,
     seat_limit: 40,
     admin_id: 'u-groupadmin',
+    course_admin_id: 'u-trang',
     created_at: '2026-10-01T02:00:00Z',
   },
   {
     id: 'g-lop-b',
-    name: 'Lớp B',
-    description: 'Trưởng nhóm và giám sát chăm sóc khách hàng.',
-    cover_url: coverImage('team-portrait'),
+    name: GROUP_B,
+    description: 'Trưởng phòng, trưởng nhóm và giám sát chi nhánh.',
+    cover_url: groupCoverUrl('light-flares'),
+    accent_color: null,
     seat_limit: 5,
     admin_id: 'u-groupadmin',
+    course_admin_id: 'u-huy',
     created_at: '2026-10-05T02:00:00Z',
   },
 ];
@@ -189,7 +213,13 @@ const memberships: MembershipRecord[] = [
 type LessonSeed = [
   title: string,
   kind: LessonKind,
-  options?: {videoState?: VideoAssetState; survey?: LessonRecord['survey']; isEmpty?: boolean},
+  options?: {
+    videoState?: VideoAssetState;
+    survey?: LessonRecord['survey'];
+    isEmpty?: boolean;
+    /** A required video: no skipping ahead. */
+    isRequired?: boolean;
+  },
 ];
 
 /** Every mock video plays one demo HLS stream (480p + 720p, public/mock/media). */
@@ -208,6 +238,8 @@ interface Uploader {
   at: string;
 }
 const UPLOADED: Uploader = {by: 'u-trang', at: '2026-10-20T03:00:00Z'};
+const TRAINING_UPLOAD: Uploader = {by: 'u-master', at: '2026-10-22T03:00:00Z'};
+const LEADERSHIP_UPLOAD: Uploader = {by: 'u-master', at: '2026-10-24T03:00:00Z'};
 const videos: VideoRecord[] = [];
 const scormPackages: ScormPackageRecord[] = [];
 
@@ -267,14 +299,23 @@ function course(
   title: string,
   description: string,
   image: DemoImage,
+  estimatedMinutes: number,
   modules: [title: string, lessons: LessonSeed[]][],
-  {isDraft = false, upload = UPLOADED}: {isDraft?: boolean; upload?: Uploader} = {},
+  {
+    isDraft = false,
+    upload = UPLOADED,
+    isRequired = false,
+    isSequential = false,
+  }: {isDraft?: boolean; upload?: Uploader; isRequired?: boolean; isSequential?: boolean} = {},
 ): CourseRecord {
   return {
     id,
     title,
     description,
     thumbnail_url: thumbnailImage(image),
+    estimated_minutes: estimatedMinutes,
+    is_required: isRequired,
+    is_sequential: isSequential,
     published_at: isDraft ? null : '2026-11-01T02:00:00Z',
     created_at: '2026-10-15T02:00:00Z',
     updated_at: isDraft ? '2026-11-27T04:00:00Z' : '2026-11-01T02:00:00Z',
@@ -289,6 +330,7 @@ function course(
           title: lessonTitle,
           kind,
           order: lessonIndex + 1,
+          ...(options?.isRequired ? {is_required: true} : {}),
           ...lessonContent(lessonId, lessonTitle, kind, lessonIndex, options, upload),
         };
       }),
@@ -297,9 +339,12 @@ function course(
 }
 
 /**
- * Customer experience (CX) catalogue. Lớp A (frontline) gets 9 lessons, Lớp B (team leads)
- * 10 — an average learner works through 8–10 lessons. Three courses are not assigned to any
- * group (only visible in a path once a group gets them).
+ * Catalogue in three learning paths: customer experience (CX, 10 courses, one a draft),
+ * training & development (3) and management & leadership (3). Lớp A (frontline) and Lớp B
+ * (team leads) each get 3 CX courses; both get all 6 training and leadership courses. Three
+ * CX courses are not assigned to any group (only visible in a path once a group gets them).
+ * Attributes to try: required courses (c-cx-101, c-cx-standards, c-ld-foundation), courses taken
+ * in order (c-td-design, c-ld-foundation) and required videos that cannot be skipped through.
  */
 const courses: CourseRecord[] = [
   course(
@@ -307,22 +352,25 @@ const courses: CourseRecord[] = [
     'Trải nghiệm khách hàng là gì?',
     'Hiểu khách hàng ghi nhớ điều gì sau mỗi lần tương tác và vì sao trải nghiệm quyết định lòng trung thành.',
     'team-planning',
+    45,
     [
       [
         'Chương 1: Nền tảng',
         [
-          ['Khách hàng nhớ gì sau mỗi lần tương tác', 'video'],
+          ['Khách hàng nhớ gì sau mỗi lần tương tác', 'video', {isRequired: true}],
           ['Ba tầng của trải nghiệm: thành công, dễ dàng, cảm xúc', 'video'],
           ['Tình huống: một ngày của khách hàng', 'scorm'],
         ],
       ],
     ],
+    {isRequired: true},
   ),
   course(
     'c-cx-journey',
     'Bản đồ hành trình khách hàng',
     'Vẽ hành trình từ lúc khách hàng biết đến thương hiệu tới khi quay lại, tìm ra điểm chạm và điểm đau.',
     'office-meeting',
+    60,
     [
       [
         'Chương 1: Điểm chạm',
@@ -346,6 +394,7 @@ const courses: CourseRecord[] = [
     'Lắng nghe tiếng nói khách hàng (VoC)',
     'Thu thập, đọc hiểu và hành động dựa trên phản hồi: NPS, CSAT và CES.',
     'hands-together',
+    50,
     [
       [
         'Chương 1: Đo lường',
@@ -362,6 +411,7 @@ const courses: CourseRecord[] = [
     'Giao tiếp đồng cảm',
     'Lắng nghe để hiểu và dùng ngôn ngữ tích cực trong mọi cuộc trò chuyện.',
     'team-portrait',
+    40,
     [
       [
         'Chương 1: Đồng cảm',
@@ -378,6 +428,7 @@ const courses: CourseRecord[] = [
     'Xử lý phàn nàn và khách hàng khó tính',
     'Giữ bình tĩnh, giải quyết đúng vấn đề và biến lời phàn nàn thành cơ hội.',
     'customer-consultation',
+    55,
     [
       [
         'Chương 1: Tiếp nhận',
@@ -400,6 +451,7 @@ const courses: CourseRecord[] = [
     'Chăm sóc khách hàng đa kênh',
     'Phục vụ nhất quán qua điện thoại, chat, email và mạng xã hội.',
     'team-celebration',
+    45,
     [
       [
         'Chương 1: Các kênh',
@@ -416,6 +468,7 @@ const courses: CourseRecord[] = [
     'Đo lường và cải tiến trải nghiệm',
     'Xây dashboard CX, tìm nguyên nhân gốc và khép vòng phản hồi với khách hàng.',
     'manager-presentation',
+    50,
     [
       [
         'Chương 1: Dữ liệu',
@@ -433,6 +486,7 @@ const courses: CourseRecord[] = [
     'Văn hoá lấy khách hàng làm trung tâm',
     'Vai trò của người quản lý trong việc huấn luyện và truyền cảm hứng cho đội ngũ.',
     'team-cheering',
+    35,
     [
       [
         'Chương 1: Dẫn dắt',
@@ -448,6 +502,7 @@ const courses: CourseRecord[] = [
     'Bộ quy chuẩn phục vụ khách hàng',
     'Những cam kết phục vụ bắt buộc với mọi nhân viên tiếp xúc khách hàng.',
     'team-fist-bump',
+    30,
     [
       [
         'Quy chuẩn',
@@ -457,7 +512,7 @@ const courses: CourseRecord[] = [
         ],
       ],
     ],
-    {upload: {by: 'u-master', at: '2026-10-16T03:00:00Z'}},
+    {upload: {by: 'u-master', at: '2026-10-16T03:00:00Z'}, isRequired: true},
   ),
   // Draft being written by trang.dang: not ready to publish (failed video, empty survey).
   course(
@@ -465,6 +520,7 @@ const courses: CourseRecord[] = [
     'Đón tiếp khách hàng lần đầu',
     'Tạo ấn tượng tốt trong 5 phút đầu: chào hỏi, tìm hiểu nhu cầu và giới thiệu dịch vụ.',
     'customer-consultation',
+    40,
     [
       [
         'Chương 1: Ấn tượng đầu tiên',
@@ -478,7 +534,152 @@ const courses: CourseRecord[] = [
     ],
     {isDraft: true, upload: {by: 'u-trang', at: '2026-11-27T03:00:00Z'}},
   ),
+
+  // Training & development (learning path "Training và Đào tạo").
+  course(
+    'c-td-design',
+    'Kỹ năng thiết kế khoá học chuyên nghiệp',
+    'Từ nhu cầu đào tạo đến mục tiêu học tập đo được, cấu trúc nội dung và cách đánh giá.',
+    'team-planning',
+    90,
+    [
+      [
+        'Chương 1: Phân tích',
+        [
+          ['Phân tích nhu cầu đào tạo', 'video'],
+          ['Viết mục tiêu học tập theo thang Bloom', 'video'],
+        ],
+      ],
+      [
+        'Chương 2: Thiết kế',
+        [
+          ['Mô hình ADDIE trong thực tế', 'video'],
+          ['Bài tập: phác thảo đề cương khoá học', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: TRAINING_UPLOAD, isSequential: true},
+  ),
+  course(
+    'c-td-elearning',
+    'Thiết kế Elearning tương tác cao',
+    'Biến nội dung khô khan thành bài học tương tác: kịch bản, tình huống phân nhánh và phản hồi tức thì.',
+    'office-meeting',
+    75,
+    [
+      [
+        'Chương 1: Tương tác',
+        [
+          ['Bốn mức độ tương tác trong Elearning', 'video'],
+          ['Viết kịch bản tình huống phân nhánh', 'video'],
+          ['Thực hành: xây một tình huống phân nhánh', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: TRAINING_UPLOAD},
+  ),
+  course(
+    'c-td-classroom',
+    'Xây dựng lớp học sống động',
+    'Mở đầu cuốn hút, giữ năng lượng cho lớp học và dẫn dắt hoạt động nhóm hiệu quả.',
+    'team-cheering',
+    60,
+    [
+      [
+        'Chương 1: Dẫn dắt lớp học',
+        [
+          ['Mười phút mở đầu cuốn hút', 'video'],
+          ['Hoạt động nhóm và trò chơi học tập', 'video'],
+          ['Mô phỏng: xử lý tình huống khó trong lớp', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: TRAINING_UPLOAD},
+  ),
+
+  // Management & leadership (learning path "Quản lý và Lãnh đạo").
+  course(
+    'c-ld-foundation',
+    'Nền tảng năng lực lãnh đạo',
+    'Hiểu vai trò người lãnh đạo, chọn phong cách phù hợp và tạo ảnh hưởng không cần chức danh.',
+    'manager-presentation',
+    80,
+    [
+      [
+        'Chương 1: Vai trò',
+        [
+          ['Từ nhân viên giỏi đến người lãnh đạo', 'video', {isRequired: true}],
+          ['Các phong cách lãnh đạo', 'video', {isRequired: true}],
+        ],
+      ],
+      [
+        'Chương 2: Ảnh hưởng',
+        [
+          ['Tạo ảnh hưởng không cần chức danh', 'video'],
+          ['Tự đánh giá năng lực lãnh đạo', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: LEADERSHIP_UPLOAD, isRequired: true, isSequential: true},
+  ),
+  course(
+    'c-ld-middle',
+    'Quản lý cấp trung',
+    'Giao việc, theo dõi hiệu suất và kết nối mục tiêu của cấp trên với đội ngũ.',
+    'team-fist-bump',
+    70,
+    [
+      [
+        'Chương 1: Quản lý đội ngũ',
+        [
+          ['Giao việc và uỷ quyền hiệu quả', 'video'],
+          ['Họp 1:1 và phản hồi định kỳ', 'video'],
+          ['Mô phỏng: trò chuyện về hiệu suất', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: LEADERSHIP_UPLOAD},
+  ),
+  course(
+    'c-ld-communication',
+    'Kỹ năng giao tiếp',
+    'Truyền đạt rõ ràng, lắng nghe chủ động và trình bày thuyết phục trong công việc.',
+    'hands-together',
+    45,
+    [
+      [
+        'Chương 1: Giao tiếp hiệu quả',
+        [
+          ['Lắng nghe chủ động', 'video'],
+          ['Nói ngắn gọn, rõ ý', 'video'],
+          ['Thực hành: trình bày trong ba phút', 'scorm'],
+        ],
+      ],
+    ],
+    {upload: LEADERSHIP_UPLOAD},
+  ),
 ];
+
+/** Courses of each learning path, in order (every catalogue course is in one path). */
+const PATH_COURSES = {
+  cx: [
+    'c-cx-101',
+    'c-cx-standards',
+    'c-cx-journey',
+    'c-cx-voc',
+    'c-cx-empathy',
+    'c-cx-welcome',
+    'c-cx-complaints',
+    'c-cx-omnichannel',
+    'c-cx-measure',
+    'c-cx-culture',
+  ],
+  training: ['c-td-design', 'c-td-elearning', 'c-td-classroom'],
+  leadership: ['c-ld-foundation', 'c-ld-middle', 'c-ld-communication'],
+} as const;
+
+/** Training and leadership courses go to both groups. */
+const SHARED_COURSES = [...PATH_COURSES.training, ...PATH_COURSES.leadership];
 
 /**
  * Resource library (item 22): uploads no lesson uses (yet) — a replaced cut, files waiting for
@@ -553,7 +754,7 @@ function progress(
 }
 
 /** Generated learners of Lớp A work through Lớp A's courses. */
-const LOP_A_COURSES = ['c-cx-101', 'c-cx-complaints', 'c-cx-standards'];
+const LOP_A_COURSES = ['c-cx-101', 'c-cx-complaints', 'c-cx-standards', ...SHARED_COURSES];
 const generated = generatedActivity(
   generatedLearners,
   courses.filter(c => LOP_A_COURSES.includes(c.id)),
@@ -598,7 +799,7 @@ export function createSeed(): MockDatabase {
     videos: structuredClone(videos),
     scormPackages: structuredClone(scormPackages),
     assignments: [
-      // Lớp A — frontline: 3 + 4 + 2 = 9 lessons
+      // Lớp A — frontline CX: 3 + 4 + 2 = 9 lessons
       {
         group_id: 'g-lop-a',
         course_id: 'c-cx-101',
@@ -617,7 +818,7 @@ export function createSeed(): MockDatabase {
         assigned_at: '2026-11-03T02:00:00Z',
         topic_ids: ['t-required'],
       },
-      // Lớp B — team leads: 4 + 3 + 3 = 10 lessons
+      // Lớp B — team leads CX: 4 + 3 + 3 = 10 lessons
       {
         group_id: 'g-lop-b',
         course_id: 'c-cx-journey',
@@ -636,31 +837,41 @@ export function createSeed(): MockDatabase {
         assigned_at: '2026-11-07T02:00:00Z',
         topic_ids: ['t-leadership'],
       },
+      // Both groups — training and leadership paths: 10 + 10 lessons
+      ...['g-lop-a', 'g-lop-b'].flatMap(groupId =>
+        SHARED_COURSES.map(courseId => ({
+          group_id: groupId,
+          course_id: courseId,
+          assigned_at: '2026-11-09T02:00:00Z',
+          topic_ids: groupId === 'g-lop-b' && courseId.startsWith('c-ld-') ? ['t-leadership'] : [],
+        })),
+      ),
     ],
     learningPaths: [
       {
-        id: 'lp-cx-foundation',
-        title: 'Nền tảng Trải nghiệm khách hàng',
-        description: 'Hiểu khách hàng nghĩ gì, cảm thấy gì ở từng điểm chạm.',
+        id: 'lp-cx',
+        title: 'Trải nghiệm khách hàng',
+        description:
+          'Hiểu khách hàng ở từng điểm chạm, phục vụ xuất sắc mỗi ngày và dẫn dắt văn hoá lấy khách hàng làm trung tâm.',
         cover_url: coverImage('team-celebration'),
-        course_ids: ['c-cx-101', 'c-cx-journey', 'c-cx-voc'],
+        course_ids: [...PATH_COURSES.cx],
         updated_at: '2026-11-01T02:00:00Z',
       },
       {
-        id: 'lp-cx-service',
-        title: 'Dịch vụ xuất sắc tại điểm chạm',
-        description: 'Kỹ năng phục vụ cho nhân viên tiếp xúc khách hàng mỗi ngày.',
+        id: 'lp-training',
+        title: 'Training và Đào tạo',
+        description: 'Thiết kế khoá học, Elearning và lớp học trực tiếp cuốn hút người học.',
         cover_url: coverImage('team-planning'),
-        course_ids: ['c-cx-empathy', 'c-cx-complaints', 'c-cx-omnichannel'],
-        updated_at: '2026-11-01T02:00:00Z',
+        course_ids: [...PATH_COURSES.training],
+        updated_at: '2026-11-09T02:00:00Z',
       },
       {
-        id: 'lp-cx-lead',
-        title: 'Dẫn dắt trải nghiệm khách hàng',
-        description: 'Dành cho trưởng nhóm: đo lường, cải tiến và xây dựng văn hoá.',
-        cover_url: coverImage('team-portrait'),
-        course_ids: ['c-cx-measure', 'c-cx-culture'],
-        updated_at: '2026-11-01T02:00:00Z',
+        id: 'lp-leadership',
+        title: 'Quản lý và Lãnh đạo',
+        description: 'Năng lực lãnh đạo, quản lý đội ngũ và giao tiếp cho người dẫn dắt.',
+        cover_url: coverImage('manager-presentation'),
+        course_ids: [...PATH_COURSES.leadership],
+        updated_at: '2026-11-09T02:00:00Z',
       },
     ],
     lessonProgress: [
@@ -671,6 +882,11 @@ export function createSeed(): MockDatabase {
       ...progress('u-binh', 'c-cx-standards', 50, '2026-11-21T03:00:00Z'),
       ...progress('u-binh', 'c-cx-journey', 25, '2026-11-23T08:20:00Z'),
       ...progress('u-groupadmin', 'c-cx-101', 33, '2026-11-25T01:10:00Z'),
+      ...progress('u-an', 'c-td-design', 50, '2026-11-26T02:00:00Z'),
+      ...progress('u-an', 'c-ld-communication', 67, '2026-11-27T03:20:00Z'),
+      ...progress('u-binh', 'c-ld-foundation', 25, '2026-11-25T08:00:00Z'),
+      ...progress('u-binh', 'c-td-elearning', 33, '2026-11-26T09:10:00Z'),
+      ...progress('u-groupadmin', 'c-ld-middle', 67, '2026-11-27T01:30:00Z'),
       ...generated.progress,
     ],
     scormAttempts: [],
@@ -766,13 +982,6 @@ export function createSeed(): MockDatabase {
       {user_id: 'u-trang', created_at: '2026-10-02T02:00:00Z'},
       {user_id: 'u-huy', created_at: '2026-10-10T02:00:00Z'},
       {user_id: 'u-ha', created_at: '2026-11-26T03:00:00Z'},
-    ],
-    courseAdmins: [
-      {user_id: 'u-trang', course_id: 'c-cx-101'},
-      {user_id: 'u-trang', course_id: 'c-cx-complaints'},
-      {user_id: 'u-trang', course_id: 'c-cx-welcome'},
-      {user_id: 'u-huy', course_id: 'c-cx-journey'},
-      {user_id: 'u-ha', course_id: 'c-cx-standards'},
     ],
     emailLinks: [],
   };

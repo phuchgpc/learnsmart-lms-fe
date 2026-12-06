@@ -4,9 +4,14 @@ import {InputGroup} from '@astryxdesign/core/InputGroup';
 import {TextInput, type TextInputProps} from '@astryxdesign/core/TextInput';
 import {Eye, EyeOff} from 'lucide-react';
 import {content} from '@/content/vi';
+import {cn} from '@/lib/cn';
 import {AppIcon} from '../AppIcon';
+import {UNDERLINE_BARE, UNDERLINE_GROUP, UNDERLINE_GROUP_ERROR} from './underline';
 
-export type PasswordInputProps = Omit<TextInputProps, 'type' | 'isLabelHidden'>;
+export interface PasswordInputProps extends Omit<TextInputProps, 'type' | 'isLabelHidden'> {
+  /** Auth-screen look: a single line under the input and the eye button, no box. */
+  isUnderlined?: boolean;
+}
 
 /** Password field with a show/hide toggle. Label, hint and status belong to the group. */
 export function PasswordInput({
@@ -16,6 +21,8 @@ export function PasswordInput({
   isRequired,
   isDisabled,
   size,
+  isUnderlined = false,
+  controlClassName,
   ...inputProps
 }: PasswordInputProps) {
   const [isVisible, setIsVisible] = useState(false);
@@ -29,9 +36,17 @@ export function PasswordInput({
       isRequired={isRequired}
       isDisabled={isDisabled}
       size={size}
+      className={
+        isUnderlined
+          ? status?.type === 'error'
+            ? UNDERLINE_GROUP_ERROR
+            : UNDERLINE_GROUP
+          : undefined
+      }
     >
       <TextInput
         {...inputProps}
+        controlClassName={cn(controlClassName, isUnderlined && UNDERLINE_BARE)}
         label={label}
         isLabelHidden
         type={isVisible ? 'text' : 'password'}

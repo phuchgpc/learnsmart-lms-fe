@@ -6,11 +6,14 @@ const messages = content.staff.validation;
 
 const fullName = z.string().trim().min(1, messages.fullNameRequired);
 
-/** Modules to grant + the scope of each; a ticked module needs at least one item. */
+/**
+ * Modules to grant + the scope of each: "groups" needs at least one group, "courses" exactly one
+ * ('' = not picked yet).
+ */
 const permissionFields = {
   modules: z.array(z.enum(STAFF_MODULES)).min(1, messages.moduleRequired),
   groupIds: z.array(z.string()),
-  courseIds: z.array(z.string()),
+  courseGroupId: z.string(),
 };
 
 type PermissionFieldValues = z.infer<z.ZodObject<typeof permissionFields>>;
@@ -19,8 +22,8 @@ function checkScopes(values: PermissionFieldValues, ctx: z.RefinementCtx) {
   if (values.modules.includes('groups') && values.groupIds.length === 0) {
     ctx.addIssue({code: 'custom', path: ['groupIds'], message: messages.groupsRequired});
   }
-  if (values.modules.includes('courses') && values.courseIds.length === 0) {
-    ctx.addIssue({code: 'custom', path: ['courseIds'], message: messages.coursesRequired});
+  if (values.modules.includes('courses') && values.courseGroupId === '') {
+    ctx.addIssue({code: 'custom', path: ['courseGroupId'], message: messages.coursesRequired});
   }
 }
 
@@ -39,14 +42,20 @@ export type AddStaffValues = z.infer<typeof addStaffSchema>;
 export const renameStaffSchema = z.object({fullName});
 export type RenameStaffValues = z.infer<typeof renameStaffSchema>;
 
-export const EMPTY_PERMISSIONS: StaffPermissionsValues = {modules: [], groupIds: [], courseIds: []};
+export const EMPTY_PERMISSIONS: StaffPermissionsValues = {
+  modules: [],
+  groupIds: [],
+  courseGroupId: '',
+};
 
 /** A staff member's rights → form values. */
 export function toPermissionValues(member: StaffMember): StaffPermissionsValues {
   return {
-    modules: STAFF_MODULES.filter(module => member[module].length > 0),
+    modules: STAFF_MODULES.filter(module =>
+      module === 'groups' ? member.groups.length > 0 : member.course_group !== null,
+    ),
     groupIds: member.groups.map(group => group.id),
-    courseIds: member.courses.map(course => course.id),
+    courseGroupId: member.course_group?.id ?? '',
   };
 }
 
@@ -54,6 +63,6 @@ export function toPermissionValues(member: StaffMember): StaffPermissionsValues 
 export function toStaffPermissions(values: PermissionFieldValues): StaffPermissions {
   return {
     group_ids: values.modules.includes('groups') ? values.groupIds : [],
-    course_ids: values.modules.includes('courses') ? values.courseIds : [],
+    course_group_id: values.modules.includes('courses') ? values.courseGroupId || null : null,
   };
 }

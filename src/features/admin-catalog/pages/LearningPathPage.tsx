@@ -10,8 +10,8 @@ import {useNavigate, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
+import {usePermissions} from '@/features/auth';
 import {hasErrorCode} from '@/lib/api/errors';
-import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
 import {formatDate} from '@/lib/format/date';
 import {
   AppIcon,
@@ -29,9 +29,9 @@ import {ConfirmDialog} from '@/shared/components/data';
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {
-  useCatalogCourses,
   useDeleteLearningPath,
   useLearningPath,
+  usePathCourseOptions,
   useSetPathCourses,
 } from '../api/queries';
 import {AddPathCoursesDialog} from '../components/AddPathCoursesDialog';
@@ -48,14 +48,19 @@ function moveTo<T extends {id: string}>(items: readonly T[], id: string, to: num
   return next;
 }
 
-/** One learning path: its info and its courses in learning order. */
+/**
+ * One learning path: its info and its courses in learning order. Master admins edit all of it;
+ * a course admin only adds, removes and reorders the courses given to their group.
+ */
 export default function LearningPathPage() {
   const {pathId = ''} = useParams();
   const navigate = useNavigate();
   const notify = useNotify();
+  const {can} = usePermissions();
+  const isMaster = can('catalog.manage');
   const query = useLearningPath(pathId);
-  // The user's own courses: what they may add, and which ones link to the editor.
-  const ownCourses = useCatalogCourses({pageSize: MAX_PAGE_SIZE});
+  // What the user may add: every course, or the ones given to their group.
+  const options = usePathCourseOptions();
   const setCourses = useSetPathCourses(pathId);
   const deletePath = useDeleteLearningPath();
   const infoDialog = useDisclosure();
@@ -85,9 +90,8 @@ export default function LearningPathPage() {
   }
 
   const path = query.data;
-  const own = ownCourses.data?.results ?? [];
-  const ownIds = new Set(own.map(course => course.id));
-  const addable = own.filter(course => !path.courses.some(item => item.id === course.id));
+  const available = options.data ?? [];
+  const addable = available.filter(course => !path.courses.some(item => item.id === course.id));
 
   const save = (courses: PathCourse[], message?: string) =>
     setCourses.mutate(courses, {
@@ -96,9 +100,7 @@ export default function LearningPathPage() {
     });
 
   const add = (courseIds: string[]) => {
-    const added = own
-      .filter(course => courseIds.includes(course.id))
-      .map(({id, title, thumbnail_url, status}) => ({id, title, thumbnail_url, status}));
+    const added = available.filter(course => courseIds.includes(course.id));
     save([...path.courses, ...added], copy.paths.add.done(added.length));
   };
 
@@ -140,27 +142,29 @@ export default function LearningPathPage() {
       title={path.title}
       description={path.description}
       actions={
-        <HStack gap={2} vAlign="center">
-          <Button
-            variant="secondary"
-            label={copy.paths.actions.editInfo}
-            icon={<AppIcon icon={PencilLine} />}
-            onClick={infoDialog.open}
-          />
-          <MoreMenu
-            label={copy.paths.detail.moreActions}
-            alignment="end"
-            items={[
-              {
-                id: 'remove',
-                label: copy.paths.actions.remove,
-                icon: <AppIcon icon={Trash2} />,
-                variant: 'destructive',
-                onClick: () => setIsRemoving(true),
-              },
-            ]}
-          />
-        </HStack>
+        isMaster && (
+          <HStack gap={2} vAlign="center">
+            <Button
+              variant="secondary"
+              label={copy.paths.actions.editInfo}
+              icon={<AppIcon icon={PencilLine} />}
+              onClick={infoDialog.open}
+            />
+            <MoreMenu
+              label={copy.paths.detail.moreActions}
+              alignment="end"
+              items={[
+                {
+                  id: 'remove',
+                  label: copy.paths.actions.remove,
+                  icon: <AppIcon icon={Trash2} />,
+                  variant: 'destructive',
+                  onClick: () => setIsRemoving(true),
+                },
+              ]}
+            />
+          </HStack>
+        )
       }
     >
       <HStack gap={4} vAlign="center" wrap="wrap">
@@ -178,7 +182,13 @@ export default function LearningPathPage() {
       <VStack gap={4}>
         <SectionHeader
           title={copy.paths.detail.coursesTitle}
-          description={path.courses.length ? copy.paths.detail.coursesDescription : undefined}
+          description={
+            isMaster
+              ? path.courses.length
+                ? copy.paths.detail.coursesDescription
+                : undefined
+              : copy.paths.detail.courseAdminNote
+          }
           action={path.courses.length ? addButton : undefined}
         />
         {path.courses.length === 0 ? (
@@ -192,8 +202,7 @@ export default function LearningPathPage() {
         ) : (
           <PathCoursesList
             courses={path.courses}
-            canEdit={courseId => ownIds.has(courseId)}
-            courseHref={paths.admin.course}
+            courseHref={isMaster ? paths.admin.course : undefined}
             onReorder={(courseId, to) => save(moveTo(path.courses, courseId, to))}
             onRemove={course =>
               save(
@@ -205,26 +214,30 @@ export default function LearningPathPage() {
         )}
       </VStack>
 
-      <LearningPathInfoDialog
-        path={path}
-        isOpen={infoDialog.isOpen}
-        onOpenChange={infoDialog.setIsOpen}
-      />
+      {isMaster && (
+        <LearningPathInfoDialog
+          path={path}
+          isOpen={infoDialog.isOpen}
+          onOpenChange={infoDialog.setIsOpen}
+        />
+      )}
       <AddPathCoursesDialog
         isOpen={addDialog.isOpen}
         onOpenChange={addDialog.setIsOpen}
         courses={addable}
         onAdd={add}
       />
-      <ConfirmDialog
-        isOpen={isRemoving}
-        onOpenChange={setIsRemoving}
-        title={copy.paths.confirmRemove.title(path.title)}
-        description={copy.paths.confirmRemove.description}
-        actionLabel={copy.paths.confirmRemove.action}
-        onConfirm={confirmRemove}
-        isLoading={deletePath.isPending}
-      />
+      {isMaster && (
+        <ConfirmDialog
+          isOpen={isRemoving}
+          onOpenChange={setIsRemoving}
+          title={copy.paths.confirmRemove.title(path.title)}
+          description={copy.paths.confirmRemove.description}
+          actionLabel={copy.paths.confirmRemove.action}
+          onConfirm={confirmRemove}
+          isLoading={deletePath.isPending}
+        />
+      )}
     </Page>
   );
 }

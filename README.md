@@ -52,22 +52,28 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 
 | Email                    | Role                                            |
 | ------------------------ | ----------------------------------------------- |
-| `groupadmin@example.com` | Group admin of Lớp A and Lớp B (also a learner) |
-| `an.nguyen@example.com`  | Learner — Lớp A                                 |
-| `binh.tran@example.com`  | Learner — Lớp A and Lớp B                       |
-| `chi.le@example.com`     | Learner blocked in Lớp A                        |
+| `groupadmin@example.com` | Group admin of both groups (also a learner)     |
+| `an.nguyen@example.com`  | Learner — frontline group                       |
+| `binh.tran@example.com`  | Learner — both groups                           |
+| `chi.le@example.com`     | Learner blocked in the frontline group          |
 | `dung.pham@example.com`  | No password yet (pending) — invitation flow     |
 | `master@example.com`     | Master admin — staff and permissions (proposed) |
-| `trang.dang@example.com` | Course admin of 3 courses, one draft (proposed) |
+| `trang.dang@example.com` | Course admin of the frontline group (proposed)  |
 | `admin@example.com`      | Super admin (Django Admin only, no SPA access)  |
 
-- Catalogue: customer experience (CX) courses in 3 learning paths + 1 standalone course + 1 draft.
-  Lớp A gets 9 lessons, Lớp B 10 (`binh.tran` is in both). `chi.le` sees the empty state.
+- Groups: "Ngân hàng XYZ - Nhân viên tuyến đầu - Lớp 01" (frontline, 25 members) and
+  "Ngân hàng XYZ - Cấp lãnh đạo - Lớp 01" (leaders, 5 seats). Covers come from the presets in
+  `public/image/class-image` (`src/shared/config/groupCovers.ts`); a group admin picks one or
+  uploads an image, and a group without a cover shows the default.
+- Catalogue: 3 learning paths — "Trải nghiệm khách hàng" (10 CX courses, one a draft),
+  "Training và Đào tạo" (3) and "Quản lý và Lãnh đạo" (3). Each group gets 3 CX courses plus
+  all 6 training and leadership courses (`binh.tran` is in both groups). `chi.le` sees the
+  empty state.
 - Emails are not sent: links print to the browser console and `__mock.outbox`.
 - Quick links: `/reset-password?uid=u-an&token=demo`, `/set-password?uid=u-dung&token=demo`;
   `token=expired` shows the invalid-link screen.
 - Rules match the doc: 5 wrong passwords lock 30 minutes, password-reset throttle 5 / 30 min,
-  seat limits (Lớp B: 5), 404/403 group rules, Django-like password validation.
+  seat limits (leaders group: 5), 404/403 group rules, Django-like password validation.
 - Changes persist for the tab (sessionStorage). `__mock.reset()` restores the seed;
   `__mock.resetThrottles()` clears rate limits and lockouts.
 - Lessons (integration doc §7): every video plays one demo HLS stream (480p + 720p,
@@ -77,28 +83,50 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 - Surveys (doc §7.8) and certificates (mock only): survey lessons are sent once (a copy of the
   answers goes to the outbox) and complete the lesson; finishing every lesson of a course issues
   a certificate, downloaded as a PDF the mock draws in the browser.
-- Dashboard and reports (phase 3, proposed API): the 22 generated learners of Lớp A have
+- Dashboard and reports (phase 3, proposed API): the 22 generated learners of the frontline group have
   deterministic progress, survey answers and certificates, so `groupadmin` sees real numbers on
   `/admin` (all groups or one), per course, per learner and per survey (CSV export).
 - Staff and permissions (proposed API): `master` manages staff on `/admin/staff` — invite,
-  grant modules (groups: one admin per group, so a group moves to its new admin; courses),
-  lock, remove. Staff list: `groupadmin`, `trang.dang`, `ha.do` (pending), `huy.bui` (locked).
-- Catalog (proposed API): course admins (`trang.dang`) and `master` build courses on
-  `/admin/courses` — modules, lessons (video, SCORM, survey) with drag-and-drop order, publish
-  (only when every lesson is ready; drafts are hidden from learners) — and order courses in
-  learning paths on `/admin/learning-paths`. The draft "Đón tiếp khách hàng lần đầu" shows the
-  blocked publish (failed video, empty survey). Uploads go in parts to a fake R2; a video
-  "encodes" for 8 s and then plays the demo stream. SCORM zips are really checked
-  (`imsmanifest.xml` at the root, one SCO, 1.2 / 2004) and then run the demo package.
-- Resource library (proposed API): `/admin/resources` lists every finished upload, shared by
-  all course admins — filter by kind, state and usage, watch a ready video, see the lessons
-  using a file, upload ahead, delete unused files (uploader or `master`). The lesson dialog
-  picks a ready file from the library instead of uploading it again.
+  grant modules (groups: one admin per group, so a group moves to its new admin; courses: the
+  course admin of ONE group — one per group and one group each, so the group moves to its new
+  course admin), lock, remove. Staff list: `groupadmin`, `trang.dang` (course admin of the
+  frontline group), `huy.bui` (course admin of the leaders group, locked), `ha.do` (pending, no
+  rights yet).
+- Catalog (proposed API): only `master` builds courses on `/admin/courses` — modules, lessons
+  (video, SCORM, survey) with drag-and-drop order, publish (only when every lesson is ready;
+  drafts are hidden from learners) — and gives each course to groups ("Giao cho lớp"). The draft
+  "Đón tiếp khách hàng lần đầu" (given to no group) shows the blocked publish (failed video, empty
+  survey). Uploads go in parts to a fake R2; a video "encodes" for 8 s and then plays the demo
+  stream. SCORM zips are really checked (`imsmanifest.xml` at the root, one SCO, 1.2 / 2004) and
+  then run the demo package.
+- Course admin (proposed API): `trang.dang` opens just her group (`/admin/groups/g-lop-a/courses`)
+  — never the course content. Per course: required / optional, lessons in order / free, which
+  videos must be watched through, and topics (`GET`/`PATCH /groups/{id}/courses/{courseId}/`);
+  all apply to that group only (overrides on the assignment). A `master` change of a course or
+  video default replaces the groups' own setting. A learner in several groups gets the strictest
+  setting. She uploads to and cleans up the group library. In learning paths
+  (`/admin/learning-paths`) she sees only her group's courses and adds, removes and reorders them;
+  the path's other courses stay hidden and keep their places. Creating, renaming and deleting
+  paths is `master`'s.
+- Resource library (proposed API): `/admin/resources` (`master` only) lists every finished
+  upload — filter by kind, state and usage, watch a ready video, see the lessons using a file,
+  upload ahead, delete unused files. The lesson dialog picks a ready file from the library
+  instead of uploading it again. Each group has its own library for documents (group pages).
 - Certificate templates (proposed API): `master` sets each course's template on
-  `/admin/certificates` — an A4 background (PNG / JPEG) and where the learner's name and the
-  completion date go (drag on the preview or use the sliders), then a sample PDF. Learners'
+  `/admin/certificates` — an A4 background (PNG / JPEG) and where the learner's name, employee
+  code (can be switched off; printed only for learners who have one) and the completion date go
+  (drag on the preview or use the sliders), then a sample PDF. Learners'
   certificates are drawn from it. To try it, download the default background from the editor
   and upload it back.
+- Group accent color (proposed API): "Chỉnh sửa lớp học" (`/admin/groups/:id`) picks a color
+  for the group (`accent_color`, `#RRGGBB` or null = LearnSmart orange) from presets or any
+  HEX. The group's pages and the learner area wear it in place of the orange (black while the
+  groups load). Seed groups have none; set one and open the learner dashboard.
+- Employee code (proposed API, `employee_code`): an optional company ID per account, set by the
+  group admin in "Thêm học viên" / "Sửa thông tin" and the import file (optional column), unique
+  within a group (`409 employee_code_taken`). Shown next to the email in learner lists, reports,
+  survey answers and the account menu; searchable and sortable. Most frontline seed learners
+  have one (`XYZ-…`), a few do not.
 - Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
 
 ## SCORM
@@ -113,9 +141,10 @@ the package in an iframe; commits go to `scorm/commit/`, the last one to `scorm/
 
 Everything the backend has today (auth, learner courses / lessons / video progress / SCORM /
 survey, group admin: groups, learners, topics, courses, library, survey results) is wired to it.
-Dashboard, reports, certificates, staff, catalogue / uploads, resource library and certificate
-templates have no endpoints yet: they run only on the mock (`src/config/features.ts` hides
-dashboard and certificates against the real backend). Smoke test of the real API layer against a
+Dashboard, reports, certificates, staff, catalogue / uploads, resource library, certificate
+templates, the group accent color and the employee code have no endpoints yet: they run only on
+the mock (`src/config/features.ts` hides dashboard, certificates, the accent picker and the
+employee code inputs against the real backend). Smoke test of the real API layer against a
 seeded backend (`make seed`):
 
 ```bash

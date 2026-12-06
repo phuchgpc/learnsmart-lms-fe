@@ -1,8 +1,9 @@
 import {Ban, LockOpen, Mail, PencilLine, UserMinus, type LucideIcon} from 'lucide-react';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import type {GroupLearner} from '../model/types';
 
-export type LearnerAction = 'rename' | 'resend' | 'block' | 'unblock' | 'remove';
+export type LearnerAction = 'edit' | 'resend' | 'block' | 'unblock' | 'remove';
 
 interface ActionConfig {
   label: string;
@@ -16,7 +17,12 @@ const copy = content.admin.learners.actions;
 
 /** Row actions as data. The group admin's own row gets none (cannot_target_group_admin). */
 export const LEARNER_ACTIONS: Record<LearnerAction, ActionConfig> = {
-  rename: {label: copy.rename, icon: PencilLine, isAvailable: () => true},
+  // Name, and the employee code once the backend has it.
+  edit: {
+    label: features.employeeCode ? copy.edit : copy.rename,
+    icon: PencilLine,
+    isAvailable: () => true,
+  },
   resend: {label: copy.resend, icon: Mail, isAvailable: l => l.status === 'pending'},
   block: {
     label: copy.block,
@@ -29,7 +35,7 @@ export const LEARNER_ACTIONS: Record<LearnerAction, ActionConfig> = {
 };
 
 export const LEARNER_ACTION_ORDER: readonly LearnerAction[] = [
-  'rename',
+  'edit',
   'resend',
   'block',
   'unblock',

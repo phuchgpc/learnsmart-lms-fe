@@ -15,23 +15,30 @@ export interface AuthPanelProps {
   footer?: ReactNode;
 }
 
-/** Content block of an auth screen: bold display heading, one short line, then the form. */
+/** Content block of an auth screen: centered bold heading, one short line, then the form. */
 export function AuthPanel({title, description, icon, children, footer}: AuthPanelProps) {
   return (
     <VStack gap={8}>
-      <VStack gap={3}>
-        {icon && <IconTile icon={icon} size="lg" />}
-        <Heading level={1} type="display-1" weight="bold" textWrap="balance">
+      <VStack gap={2} hAlign="center" className="pb-4">
+        {icon && <IconTile icon={icon} size="lg" tone="dark" />}
+        <Heading
+          level={1}
+          type="display-2"
+          weight="bold"
+          justify="center"
+          textWrap="balance"
+          className="pt-10 pb-2"
+        >
           {title}
         </Heading>
         {description && (
-          <Text type="large" color="secondary" textWrap="pretty">
+          <Text color="secondary" justify="center" textWrap="pretty">
             {description}
           </Text>
         )}
       </VStack>
       {children}
-      {footer}
+      {footer && <VStack hAlign="center">{footer}</VStack>}
     </VStack>
   );
 }

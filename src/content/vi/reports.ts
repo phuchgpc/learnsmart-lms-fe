@@ -5,6 +5,7 @@ const ofLearners = (count: number, total: number) => `${count}/${total} học vi
 const learnerSearch = {
   searchLabel: 'Tìm học viên',
   searchPlaceholder: 'Tên hoặc email',
+  searchPlaceholderWithCode: 'Tên, email hoặc mã nhân viên',
 };
 
 export const reports = {
@@ -13,13 +14,13 @@ export const reports = {
   meta: (...parts: string[]) => parts.join(' · '),
   numbered: (index: number, text: string) => `${index}. ${text}`,
   scopeNote:
-    'Số liệu tính trên học viên hiện tại của nhóm: thành viên chưa bị khoá, không gồm quản lý nhóm.',
+    'Số liệu tính trên học viên hiện tại của lớp: thành viên chưa bị khoá, không gồm quản lý lớp.',
 
   dashboard: {
     pageTitle: 'Dashboard',
-    description: 'Tiến độ học tập trong các nhóm bạn quản lý.',
-    groupFilterLabel: 'Nhóm',
-    allGroups: 'Tất cả nhóm',
+    description: 'Tiến độ học tập trong các lớp bạn quản lý.',
+    groupFilterLabel: 'Lớp',
+    allGroups: 'Tất cả lớp học',
     stats: {
       learners: 'Học viên đang hoạt động',
       learnersDetail: (pending: number, blocked: number) =>
@@ -37,7 +38,7 @@ export const reports = {
     enrollmentNote: 'Mỗi học viên với mỗi khoá học được tính là một lượt ghi danh.',
     courses: {
       title: 'Tiến độ theo khoá học',
-      description: 'Mỗi dòng là một khoá học của một nhóm.',
+      description: 'Mỗi dòng là một khoá học của một lớp.',
       columns: {
         course: 'Khoá học',
         learners: 'Học viên',
@@ -53,7 +54,7 @@ export const reports = {
       openFor: (title: string, group: string) => `Xem báo cáo ${title} — ${group}`,
       empty: {
         title: 'Chưa có khoá học nào',
-        description: 'Quản trị hệ thống chưa gán khoá học cho nhóm của bạn.',
+        description: 'Quản trị hệ thống chưa gán khoá học cho lớp của bạn.',
       },
     },
     surveys: {
@@ -69,14 +70,14 @@ export const reports = {
       openFor: (title: string, group: string) => `Xem kết quả ${title} — ${group}`,
       empty: {
         title: 'Chưa có bài khảo sát',
-        description: 'Các khoá học của nhóm chưa có bài khảo sát nào.',
+        description: 'Các khoá học của lớp chưa có bài khảo sát nào.',
       },
     },
   },
 
   courseReport: {
     pageTitle: 'Báo cáo khoá học',
-    back: 'Khoá học của nhóm',
+    back: 'Khoá học của lớp',
     eyebrow: 'Báo cáo khoá học',
     stats: {
       completed: 'Hoàn thành',
@@ -117,8 +118,8 @@ export const reports = {
       noActivity: 'Chưa học',
       noCertificate: 'Chưa có',
       empty: {
-        title: 'Nhóm chưa có học viên',
-        description: 'Học viên được thêm vào nhóm sẽ hiện ở đây.',
+        title: 'Lớp chưa có học viên',
+        description: 'Học viên được thêm vào lớp sẽ hiện ở đây.',
       },
       noResults: {
         title: 'Không có học viên phù hợp',
@@ -128,13 +129,13 @@ export const reports = {
     },
     notFound: {
       title: 'Không tìm thấy khoá học',
-      description: 'Khoá học này không còn được gán cho nhóm.',
+      description: 'Khoá học này không còn được gán cho lớp.',
     },
   },
 
   learnerProgress: {
     pageTitle: 'Tiến độ học viên',
-    back: 'Học viên của nhóm',
+    back: 'Học viên của lớp',
     eyebrow: 'Tiến độ học viên',
     joinedAt: (date: string) => `Tham gia ${date}`,
     lastLogin: (date: string) => `Đăng nhập gần nhất ${date}`,
@@ -156,12 +157,12 @@ export const reports = {
     openReport: 'Báo cáo khoá học',
     openReportFor: (title: string) => `Báo cáo khoá học ${title}`,
     empty: {
-      title: 'Nhóm chưa có khoá học',
-      description: 'Học viên sẽ thấy khoá học khi quản trị hệ thống gán cho nhóm.',
+      title: 'Lớp chưa có khoá học',
+      description: 'Học viên sẽ thấy khoá học khi quản trị hệ thống gán cho lớp.',
     },
     notFound: {
       title: 'Không tìm thấy học viên',
-      description: 'Người này không còn là thành viên của nhóm.',
+      description: 'Người này không còn là thành viên của lớp.',
     },
   },
 } as const;

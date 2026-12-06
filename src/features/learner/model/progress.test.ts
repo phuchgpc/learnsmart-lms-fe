@@ -14,6 +14,7 @@ const summary = (id: string, status: CourseSummary['status'], percent: number): 
   title: id,
   description: '',
   thumbnail_url: null,
+  estimated_minutes: null,
   status,
   percent,
 });

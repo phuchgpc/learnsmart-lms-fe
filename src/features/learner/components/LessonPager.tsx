@@ -1,35 +1,32 @@
 import {Button} from '@astryxdesign/core/Button';
-import {HStack} from '@astryxdesign/core/HStack';
-import {ArrowLeft, ArrowRight} from 'lucide-react';
+import {VStack} from '@astryxdesign/core/VStack';
+import {ArrowRight} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon} from '@/shared/components';
 
 export interface LessonPagerProps {
-  previousHref?: string;
+  /** The next lesson; absent after the last one. */
   nextHref?: string;
   /** Where "next" goes after the last lesson. */
   courseHref: string;
 }
 
-/** Previous / next lesson. After the last lesson, the main button returns to the course. */
-export function LessonPager({previousHref, nextHref, courseHref}: LessonPagerProps) {
+/**
+ * The main button under a finished lesson: on to the next one, or — after the last lesson —
+ * back to the course. It fills its footer edge to edge (no padding, square corners).
+ */
+export function LessonPager({nextHref, courseHref}: LessonPagerProps) {
   const copy = content.learner.lesson;
   return (
-    <HStack as="nav" aria-label={copy.pagerLabel} gap={2} wrap="wrap">
-      {previousHref && (
-        <Button
-          variant="secondary"
-          href={previousHref}
-          label={copy.previous}
-          icon={<AppIcon icon={ArrowLeft} />}
-        />
-      )}
+    <VStack as="nav" aria-label={copy.pagerLabel} width="100%">
       <Button
         variant="primary"
+        width="100%"
+        className="h-14 rounded-none text-xl font-bold"
         href={nextHref ?? courseHref}
         label={nextHref ? copy.next : copy.backToCourse}
         endContent={<AppIcon icon={ArrowRight} />}
       />
-    </HStack>
+    </VStack>
   );
 }

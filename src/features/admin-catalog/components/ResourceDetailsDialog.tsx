@@ -1,9 +1,7 @@
 import {useId} from 'react';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {Heading} from '@astryxdesign/core/Heading';
-import {HStack} from '@astryxdesign/core/HStack';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {Text} from '@astryxdesign/core/Text';
@@ -13,6 +11,7 @@ import {content} from '@/content/vi';
 import {formatDateTime} from '@/lib/format/date';
 import {formatBytes, formatDuration} from '@/lib/format/number';
 import {AppIcon} from '@/shared/components';
+import {DialogFrame} from '@/shared/components/data';
 import {useVideoPreview} from '../api/queries';
 import {RESOURCE_KIND_STYLES, resourceSummary} from '../config/resources';
 import {deleteBlock} from '../model/resources';
@@ -44,16 +43,15 @@ export function ResourceDetailsDialog({
 }: ResourceDetailsDialogProps) {
   const onOpenChange = (isOpen: boolean) => !isOpen && onClose();
   return (
-    <Dialog isOpen={resource !== null} onOpenChange={onOpenChange} width={640} padding={0}>
-      {resource && (
-        <>
-          <DialogHeader
-            title={resource.original_name}
-            subtitle={resourceSummary(resource)}
-            onOpenChange={onOpenChange}
-          />
-          <ResourceDetails resource={resource} courseHref={courseHref} />
-          <HStack gap={2} hAlign="end" padding={5} className="border-t border-border">
+    <DialogFrame
+      isOpen={resource !== null}
+      onOpenChange={onOpenChange}
+      title={resource?.original_name}
+      subtitle={resource ? resourceSummary(resource) : undefined}
+      width={640}
+      footer={
+        resource && (
+          <>
             {resource.kind === 'video' && resource.state === 'failed' && (
               <Button
                 variant="secondary"
@@ -72,10 +70,12 @@ export function ResourceDetailsDialog({
               />
             )}
             <Button variant="primary" label={content.common.actions.close} onClick={onClose} />
-          </HStack>
-        </>
-      )}
-    </Dialog>
+          </>
+        )
+      }
+    >
+      {resource && <ResourceDetails resource={resource} courseHref={courseHref} />}
+    </DialogFrame>
   );
 }
 
@@ -92,7 +92,7 @@ function ResourceDetails({
   const detail = copy.detail;
 
   return (
-    <VStack gap={5} padding={5}>
+    <VStack gap={5}>
       {isReadyVideo && (
         <VideoPreviewPlayer
           preview={preview.data ?? null}

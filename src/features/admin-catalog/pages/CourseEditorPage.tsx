@@ -1,10 +1,11 @@
+import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/HStack';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {Award, EyeOff, FolderPlus, PencilLine, Send, Trash2} from 'lucide-react';
+import {Award, EyeOff, FolderPlus, PencilLine, Send, Trash2, UsersRound} from 'lucide-react';
 import {useNavigate, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
@@ -23,7 +24,9 @@ import {
   SectionHeader,
   StateMessage,
 } from '@/shared/components';
+import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useCatalogCourse} from '../api/queries';
+import {CourseGroupsDialog} from '../components/CourseGroupsDialog';
 import {CourseStatusBadge} from '../components/CourseStatusBadge';
 import {ModuleSection} from '../components/ModuleSection';
 import {useCourseActions} from '../hooks/useCourseActions';
@@ -38,6 +41,7 @@ export default function CourseEditorPage() {
   const query = useCatalogCourse(courseId);
   const course = query.data;
   const {can} = usePermissions();
+  const groupsDialog = useDisclosure();
   usePageTitle(course?.title);
   const actions = useCourseActions(course, {
     onRemoved: () => void navigate(paths.admin.courses),
@@ -95,6 +99,12 @@ export default function CourseEditorPage() {
       description={course.description}
       actions={
         <HStack gap={2} vAlign="center">
+          <Button
+            variant="secondary"
+            label={copy.courseGroups.open}
+            icon={<AppIcon icon={UsersRound} />}
+            onClick={groupsDialog.open}
+          />
           {isPublished ? (
             <Button
               variant="secondary"
@@ -151,6 +161,12 @@ export default function CourseEditorPage() {
       <VStack gap={4}>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <CourseStatusBadge status={course.status} />
+          {course.is_required && (
+            <Badge variant="brand-soft" label={content.catalog.courseInfo.badges.required} />
+          )}
+          {course.is_sequential && (
+            <Badge variant="neutral-soft" label={content.catalog.courseInfo.badges.sequential} />
+          )}
           <Text type="supporting" color="secondary">
             {copy.meta(
               copy.counts.modules(course.module_count),
@@ -204,6 +220,11 @@ export default function CourseEditorPage() {
 
       {actions.dialogs}
       {outline.dialogs}
+      <CourseGroupsDialog
+        course={course}
+        isOpen={groupsDialog.isOpen}
+        onOpenChange={groupsDialog.setIsOpen}
+      />
     </Page>
   );
 }
