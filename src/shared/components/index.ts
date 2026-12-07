@@ -3,6 +3,7 @@ export {BackLink, type BackLinkProps} from './BackLink';
 export {BrandHomeLink, BrandLogo, BrandMark, type BrandLogoProps} from './BrandMark';
 export {ColorSwatch, type ColorSwatchProps} from './ColorSwatch';
 export {CountUp, type CountUpProps} from './CountUp';
+export {GlowButton, type GlowButtonProps} from './GlowButton';
 export {CoverHero, type CoverHeroProps} from './CoverHero';
 export {HeroStats, type HeroStat} from './HeroStats';
 export {CoverImage, type CoverImageProps} from './CoverImage';

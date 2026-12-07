@@ -61,6 +61,20 @@
 }
 
 /*
+ * The canvas of a running border light (shared/motion/starBorder): the element's box plus
+ * STAR_BORDER_BLEED (48px = --spacing-12) on every side. A canvas is a replaced element, so
+ * `inset` alone does not stretch it (it would keep its pixel size): the size is set as well.
+ */
+@utility star-border-canvas {
+  position: absolute;
+  top: calc(var(--spacing-12) * -1);
+  left: calc(var(--spacing-12) * -1);
+  width: calc(100% + var(--spacing-12) * 2);
+  height: calc(100% + var(--spacing-12) * 2);
+  pointer-events: none;
+}
+
+/*
  * Accessibility baseline. In the `components` layer so it wins over Astryx's own layers.
  */
 /*

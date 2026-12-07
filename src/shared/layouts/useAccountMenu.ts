@@ -21,8 +21,9 @@ const LEARNER_LINKS: UserMenuLink[] = learnerAccountLinks.map(item => ({
 
 /**
  * Binds the signed-in user to <UserMenu> props for one app area; null while signed out.
- * For users who use both areas the menu leads with a switch to the other one — only the area
- * you are not in is listed. The learner area also lists learner pages (certificates).
+ * For users who use both areas the menu has a switch to the other one, under their role badges —
+ * only the area you are not in is listed. The learner area also lists learner pages (profile,
+ * support).
  */
 export function useAccountMenu(area: AppArea): UserMenuProps | null {
   const {user, logout} = useAuth();
@@ -33,18 +34,18 @@ export function useAccountMenu(area: AppArea): UserMenuProps | null {
 
   if (!user) return null;
 
-  const switchArea: UserMenuLink[] = otherArea
-    ? [{key: otherArea.key, label: otherArea.label, href: otherArea.to, icon: otherArea.icon}]
-    : [];
-
   return {
     fullName: user.fullName,
-    email: user.email,
-    employeeCode: user.employeeCode,
     avatarUrl: user.avatarUrl ?? undefined,
     roles: adminRoles(user).map(role => content.common.roles[role]),
+    areaLink: otherArea && {
+      key: otherArea.key,
+      label: otherArea.label,
+      href: otherArea.to,
+      icon: otherArea.icon,
+    },
     changePasswordHref: CHANGE_PASSWORD[area],
-    links: [...switchArea, ...(area === 'learner' ? LEARNER_LINKS : [])],
+    links: area === 'learner' ? LEARNER_LINKS : [],
     onLogout,
   };
 }

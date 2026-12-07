@@ -123,7 +123,6 @@ export const learner = {
     fullscreen: 'Xem toàn màn hình',
     completedToast: 'Bạn đã hoàn thành bài học này.',
     courseCompletedToast: 'Chúc mừng! Bạn đã hoàn thành khoá học. Chứng chỉ đã sẵn sàng.',
-    scormProgressLabel: (title: string) => `Tiến độ bài học ${title}`,
     player: {
       loading: 'Đang tải bài học…',
       retry: 'Thử lại',

@@ -6,7 +6,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {ArrowRight, Award, BookOpen} from 'lucide-react';
 import {content} from '@/content/vi';
-import {AppIcon, CoverImage, ProgressMeter, StatusBadge} from '@/shared/components';
+import {AppIcon, CoverImage, GlowButton, ProgressMeter, StatusBadge} from '@/shared/components';
 import type {CourseDetail} from '../model/types';
 import {CourseSequentialBadge} from './CourseFlagBadges';
 
@@ -49,13 +49,10 @@ export function CourseHero({
         {(startHref || (course.certificate && onDownloadCertificate)) && (
           <HStack gap={3} wrap="wrap">
             {startHref && (
-              <Button
-                variant="primary"
-                size="lg"
+              <GlowButton
                 href={startHref}
                 label={copy.actions[course.status]}
                 endContent={<AppIcon icon={ArrowRight} />}
-                className="rounded-full"
               />
             )}
             {course.certificate && onDownloadCertificate && (

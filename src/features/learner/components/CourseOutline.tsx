@@ -6,10 +6,9 @@ import {Text} from '@astryxdesign/core/Text';
 import {Tooltip} from '@astryxdesign/core/Tooltip';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Lock} from 'lucide-react';
+import {useNavigate} from 'react-router';
 import {content} from '@/content/vi';
 import {AppIcon, StatusIcon} from '@/shared/components';
-import {LESSON_KINDS} from '../config/lessonKinds';
-import {moduleCounts} from '../model/progress';
 import type {CourseDetail, LessonSummary} from '../model/types';
 import {LessonKindIcon} from './LessonKindIcon';
 
@@ -22,7 +21,7 @@ export interface CourseOutlineProps {
 }
 
 /**
- * Modules → lessons, each lesson a link with its kind and status; optional lessons carry a
+ * Modules → lessons, each lesson a link with its kind icon and status; optional lessons carry a
  * badge, locked ones (sequential group) are not links. All modules start open.
  */
 export function CourseOutline({
@@ -32,13 +31,15 @@ export function CourseOutline({
   density = 'balanced',
 }: CourseOutlineProps) {
   const copy = content.learner.course;
+  const navigate = useNavigate();
   const modules = [...course.modules].sort((a, b) => a.order - b.order);
+  // Start padding = the row's top / bottom padding (4px compact, 8px balanced); end 2px more.
+  const rowPadding = density === 'compact' ? 'ps-1 pe-1.5' : 'ps-2 pe-2.5';
 
   return (
     <CollapsibleGroup type="multiple" defaultValue={modules.map(module => module.id)} hasDividers>
       {modules.map(module => {
         const lessons = [...module.lessons].sort((a, b) => a.order - b.order);
-        const {required, requiredDone, optional} = moduleCounts(lessons);
         return (
           <Collapsible
             key={module.id}
@@ -48,22 +49,25 @@ export function CourseOutline({
                 <Text type="label" weight="bold">
                   {module.title}
                 </Text>
-                <Text type="supporting" color="secondary">
+                {/* <Text type="supporting" color="secondary">
                   {content.learner.course.moduleProgress(requiredDone, required, optional)}
-                </Text>
+                </Text> */}
               </VStack>
             }
           >
-            <List density={density} edge="flush">
+            <List density={density} edge="padded">
               {lessons.map(lesson => (
                 <ListItem
                   key={lesson.id}
                   href={lesson.is_locked ? undefined : lessonHref(lesson)}
+                  // A List link row only follows its link from the title (a mouse click on the
+                  // icon or the padding does nothing): the whole row opens the lesson.
+                  onClick={lesson.is_locked ? undefined : () => void navigate(lessonHref(lesson))}
                   isDisabled={lesson.is_locked}
                   isSelected={lesson.id === currentLessonId}
+                  className={rowPadding}
                   startContent={<LessonKindIcon kind={lesson.kind} />}
                   label={lesson.is_locked ? copy.lockedLabel(lesson.title) : lesson.title}
-                  description={LESSON_KINDS[lesson.kind].label}
                   endContent={
                     <HStack gap={2} vAlign="center">
                       {lesson.is_optional && <Badge variant="neutral" label={copy.optionalBadge} />}
@@ -73,7 +77,7 @@ export function CourseOutline({
                             <AppIcon
                               icon={Lock}
                               size="sm"
-                              color="secondary"
+                              color="primary"
                               label={copy.lockedHint}
                             />
                           </span>

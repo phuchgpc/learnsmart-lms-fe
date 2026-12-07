@@ -1,5 +1,4 @@
 import {Button} from '@astryxdesign/core/Button';
-import {HStack} from '@astryxdesign/core/HStack';
 import {VStack} from '@astryxdesign/core/VStack';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
@@ -19,7 +18,10 @@ export interface ChangePasswordFormProps {
   onSubmit: (values: ChangePasswordFormValues) => Promise<unknown>;
 }
 
-/** Signed-in password change. Clears itself after a successful save. */
+/**
+ * Signed-in password change, centred, with the sign-in form's look (underlined fields, full-width
+ * round button). Clears itself after a successful save.
+ */
 export function ChangePasswordForm({onSubmit}: ChangePasswordFormProps) {
   const {fields} = content.auth;
   const form = useForm<ChangePasswordFormValues>({
@@ -35,12 +37,14 @@ export function ChangePasswordForm({onSubmit}: ChangePasswordFormProps) {
 
   return (
     <form noValidate onSubmit={submit}>
-      <VStack gap={5} maxWidth={400}>
+      <VStack gap={5} width="100%" maxWidth={400} className="mx-auto">
         <FormErrorBanner message={formError} />
         <FormPasswordField
           control={form.control}
           name="currentPassword"
           label={fields.currentPassword}
+          size="lg"
+          isUnderlined
           autoComplete="current-password"
         />
         <FormPasswordField
@@ -48,22 +52,27 @@ export function ChangePasswordForm({onSubmit}: ChangePasswordFormProps) {
           name="newPassword"
           label={fields.newPassword}
           description={fields.passwordHint}
+          size="lg"
+          isUnderlined
           autoComplete="new-password"
         />
         <FormPasswordField
           control={form.control}
           name="confirmPassword"
           label={fields.confirmPassword}
+          size="lg"
+          isUnderlined
           autoComplete="new-password"
         />
-        <HStack>
-          <Button
-            type="submit"
-            variant="primary"
-            label={content.auth.changePassword.submit}
-            isLoading={isSubmitting}
-          />
-        </HStack>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          width="100%"
+          className="h-14 rounded-full font-bold"
+          label={content.auth.changePassword.submit}
+          isLoading={isSubmitting}
+        />
       </VStack>
     </form>
   );

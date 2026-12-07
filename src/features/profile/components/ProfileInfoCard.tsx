@@ -1,5 +1,4 @@
 import {Avatar} from '@astryxdesign/core/Avatar';
-import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Heading} from '@astryxdesign/core/Heading';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -7,7 +6,7 @@ import {IconButton} from '@astryxdesign/core/IconButton';
 import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {Pencil, Trash2} from 'lucide-react';
+import {Pencil} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon} from '@/shared/components';
 
@@ -37,8 +36,7 @@ export function ProfileInfoCard({
   employeeCode,
   avatarUrl,
   onChangeAvatar,
-  onRemoveAvatar,
-  isRemovingAvatar,
+  // onRemoveAvatar / isRemovingAvatar: the "Xoá ảnh" button is switched off for now.
   supportHref,
 }: ProfileInfoCardProps) {
   return (
@@ -58,11 +56,11 @@ export function ProfileInfoCard({
                 tooltip={copy.changeAvatar}
                 icon={<AppIcon icon={Pencil} />}
                 onClick={onChangeAvatar}
-                className="absolute right-1 bottom-1 rounded-full"
+                className="absolute -right-1 -bottom-1 rounded-full"
               />
             )}
           </VStack>
-          {avatarUrl && (
+          {/* {avatarUrl && (
             <Button
               variant="ghost"
               size="sm"
@@ -71,7 +69,7 @@ export function ProfileInfoCard({
               isLoading={isRemovingAvatar}
               onClick={onRemoveAvatar}
             />
-          )}
+          )} */}
         </VStack>
 
         <VStack gap={1} hAlign="center">
@@ -79,7 +77,9 @@ export function ProfileInfoCard({
           <Heading level={1} accessibilityLevel={2} weight="bold">
             {fullName}
           </Heading>
-          <Text color="secondary">{email}</Text>
+          <Text size="lg" color="secondary">
+            {email}
+          </Text>
           {employeeCode && <Text color="secondary">{copy.employeeCode(employeeCode)}</Text>}
         </VStack>
 

@@ -1,4 +1,5 @@
 import {AppShell} from '@astryxdesign/core/AppShell';
+import {HStack} from '@astryxdesign/core/HStack';
 import {TopNav} from '@astryxdesign/core/TopNav';
 import {useMemo, useState} from 'react';
 import {Outlet} from 'react-router';
@@ -11,12 +12,14 @@ import {backNav, learnerNav} from '@/shared/config/nav.learner';
 import {useNavItems} from '@/shared/hooks/useNav';
 import {TopBarBreadcrumbs} from './TopBarBreadcrumbs';
 import {TopBarCrumbsContext, type TopBarCrumb} from './topBarCrumbs';
+import {TopBarSlotContext} from './topBarSlot';
 import {TopNavLinks} from './TopNavLinks';
 import {useAccountMenu} from './useAccountMenu';
 
 /**
  * Learner area (responsive: desktop, tablet, phone). The top bar is the logo, the account menu
- * and, centered, one of: "Back" on a focused page (a lesson, `handle.back`), the page's
+ * and, centered, one of: the page's title on a focused page (a lesson, `handle.back`: there the
+ * logo gives way to the page's own controls and "Back", filled through portals), the page's
  * breadcrumb (a page that calls useTopBarBreadcrumbs), or "my courses". Below the mobile
  * breakpoint AppShell folds the center into a drawer with a toggle. Certificates and the switch
  * to the admin area (for admins) live in the account menu. The area wears the accent color of
@@ -29,9 +32,23 @@ export function LearnerLayout() {
   const learnerItems = useNavItems(learnerNav);
   const account = useAccountMenu('learner');
   const [crumbs, setCrumbs] = useState<readonly TopBarCrumb[] | null>(null);
+  const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
+  const [centerSlot, setCenterSlot] = useState<HTMLElement | null>(null);
+  const slots = useMemo(() => ({start: startSlot, center: centerSlot}), [startSlot, centerSlot]);
+
+  // A focused page has no logo: its own controls (start slot), then "Back"; its title in the
+  // middle (center slot).
+  const heading = backHref ? (
+    <HStack gap={2} vAlign="center">
+      <HStack ref={setStartSlot} vAlign="center" />
+      <TopNavLinks items={backItems} />
+    </HStack>
+  ) : (
+    <BrandHomeLink href={paths.home} size="sm" />
+  );
 
   const center = backHref ? (
-    <TopNavLinks items={backItems} />
+    <HStack ref={setCenterSlot} gap={3} vAlign="center" hAlign="center" className="min-w-0" />
   ) : crumbs ? (
     <TopBarBreadcrumbs crumbs={crumbs} />
   ) : (
@@ -40,18 +57,20 @@ export function LearnerLayout() {
 
   return (
     <TopBarCrumbsContext value={setCrumbs}>
-      <AppShell
-        topNav={
-          <TopNav
-            label={content.learner.nav.label}
-            heading={<BrandHomeLink href={paths.home} size="sm" />}
-            centerContent={center}
-            endContent={account && <UserMenu {...account} />}
-          />
-        }
-      >
-        <Outlet />
-      </AppShell>
+      <TopBarSlotContext value={slots}>
+        <AppShell
+          topNav={
+            <TopNav
+              label={content.learner.nav.label}
+              heading={heading}
+              centerContent={center}
+              endContent={account && <UserMenu {...account} />}
+            />
+          }
+        >
+          <Outlet />
+        </AppShell>
+      </TopBarSlotContext>
     </TopBarCrumbsContext>
   );
 }

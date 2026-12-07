@@ -15,7 +15,7 @@ export const profile = {
 
   avatar: {
     title: 'Đổi ảnh đại diện',
-    subtitle: 'Ảnh được cắt vuông ở giữa và thu nhỏ trước khi tải lên.',
+    subtitle: '',
     file: 'Chọn ảnh',
     hint: 'JPG, PNG hoặc WebP, tối đa 5 MB, mỗi cạnh từ 128 px.',
     preview: 'Ảnh sau khi lưu',

@@ -93,29 +93,37 @@ export default function LessonPage() {
   // 403 `lesson_locked`: an earlier required lesson is not completed (sequential group).
   const isLocked = hasErrorCode(lessonQuery.error, 'lesson_locked') || current.is_locked;
   const openLesson = nextLesson(course);
+  const lessonCount = course.modules.reduce((sum, module) => sum + module.lessons.length, 0);
 
   return (
     <LearningLayout
       stage={isSurvey || isLocked ? 'document' : 'media'}
+      // A one-lesson course has nothing to navigate: no contents, no toggle.
       toc={
-        <VStack gap={4} padding={4}>
-          <VStack gap={2}>
-            <Link href={courseHref} type="label" weight="bold" color="primary">
-              {course.title}
-            </Link>
-            <ProgressMeter label={copy.course.progressLabel(course.title)} value={course.percent} />
+        lessonCount > 1 ? (
+          <VStack gap={4} padding={4}>
+            <VStack gap={2}>
+              <Link href={courseHref} type="label" weight="bold" color="primary">
+                {course.title}
+              </Link>
+              <ProgressMeter
+                label={copy.course.progressLabel(course.title)}
+                value={course.percent}
+              />
+            </VStack>
+            <CourseOutline
+              course={course}
+              lessonHref={lessonHref}
+              currentLessonId={current.id}
+              density="compact"
+            />
           </VStack>
-          <CourseOutline
-            course={course}
-            lessonHref={lessonHref}
-            currentLessonId={current.id}
-            density="compact"
-          />
-        </VStack>
+        ) : undefined
       }
       header={
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Heading level={3} weight="bold" textWrap="balance">
+        // One line: from 768px it sits in the top bar (a long title ends with "…", full on hover).
+        <HStack gap={3} vAlign="center" className="min-w-0">
+          <Heading level={3} weight="bold" maxLines={1}>
             {current.title}
           </Heading>
           {current.is_optional && <Badge variant="neutral" label={copy.lesson.optionalBadge} />}
@@ -152,22 +160,14 @@ export default function LessonPage() {
           onRetry={() => void lessonQuery.refetch()}
         />
       ) : (
-        <VStack gap={3}>
-          {lessonQuery.data?.kind === 'scorm' && lessonQuery.data.scorm ? (
-            <ProgressMeter
-              label={content.learner.lesson.scormProgressLabel(lessonQuery.data.title)}
-              value={lessonQuery.data.scorm.percent}
-            />
-          ) : null}
-          <PlayerFrame>
-            <LessonContent
-              lesson={lessonQuery.data}
-              isPending={lessonQuery.isPending}
-              hasError={lessonQuery.isError}
-              onRetry={() => void lessonQuery.refetch()}
-            />
-          </PlayerFrame>
-        </VStack>
+        <PlayerFrame>
+          <LessonContent
+            lesson={lessonQuery.data}
+            isPending={lessonQuery.isPending}
+            hasError={lessonQuery.isError}
+            onRetry={() => void lessonQuery.refetch()}
+          />
+        </PlayerFrame>
       )}
     </LearningLayout>
   );
