@@ -1,4 +1,4 @@
-import {BookOpen, LayoutDashboard, LayoutGrid, Library, Route, UsersRound} from 'lucide-react';
+import {BookOpen, LayoutDashboard, LayoutGrid, Library, UsersRound} from 'lucide-react';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import type {NavSectionConfig} from './navTypes';
@@ -44,19 +44,15 @@ export function adminNavGroups(groups: readonly {id: string; name: string}[]): N
   };
 }
 
-/** Course admin and master admin areas (proposed roles `course_admin`, `master_admin`). */
+/**
+ * Course content (proposed roles `course_admin`, `master_admin`). Learning paths belong to a
+ * group: they are a tab of the group's area.
+ */
 export const adminNavCatalog: NavSectionConfig[] = [
   {
     key: 'learning',
     title: copy.sections.learning,
     items: [
-      {
-        key: 'learning-paths',
-        label: copy.learningPaths,
-        to: paths.admin.learningPaths,
-        icon: Route,
-        requires: 'catalog.manage',
-      },
       {
         key: 'courses',
         label: copy.courses,

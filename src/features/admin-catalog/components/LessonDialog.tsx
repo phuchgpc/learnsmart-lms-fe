@@ -90,7 +90,10 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
     setPickError(null);
   }
   const resetForm = useEffectEvent(() =>
-    form.reset({kind: editing?.kind ?? 'video', title: editing?.title ?? ''}),
+    form.reset({
+      kind: editing?.kind ?? 'video',
+      title: editing?.title ?? '',
+    }),
   );
   useEffect(() => {
     if (isOpen) resetForm();
@@ -123,7 +126,10 @@ export function LessonDialog({courseId, target, onClose, onSurveyCreated}: Lesso
       const title = values.title.trim();
 
       if (editing) {
-        await updateLesson.mutateAsync({lessonId: editing.id, patch: {title, ...attached}});
+        await updateLesson.mutateAsync({
+          lessonId: editing.id,
+          patch: {title, ...attached},
+        });
         notify.success(copy.saved);
         onClose();
         return;

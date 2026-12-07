@@ -1,5 +1,6 @@
 import {HttpResponse, http} from 'msw';
 import {GROUP_COVER_RULES, type Group, type GroupCourse} from '@/features/admin-groups/model/types';
+import {GROUP_COVER_PRESETS, groupCoverUrl} from '@/shared/config/groupCovers';
 import {endpoints} from '@/lib/api/endpoints';
 import type {GroupRecord, UserRecord} from '../data/records';
 import {canSeeGroup, commit, db, isGroupAdminOf, isStaffOf, newId, seatsUsed} from '../db';
@@ -27,6 +28,7 @@ function toGroup(group: GroupRecord, user: UserRecord): Group {
     name: group.name,
     description: group.description,
     cover_url: group.cover_url,
+    accent_color: group.accent_color,
     seat_limit: group.seat_limit,
     seats_used: used,
     seats_left: Math.max(group.seat_limit - used, 0),
@@ -54,7 +56,7 @@ function toGroupCourse(groupId: string, courseId: string): GroupCourse | null {
 }
 
 const topicNotFound = () => apiError(404, 'topic_not_found', 'Không tìm thấy topic.');
-const topicExists = () => apiError(409, 'topic_exists', 'Topic này đã có trong nhóm.');
+const topicExists = () => apiError(409, 'topic_exists', 'Topic này đã có trong lớp.');
 
 export const groupHandlers = [
   /* §8.1 Groups ----------------------------------------------------------- */
@@ -83,16 +85,26 @@ export const groupHandlers = [
     withUser<{groupId: string}>(async ({request, params, user}) => {
       const {group, error} = resolveGroup(params.groupId, user, 'admin');
       if (error) return error;
-      const body = await readJson<{name: string; description: string}>(request);
+      const body = await readJson<{
+        name?: string;
+        description?: string;
+        accent_color?: string | null;
+      }>(request);
+      // `#RRGGBB` in any case, or null to go back to the default.
+      const accent = body.accent_color?.toLowerCase() ?? null;
+      if (accent !== null && !/^#[0-9a-f]{6}$/.test(accent)) {
+        return validationError({accent_color: ['Mã màu phải có dạng #RRGGBB.']});
+      }
       if (body.name !== undefined) {
         const name = body.name.trim();
         if (!name) return validationError({name: ['Không được để trống.']});
         if (db.groups.some(other => other.id !== group.id && other.name === name)) {
-          return apiError(409, 'group_name_taken', 'Tên nhóm đã được dùng.');
+          return apiError(409, 'group_name_taken', 'Tên lớp đã được dùng.');
         }
         group.name = name;
       }
       if (body.description !== undefined) group.description = body.description;
+      if (body.accent_color !== undefined) group.accent_color = accent;
       commit();
       return HttpResponse.json(toGroup(group, user));
     }),
@@ -113,7 +125,10 @@ export const groupHandlers = [
       if (image.size > GROUP_COVER_RULES.maxBytes) {
         return validationError({image: ['Ảnh vượt quá 50 MB.']});
       }
-      group.cover_url = URL.createObjectURL(image);
+      // A preset the app sent as a file keeps its static URL, so it survives a page reload
+      // (blob URLs of other uploads do not; a real backend stores both on R2).
+      const preset = GROUP_COVER_PRESETS.find(name => image.name === `${name}.webp`);
+      group.cover_url = preset ? groupCoverUrl(preset) : URL.createObjectURL(image);
       commit();
       return HttpResponse.json(toGroup(group, user));
     }),

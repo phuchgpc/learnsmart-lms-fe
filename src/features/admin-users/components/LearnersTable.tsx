@@ -11,6 +11,7 @@ import {ShieldCheck, UserCheck} from 'lucide-react';
 import {content} from '@/content/vi';
 import {formatDate, formatDateTime} from '@/lib/format/date';
 import {AppIcon} from '@/shared/components';
+import {learnerContact} from '@/shared/utils/learnerContact';
 import {availableActions, LEARNER_ACTIONS, type LearnerAction} from '../config/learnerActions';
 import type {GroupLearner} from '../model/types';
 import {LearnerStatusBadge} from './LearnerStatusBadge';
@@ -25,7 +26,7 @@ export interface LearnersTableProps {
 
 const copy = content.admin.learners;
 
-/** Learners of a group: who, status, activity, per-row actions. */
+/** Learners of a group: who (name, employee code, email), status, activity, per-row actions. */
 export function LearnersTable({learners, onAction, learnerHref, emptyState}: LearnersTableProps) {
   const columns: TableColumn<GroupLearner>[] = [
     {
@@ -58,7 +59,7 @@ export function LearnersTable({learners, onAction, learnerHref, emptyState}: Lea
             )}
           </HStack>
           <Text type="supporting" color="secondary">
-            {learner.email}
+            {learnerContact(learner)}
           </Text>
         </VStack>
       ),

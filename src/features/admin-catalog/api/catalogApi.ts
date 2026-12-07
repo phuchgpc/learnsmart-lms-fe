@@ -1,6 +1,6 @@
 import {endpoints} from '@/lib/api/endpoints';
 import {uploadParts} from '@/lib/api/multipartUpload';
-import {toPageQuery, type Paginated} from '@/lib/api/pagination';
+import {MAX_PAGE_SIZE, toPageQuery, type Paginated} from '@/lib/api/pagination';
 import {apiRequest} from '@/lib/api/request';
 import {
   UPLOAD_RULES,
@@ -11,6 +11,7 @@ import {
   type CatalogModule,
   type CourseInfoInput,
   type CourseStructureInput,
+  type GroupOption,
   type LessonPatch,
   type NewLessonInput,
   type ScormPackage,
@@ -59,19 +60,19 @@ async function multipartUpload<Asset>(
 export const catalogApi = {
   /* Courses ---------------------------------------------------------------- */
 
-  /** Course admins get the courses they administer, master admins every course. */
+  /** Master admins only (403 otherwise): every course. */
   listCourses({search, status, ...page}: CatalogCourseListParams = {}) {
     return apiRequest<Paginated<CatalogCourseSummary>>(endpoints.catalogCourses, {
       query: {search, status, ...toPageQuery(page)},
     });
   },
 
-  /** A new draft; a course admin becomes its admin. */
+  /** A new draft, in no group yet (give it to groups with `setCourseGroups`). */
   createCourse(input: CourseInfoInput) {
     return apiRequest<CatalogCourse>(endpoints.catalogCourses, {method: 'POST', body: input});
   },
 
-  /** 404 `course_not_found` (also for courses the user does not administer). */
+  /** 404 `course_not_found`. */
   getCourse(courseId: string) {
     return apiRequest<CatalogCourse>(endpoints.catalogCourse(courseId));
   },
@@ -80,6 +81,25 @@ export const catalogApi = {
     return apiRequest<CatalogCourse>(endpoints.catalogCourse(courseId), {
       method: 'PATCH',
       body: input,
+    });
+  },
+
+  /** Every group: what a course can be given to (master admins). */
+  listGroups() {
+    return apiRequest<Paginated<GroupOption>>(endpoints.catalogGroups, {
+      query: toPageQuery({pageSize: MAX_PAGE_SIZE}),
+    });
+  },
+
+  /**
+   * Replaces the groups the course is given to (master admins). A group that gets it starts with
+   * no settings for it (free order, every lesson required); one that loses it drops its settings,
+   * topics and learning path places for the course.
+   */
+  setCourseGroups(courseId: string, groupIds: string[]) {
+    return apiRequest<CatalogCourse>(endpoints.catalogCourseGroups(courseId), {
+      method: 'PUT',
+      body: {group_ids: groupIds},
     });
   },
 

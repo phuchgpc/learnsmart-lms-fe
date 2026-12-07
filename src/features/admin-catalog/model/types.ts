@@ -1,8 +1,10 @@
 import type {LessonKind, SurveyQuestion, SurveyQuestionKind} from '@/features/learner/model/types';
 
 /**
- * Catalog management API (proposed: docs/catalog-api-de-xuat.md). Course admins see the
- * courses they administer; master admins see every course.
+ * Catalog management API (proposed: docs/catalog-api-de-xuat.md). Master admins only: they
+ * create and edit courses, their lessons and files, and give courses to groups. A group's course
+ * admin does not touch content — they set how their group takes a course (see admin-groups) and
+ * edit learning paths, within the courses given to their group.
  */
 
 export const COURSE_STATUSES = ['draft', 'published'] as const;
@@ -25,7 +27,7 @@ export type CatalogCourseSummary = {
   lesson_count: number;
   /** Groups the course is assigned to. An assigned course cannot be deleted. */
   group_count: number;
-  /** Course admins ("giáo viên bộ môn"). */
+  /** The course admins of the course. */
   admins: PersonRef[];
   updated_at: string;
 };
@@ -178,8 +180,16 @@ export interface CatalogModule {
 }
 
 export interface CatalogCourse extends CatalogCourseSummary {
+  /** Groups the course is given to. */
+  groups: GroupOption[];
   modules: CatalogModule[];
 }
+
+/** A group a course can be given to. */
+export type GroupOption = {
+  id: string;
+  name: string;
+};
 
 export interface CatalogCourseListParams {
   search?: string;

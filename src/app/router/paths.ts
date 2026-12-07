@@ -13,6 +13,8 @@ export const patterns = {
   course: '/courses/:courseId',
   lesson: '/courses/:courseId/lessons/:lessonId',
   certificates: '/certificates',
+  profile: '/profile',
+  support: '/support',
   changePassword: '/account/password',
   admin: {
     root: '/admin',
@@ -23,12 +25,12 @@ export const patterns = {
     groupCourses: '/admin/groups/:groupId/courses',
     groupCourseReport: '/admin/groups/:groupId/courses/:courseId',
     groupCourseSettings: '/admin/groups/:groupId/courses/:courseId/settings',
+    groupLearningPaths: '/admin/groups/:groupId/learning-paths',
+    groupLearningPath: '/admin/groups/:groupId/learning-paths/:pathId',
     groupCertificates: '/admin/groups/:groupId/certificates',
     groupSurveys: '/admin/groups/:groupId/surveys',
     groupSurvey: '/admin/groups/:groupId/surveys/:surveyId',
     groupLibrary: '/admin/groups/:groupId/library',
-    learningPaths: '/admin/learning-paths',
-    learningPath: '/admin/learning-paths/:pathId',
     courses: '/admin/courses',
     course: '/admin/courses/:courseId',
     courseSurvey: '/admin/courses/:courseId/surveys/:lessonId',
@@ -52,6 +54,8 @@ export const paths = {
   lesson: (courseId: string, lessonId: string, groupId?: string) =>
     `/courses/${enc(courseId)}/lessons/${enc(lessonId)}${groupId ? `?group=${enc(groupId)}` : ''}`,
   certificates: patterns.certificates,
+  profile: patterns.profile,
+  support: patterns.support,
   changePassword: patterns.changePassword,
   admin: {
     root: patterns.admin.root,
@@ -68,13 +72,14 @@ export const paths = {
       `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}`,
     groupCourseSettings: (groupId: string, courseId: string) =>
       `/admin/groups/${enc(groupId)}/courses/${enc(courseId)}/settings`,
+    groupLearningPaths: (groupId: string) => `/admin/groups/${enc(groupId)}/learning-paths`,
+    groupLearningPath: (groupId: string, pathId: string) =>
+      `/admin/groups/${enc(groupId)}/learning-paths/${enc(pathId)}`,
     groupCertificates: (groupId: string) => `/admin/groups/${enc(groupId)}/certificates`,
     groupSurveys: (groupId: string) => `/admin/groups/${enc(groupId)}/surveys`,
     groupSurvey: (groupId: string, surveyId: string) =>
       `/admin/groups/${enc(groupId)}/surveys/${enc(surveyId)}`,
     groupLibrary: (groupId: string) => `/admin/groups/${enc(groupId)}/library`,
-    learningPaths: patterns.admin.learningPaths,
-    learningPath: (pathId: string) => `/admin/learning-paths/${enc(pathId)}`,
     courses: patterns.admin.courses,
     course: (courseId: string) => `/admin/courses/${enc(courseId)}`,
     courseSurvey: (courseId: string, lessonId: string) =>

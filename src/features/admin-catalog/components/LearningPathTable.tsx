@@ -16,7 +16,8 @@ import type {CatalogLearningPath} from '../model/types';
 export interface LearningPathTableProps {
   paths: CatalogLearningPath[];
   pathHref: (pathId: string) => string;
-  onRemove: (path: CatalogLearningPath) => void;
+  /** Without it paths cannot be deleted here. */
+  onRemove?: (path: CatalogLearningPath) => void;
   emptyState: ReactNode;
 }
 
@@ -83,13 +84,17 @@ export function LearningPathTable({paths, pathHref, onRemove, emptyState}: Learn
               icon: <AppIcon icon={PencilLine} />,
               href: pathHref(path.id),
             },
-            {
-              id: 'remove',
-              label: copy.paths.actions.remove,
-              icon: <AppIcon icon={Trash2} />,
-              variant: 'destructive',
-              onClick: () => onRemove(path),
-            },
+            ...(onRemove
+              ? [
+                  {
+                    id: 'remove',
+                    label: copy.paths.actions.remove,
+                    icon: <AppIcon icon={Trash2} />,
+                    variant: 'destructive' as const,
+                    onClick: () => onRemove(path),
+                  },
+                ]
+              : []),
           ]}
         />
       ),

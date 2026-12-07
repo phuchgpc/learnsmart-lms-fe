@@ -1,18 +1,19 @@
 import {useEffect} from 'react';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {useForm} from 'react-hook-form';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import {FormDialog} from '@/shared/components/data';
 import {FormErrorBanner, FormTextField} from '@/shared/components/form';
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {useAddLearner} from '../api/queries';
-import {addLearnerSchema, type AddLearnerValues} from '../model/schemas';
+import {addLearnerSchema, toEmployeeCode, type AddLearnerValues} from '../model/schemas';
 
-const FIELDS = ['email', 'fullName'] as const;
-const FIELD_MAP = {fullName: 'full_name'} as const;
-const CODE_FIELDS = {already_member: 'email'} as const;
-const DEFAULTS: AddLearnerValues = {email: '', fullName: ''};
+const FIELDS = ['email', 'fullName', 'employeeCode'] as const;
+const FIELD_MAP = {fullName: 'full_name', employeeCode: 'employee_code'} as const;
+const CODE_FIELDS = {already_member: 'email', employee_code_taken: 'employeeCode'} as const;
+const DEFAULTS: AddLearnerValues = {email: '', fullName: '', employeeCode: ''};
 
 export interface AddLearnerDialogProps {
   groupId: string;
@@ -37,10 +38,11 @@ export function AddLearnerDialog({groupId, isOpen, onOpenChange}: AddLearnerDial
 
   const {submit, formError, isSubmitting} = useFormSubmit(
     form,
-    async ({email, fullName}) => {
+    async ({email, fullName, employeeCode}) => {
       const learner = await addLearner.mutateAsync({
         email: email.trim(),
         full_name: fullName.trim(),
+        ...(features.employeeCode ? {employee_code: toEmployeeCode(employeeCode)} : {}),
       });
       notify.success(copy.success(learner.email));
       onOpenChange(false);
@@ -78,6 +80,17 @@ export function AddLearnerDialog({groupId, isOpen, onOpenChange}: AddLearnerDial
         autoComplete="off"
         autoCapitalize="words"
       />
+      {features.employeeCode && (
+        <FormTextField
+          control={form.control}
+          name="employeeCode"
+          label={copy.employeeCode}
+          description={copy.employeeCodeHint}
+          autoComplete="off"
+          autoCapitalize="characters"
+          hasSpellCheck={false}
+        />
+      )}
     </FormDialog>
   );
 }

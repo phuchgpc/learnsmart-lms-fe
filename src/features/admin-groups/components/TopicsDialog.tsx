@@ -1,6 +1,5 @@
 import {useState, type FormEvent} from 'react';
 import {Button} from '@astryxdesign/core/Button';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {Divider} from '@astryxdesign/core/Divider';
 import {HStack} from '@astryxdesign/core/HStack';
 import {StackItem} from '@astryxdesign/core/Stack';
@@ -10,6 +9,7 @@ import {VStack} from '@astryxdesign/core/VStack';
 import {Plus} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon} from '@/shared/components';
+import {DialogFrame} from '@/shared/components/data';
 import {useResetOnOpen} from '@/shared/hooks/useResetOnOpen';
 import {getErrorMessage} from '@/shared/utils/errorMessage';
 import {useCreateTopic, useDeleteTopic, useRenameTopic} from '../api/queries';
@@ -54,9 +54,14 @@ export function TopicsDialog({groupId, topics, isOpen, onOpenChange}: TopicsDial
   };
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} padding={0}>
-      <DialogHeader title={copy.title} subtitle={copy.subtitle} onOpenChange={onOpenChange} />
-      <VStack gap={4} padding={5}>
+    <DialogFrame
+      isOpen={isOpen}
+      onOpenChange={onOpenChange}
+      title={copy.title}
+      subtitle={copy.subtitle}
+      width={520}
+    >
+      <VStack gap={4}>
         <form noValidate onSubmit={add}>
           <HStack gap={2} vAlign="start">
             <StackItem size="fill">
@@ -95,6 +100,6 @@ export function TopicsDialog({groupId, topics, isOpen, onOpenChange}: TopicsDial
           </VStack>
         )}
       </VStack>
-    </Dialog>
+    </DialogFrame>
   );
 }

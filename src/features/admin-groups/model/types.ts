@@ -4,6 +4,8 @@ export type Group = {
   name: string;
   description: string;
   cover_url: string | null;
+  /** The group's accent color, `#rrggbb`; null = the LearnSmart default (proposed field). */
+  accent_color: string | null;
   seat_limit: number;
   seats_used: number;
   seats_left: number;
@@ -17,6 +19,8 @@ export type Group = {
 export interface GroupUpdate {
   name?: string;
   description?: string;
+  /** `#rrggbb`, or null to go back to the default. */
+  accent_color?: string | null;
 }
 
 export type Topic = {

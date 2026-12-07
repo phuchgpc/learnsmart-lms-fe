@@ -27,7 +27,7 @@ export function PlayerFrame({children, ref}: PlayerFrameProps) {
       ref={ref}
       role="region"
       aria-label={content.learner.lesson.playerLabel}
-      className="media-stage aspect-video w-full overflow-hidden rounded-xl bg-black text-white md:media-fit"
+      className="media-stage aspect-video w-full overflow-hidden bg-black text-white md:media-fit"
     >
       <Center className="media-fit">{children}</Center>
     </Center>
@@ -46,7 +46,7 @@ export interface PlayerMessageProps {
 export function PlayerMessage({icon, title, description, onRetry}: PlayerMessageProps) {
   return (
     <VStack gap={3} hAlign="center" padding={6} maxWidth={480} role="status">
-      {icon && <AppIcon icon={icon} size="lg" className="text-ls-orange" />}
+      {icon && <AppIcon icon={icon} size="lg" className="text-brand-bright" />}
       <Text type="large" weight="semibold" color="inherit" justify="center">
         {title}
       </Text>

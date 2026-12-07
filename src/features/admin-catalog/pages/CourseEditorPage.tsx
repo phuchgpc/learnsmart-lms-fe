@@ -4,11 +4,12 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {EyeOff, FolderPlus, PencilLine, Send, Trash2} from 'lucide-react';
+import {EyeOff, FolderPlus, PencilLine, Send, Trash2, UsersRound} from 'lucide-react';
 import {useNavigate, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
+import {usePermissions} from '@/features/auth';
 import {hasErrorCode} from '@/lib/api/errors';
 import {formatDate} from '@/lib/format/date';
 import {
@@ -22,7 +23,9 @@ import {
   SectionHeader,
   StateMessage,
 } from '@/shared/components';
+import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useCatalogCourse} from '../api/queries';
+import {CourseGroupsDialog} from '../components/CourseGroupsDialog';
 import {CourseStatusBadge} from '../components/CourseStatusBadge';
 import {ModuleSection} from '../components/ModuleSection';
 import {useCourseActions} from '../hooks/useCourseActions';
@@ -36,6 +39,8 @@ export default function CourseEditorPage() {
   const navigate = useNavigate();
   const query = useCatalogCourse(courseId);
   const course = query.data;
+  const {can} = usePermissions();
+  const groupsDialog = useDisclosure();
   usePageTitle(course?.title);
   const actions = useCourseActions(course, {
     onRemoved: () => void navigate(paths.admin.courses),
@@ -90,9 +95,17 @@ export default function CourseEditorPage() {
         </VStack>
       }
       title={course.title}
-      description={course.description}
       actions={
         <HStack gap={2} vAlign="center">
+          {/* Giving courses to groups is the master admin's (mock only). */}
+          {can('assignments.manage') && (
+            <Button
+              variant="secondary"
+              label={copy.courseGroups.open}
+              icon={<AppIcon icon={UsersRound} />}
+              onClick={groupsDialog.open}
+            />
+          )}
           {isPublished ? (
             <Button
               variant="secondary"
@@ -191,6 +204,11 @@ export default function CourseEditorPage() {
 
       {actions.dialogs}
       {outline.dialogs}
+      <CourseGroupsDialog
+        course={course}
+        isOpen={groupsDialog.isOpen}
+        onOpenChange={groupsDialog.setIsOpen}
+      />
     </Page>
   );
 }

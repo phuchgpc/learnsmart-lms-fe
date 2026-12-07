@@ -1,22 +1,39 @@
+/** Unit of a learning path's progress: "2/6 khoá hoàn thành". */
+const COURSES_DONE = 'khoá học hoàn thành';
+
 export const learner = {
   nav: {
     label: 'Điều hướng học viên',
-    dashboard: 'Lộ trình học',
-    certificates: 'Chứng chỉ',
+    dashboard: 'Khoá học của tôi',
+    profile: 'Hồ sơ',
+    support: 'Hỗ trợ',
   },
   dashboard: {
     pageTitle: 'Lộ trình học của tôi',
     greeting: (name: string) => `Xin chào, ${name}`,
-    allGroups: 'Tất cả',
-    groupFilterLabel: 'Chọn nhóm',
+    allGroups: 'Tất cả lớp học',
+    groupFilterLabel: 'Chọn lớp học',
+    /** Hero facts: the number is bold, its unit regular (see HeroStats). */
     stats: {
-      courses: (count: number) => `${count} khoá học`,
-      completed: (count: number) => `${count} đã hoàn thành`,
-      progress: (percent: number) => `Tiến độ chung ${percent}%`,
+      /** "2/6 khoá học đã hoàn thành": courses finished out of those assigned. */
+      completedOf: (done: number, total: number) => ({
+        value: `${done}/${total}`,
+        label: 'khoá học đã hoàn thành',
+      }),
     },
     resume: {
       eyebrow: 'Tiếp tục học',
       startEyebrow: 'Bắt đầu học',
+      /** Small label over the course's own progress on the poster card. */
+      progressLabel: 'Tiến độ khoá học',
+      /** Under that percentage. */
+      progressUnit: {started: 'hoàn thành', notStarted: 'chưa bắt đầu'},
+    },
+    /** The overall-progress card beside the poster card. */
+    overview: {
+      title: 'Tiến độ học tập',
+      hint: 'Học đều mỗi ngày giúp bạn hoàn thành lộ trình dễ hơn!',
+      overall: 'tiến độ chung',
     },
     otherCourses: 'Khoá học khác',
     empty: {
@@ -26,9 +43,12 @@ export const learner = {
   },
   path: {
     pageTitle: 'Lộ trình',
-    open: 'Xem lộ trình',
-    progress: (done: number, total: number) => `${done}/${total} khoá hoàn thành`,
-    step: (index: number) => `Bước ${index}`,
+    /** The line above a learning path's title, naming the kind of page. */
+    overline: 'Learning Path',
+    open: 'Xem tất cả',
+    progress: (done: number, total: number) => `${done}/${total} ${COURSES_DONE}`,
+    stat: (done: number, total: number) => ({value: `${done}/${total}`, label: COURSES_DONE}),
+    progressShort: (done: number, total: number) => `${done}/${total}`,
     notFound: {
       title: 'Không tìm thấy lộ trình',
       description: 'Lộ trình không tồn tại hoặc chưa được giao cho bạn.',
@@ -37,6 +57,17 @@ export const learner = {
   course: {
     pageTitle: 'Khoá học',
     progressLabel: (title: string) => `Tiến độ khoá học ${title}`,
+    /** Screen-reader prefix of the ring badge on course cards ("Tiến độ 45%"). */
+    progressShort: 'Tiến độ',
+    /** Screen-reader prefix of the duration badge ("Thời gian ước tính 45 phút"). */
+    estimatedLabel: 'Thời gian ước tính',
+    /** 45 → "45 phút", 90 → "1 giờ 30 phút", 120 → "2 giờ". */
+    estimatedTime: (minutes: number) => {
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      if (hours === 0) return `${rest} phút`;
+      return rest === 0 ? `${hours} giờ` : `${hours} giờ ${rest} phút`;
+    },
     modules: (count: number) => `${count} chương`,
     lessons: (count: number) => `${count} bài học`,
     kindCount: (count: number, kind: string) => `${count} ${kind.toLowerCase()}`,
@@ -68,6 +99,8 @@ export const learner = {
     groupSelectorHint: 'Bạn thuộc nhiều nhóm; quy tắc học của mỗi nhóm có thể khác nhau.',
     certificatePending: 'Đang tạo chứng chỉ…',
     certificateFailed: 'Chứng chỉ chưa tạo được',
+    /** Badge on a course taken in order. */
+    sequential: 'Học theo thứ tự',
     notFound: {
       title: 'Không tìm thấy khoá học',
       description: 'Khoá học không tồn tại hoặc chưa được giao cho bạn.',
@@ -99,6 +132,22 @@ export const learner = {
         description: 'Kiểm tra kết nối mạng rồi thử lại.',
       },
       videoLabel: (title: string) => `Video: ${title}`,
+      controls: {
+        label: 'Điều khiển video',
+        surface: 'Phát hoặc tạm dừng video',
+        play: 'Phát',
+        pause: 'Tạm dừng',
+        replay: 'Phát lại',
+        back: 'Tua lại 10 giây',
+        forward: 'Tua tới 10 giây',
+        seek: 'Thanh tiến trình video',
+        time: (current: string, total: string) => `${current} / ${total}`,
+        mute: 'Tắt tiếng',
+        unmute: 'Bật tiếng',
+        volume: 'Âm lượng',
+        fullscreen: 'Xem toàn màn hình',
+        exitFullscreen: 'Thoát toàn màn hình',
+      },
       videoProcessing: {
         title: 'Video đang được xử lý',
         description: 'Video sẽ xem được sau ít phút. Hãy quay lại sau.',
@@ -153,8 +202,6 @@ export const learner = {
     },
   },
   certificates: {
-    pageTitle: 'Chứng chỉ của tôi',
-    description: 'Chứng chỉ được cấp khi bạn hoàn thành toàn bộ bài học của khoá.',
     listLabel: 'Danh sách chứng chỉ',
     issuedOn: (date: string) => `Cấp ngày ${date}`,
     completedOn: (date: string) => `Hoàn thành ngày ${date}`,
@@ -170,8 +217,7 @@ export const learner = {
     openCourse: 'Xem khoá học',
     filename: (title: string) => `Chứng chỉ - ${title}.pdf`,
     empty: {
-      title: 'Chưa có chứng chỉ',
-      description: 'Hoàn thành một khoá học để nhận chứng chỉ đầu tiên.',
+      title: 'Hoàn thành khoá học để nhận chứng chỉ',
     },
   },
 } as const;

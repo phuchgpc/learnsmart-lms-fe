@@ -221,13 +221,25 @@ export const learnsmartTheme = {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)",
     "--ls-color-orange": "#f58220",
     "--ls-color-orange-strong": "#ac5b16",
-    "--ls-color-orange-subtle": "#fef0e4"
+    "--ls-color-orange-subtle": "#fef0e4",
+    "--ls-color-brand": "var(--ls-color-orange)",
+    "--ls-color-brand-strong": "var(--ls-color-orange-strong)",
+    "--ls-color-brand-subtle": "var(--ls-color-orange-subtle)",
+    "--ls-color-brand-bright": "var(--ls-color-orange)",
+    "--ls-color-on-brand": "#ffffff",
+    "--ls-color-brand-ink": "#000000"
   },
   __localTokenOwners: {
     "--astryx-theme-neutral-color-status-fill-accent": "neutral",
     "--ls-color-orange": "learnsmart",
     "--ls-color-orange-strong": "learnsmart",
-    "--ls-color-orange-subtle": "learnsmart"
+    "--ls-color-orange-subtle": "learnsmart",
+    "--ls-color-brand": "learnsmart",
+    "--ls-color-brand-strong": "learnsmart",
+    "--ls-color-brand-subtle": "learnsmart",
+    "--ls-color-brand-bright": "learnsmart",
+    "--ls-color-on-brand": "learnsmart",
+    "--ls-color-brand-ink": "learnsmart"
   },
   __localTokenLineage: ["neutral","learnsmart"],
   components: {
@@ -350,6 +362,13 @@ export const learnsmartTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:primary": {
+        "transition": "background-color 300ms ease-in-out, color 300ms ease-in-out, background-image 300ms ease-in-out, opacity 150ms ease-in-out, transform 150ms ease-in-out",
+        ":hover": {
+          "backgroundColor": "var(--ls-color-brand)",
+          "color": "var(--ls-color-on-brand)"
+        }
       }
     },
     "badge": {
@@ -397,9 +416,21 @@ export const learnsmartTheme = {
         "backgroundColor": "var(--color-background-gray)",
         "color": "var(--color-text-gray)"
       },
+      "base": {
+        "paddingBlock": "3px",
+        "height": "calc(var(--spacing-5) + 6px)"
+      },
       "variant:brand": {
-        "backgroundColor": "var(--ls-color-orange-subtle)",
-        "color": "var(--ls-color-orange-strong)"
+        "backgroundColor": "var(--ls-color-brand)",
+        "color": "var(--ls-color-on-brand)"
+      },
+      "variant:brand-soft": {
+        "backgroundColor": "var(--ls-color-brand-subtle)",
+        "color": "var(--color-on-light)"
+      },
+      "variant:neutral-soft": {
+        "backgroundColor": "color-mix(in srgb, var(--color-background-gray) 70%, var(--color-background-surface))",
+        "color": "var(--color-text-gray)"
       }
     },
     "segmented-control": {
@@ -442,7 +473,7 @@ export const learnsmartTheme = {
         "backgroundColor": "light-dark(var(--color-text-secondary), #b9b9b9)"
       },
       "variant:accent": {
-        "backgroundColor": "var(--ls-color-orange)"
+        "backgroundColor": "var(--ls-color-brand)"
       }
     },
     "card": {
@@ -482,14 +513,23 @@ export const learnsmartTheme = {
         "padding": "var(--spacing-3)"
       }
     },
+    "empty-state-title": {
+      "base": {
+        "fontWeight": "var(--font-weight-normal)"
+      }
+    },
     "tab-indicator": {
       "selected": {
-        "backgroundColor": "var(--ls-color-orange)"
+        "backgroundColor": "var(--ls-color-brand)"
       }
     },
     "side-nav-item": {
+      "base": {
+        "borderTopLeftRadius": "0",
+        "borderBottomLeftRadius": "0"
+      },
       "selected": {
-        "boxShadow": "inset 3px 0 0 var(--ls-color-orange)"
+        "boxShadow": "inset 3px 0 0 var(--ls-color-brand)"
       }
     }
   },

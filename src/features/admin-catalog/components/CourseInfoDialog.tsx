@@ -56,7 +56,10 @@ export function CourseInfoDialog({course, isOpen, onOpenChange, onCreated}: Cour
   const {submit, formError, isSubmitting} = useFormSubmit(
     form,
     async values => {
-      const input = {title: values.title.trim(), description: values.description.trim()};
+      const input = {
+        title: values.title.trim(),
+        description: values.description.trim(),
+      };
       if (!course) {
         const created = await createCourse.mutateAsync(input);
         notify.success(copy.created);

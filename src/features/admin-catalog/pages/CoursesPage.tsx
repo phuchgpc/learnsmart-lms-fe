@@ -42,7 +42,6 @@ export default function CoursesPage() {
   return (
     <Page
       title={copy.courses.pageTitle}
-      description={copy.courses.description}
       actions={
         <Button
           variant="primary"

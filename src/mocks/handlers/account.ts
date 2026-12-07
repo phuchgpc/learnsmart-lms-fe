@@ -1,14 +1,21 @@
 import {HttpResponse, http} from 'msw';
 import type {MeDto} from '@/features/auth/model/types';
+import {
+  AVATAR_RULES,
+  inspectAvatar,
+  type AvatarProblem,
+} from '@/features/profile/model/avatarImage';
+import type {SupportContact} from '@/features/support/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {UserRecord} from '../data/records';
-import {commit, db, findUserByEmail, isStaffOf, rolesOf} from '../db';
+import {commit, db, findGroup, findUser, findUserByEmail, isStaffOf, rolesOf} from '../db';
 import {checkLink, consumeLink, issueLink} from '../lib/emailLinks';
 import {
   apiError,
   apiPath,
   EMAIL_PATTERN,
   noContent,
+  paginate,
   readJson,
   throttled,
   validationError,
@@ -24,6 +31,7 @@ function toMe(user: UserRecord): MeDto {
     id: user.id,
     email: user.email,
     full_name: user.full_name,
+    employee_code: user.employee_code ?? null,
     avatar_url: user.avatar_url,
     roles: rolesOf(user),
     admin_groups: db.groups
@@ -35,6 +43,41 @@ function toMe(user: UserRecord): MeDto {
     is_staff: user.is_staff,
     created_at: user.created_at,
   };
+}
+
+const AVATAR_ERRORS: Record<AvatarProblem, string> = {
+  type: 'Chỉ nhận ảnh JPEG, PNG hoặc WebP.',
+  size: 'Ảnh vượt quá 1 MB.',
+  unreadable: 'Không đọc được ảnh.',
+  tooSmall: `Ảnh quá nhỏ: mỗi cạnh cần từ ${AVATAR_RULES.minSide} px.`,
+  tooLarge: 'Ảnh quá lớn.',
+};
+
+/** The mock has no object storage: an avatar is kept as a data URL (it survives a reload). */
+function toDataUrl(bytes: Uint8Array, type: string): string {
+  let binary = '';
+  for (let at = 0; at < bytes.length; at += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  }
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+/** Admins of the groups the user is an active member of, except groups they run themselves. */
+function contactsOf(userId: string): SupportContact[] {
+  return db.memberships
+    .filter(member => member.user_id === userId && !member.blocked)
+    .flatMap(member => {
+      const group = findGroup(member.group_id);
+      if (!group || group.admin_id === userId) return [];
+      const admin = group.admin_id ? findUser(group.admin_id) : undefined;
+      return [
+        {
+          group: {id: group.id, name: group.name},
+          admin: admin ? {full_name: admin.full_name, email: admin.email} : null,
+        },
+      ];
+    })
+    .sort((a, b) => a.group.name.localeCompare(b.group.name, 'vi'));
 }
 
 interface LinkBody {
@@ -86,6 +129,30 @@ export const accountHandlers = [
       commit();
       return HttpResponse.json(toMe(user));
     }),
+  ),
+
+  // Proposed: upload the user's own avatar. The bytes decide what the file is (never its name
+  // or declared type); the real backend also re-encodes it (Pillow) before storing it.
+  http.post(
+    apiPath(endpoints.meAvatar),
+    withUser(async ({request, user}) => {
+      const wait = hit('upload', user.id);
+      if (wait) return throttled(wait);
+      const image = (await request.formData()).get('image');
+      if (!(image instanceof File)) return validationError({image: ['Chưa chọn ảnh.']});
+      const bytes = new Uint8Array(await image.arrayBuffer());
+      const checked = inspectAvatar(bytes, bytes.length, {maxBytes: AVATAR_RULES.uploadMaxBytes});
+      if ('problem' in checked) return validationError({image: [AVATAR_ERRORS[checked.problem]]});
+      user.avatar_url = toDataUrl(bytes, checked.info.type);
+      commit();
+      return HttpResponse.json(toMe(user));
+    }),
+  ),
+
+  // Proposed: who to ask for help (support page).
+  http.get(
+    apiPath(endpoints.meContacts),
+    withUser(({request, user}) => paginate(request, contactsOf(user.id))),
   ),
 
   /* §4 Change password ------------------------------------------------------- */

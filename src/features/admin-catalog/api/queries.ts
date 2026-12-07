@@ -5,6 +5,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+import {groupsApi} from '@/features/admin-groups';
+import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
 import {hasPendingWork} from '../model/readiness';
 import {hasPendingResources} from '../model/resources';
 import type {
@@ -17,6 +19,7 @@ import type {
   LearningPathListParams,
   LessonPatch,
   NewLessonInput,
+  PathCourse,
   ResourceListParams,
   UploadKind,
 } from '../model/types';
@@ -28,8 +31,11 @@ import {resourcesApi} from './resourcesApi';
 export const catalogKeys = {
   all: ['catalog'] as const,
   courses: (params: CatalogCourseListParams) => [...catalogKeys.all, 'courses', params] as const,
+  groups: () => [...catalogKeys.all, 'groups'] as const,
+  pathOptions: (scope: string) => [...catalogKeys.all, 'path-options', scope] as const,
   course: (courseId: string) => [...catalogKeys.all, 'course', courseId] as const,
-  paths: (params: LearningPathListParams) => [...catalogKeys.all, 'paths', params] as const,
+  paths: (groupId: string, params: LearningPathListParams) =>
+    [...catalogKeys.all, 'paths', groupId, params] as const,
   path: (pathId: string) => [...catalogKeys.all, 'path', pathId] as const,
   resources: (params: ResourceListParams) => [...catalogKeys.all, 'resources', params] as const,
   videoPreview: (videoId: string) => ['video-preview', videoId] as const,
@@ -94,6 +100,16 @@ export function useCreateCourse() {
 export const useUpdateCourse = (courseId: string) =>
   useCourseMutation(courseId, (input: Partial<CourseInfoInput>) =>
     catalogApi.updateCourse(courseId, input),
+  );
+
+/** Every group, to give a course to (master admins). */
+export function useCatalogGroups() {
+  return useQuery({queryKey: catalogKeys.groups(), queryFn: () => catalogApi.listGroups()});
+}
+
+export const useSetCourseGroups = (courseId: string) =>
+  useCourseMutation(courseId, (groupIds: string[]) =>
+    catalogApi.setCourseGroups(courseId, groupIds),
   );
 
 export const useUploadCourseThumbnail = (courseId: string) =>
@@ -225,20 +241,39 @@ export function useVideoPreview(videoId: string | null) {
   });
 }
 
-/* Learning paths ------------------------------------------------------------ */
+/** A course that can go into a learning path. */
+export type PathCourseOption = PathCourse;
 
-export function useLearningPaths(params: LearningPathListParams) {
+/** Courses that can go into one of the group's learning paths: the ones given to the group. */
+export function usePathCourseOptions(groupId: string) {
   return useQuery({
-    queryKey: catalogKeys.paths(params),
-    queryFn: () => learningPathsApi.list(params),
+    queryKey: catalogKeys.pathOptions(groupId),
+    queryFn: async (): Promise<PathCourseOption[]> => {
+      const page = await groupsApi.listGroupCourses(groupId, {pageSize: MAX_PAGE_SIZE});
+      return page.results.map(({id, title, thumbnail_url, published_at}) => ({
+        id,
+        title,
+        thumbnail_url,
+        status: published_at ? 'published' : 'draft',
+      }));
+    },
+  });
+}
+
+/* Learning paths (one group's) ---------------------------------------------- */
+
+export function useLearningPaths(groupId: string, params: LearningPathListParams) {
+  return useQuery({
+    queryKey: catalogKeys.paths(groupId, params),
+    queryFn: () => learningPathsApi.list(groupId, params),
     placeholderData: keepPreviousData,
   });
 }
 
-export function useLearningPath(pathId: string) {
+export function useLearningPath(groupId: string, pathId: string) {
   return useQuery({
     queryKey: catalogKeys.path(pathId),
-    queryFn: () => learningPathsApi.get(pathId),
+    queryFn: () => learningPathsApi.get(groupId, pathId),
   });
 }
 
@@ -256,10 +291,10 @@ function usePathMutation<Variables>(
   });
 }
 
-export function useCreateLearningPath() {
+export function useCreateLearningPath(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: LearningPathInfoInput) => learningPathsApi.create(input),
+    mutationFn: (input: LearningPathInfoInput) => learningPathsApi.create(groupId, input),
     onSuccess: path => {
       queryClient.setQueryData(catalogKeys.path(path.id), path);
       return refreshCatalog(queryClient);
@@ -267,21 +302,21 @@ export function useCreateLearningPath() {
   });
 }
 
-export const useUpdateLearningPath = (pathId: string) =>
+export const useUpdateLearningPath = (groupId: string, pathId: string) =>
   usePathMutation(pathId, (input: Partial<LearningPathInfoInput>) =>
-    learningPathsApi.update(pathId, input),
+    learningPathsApi.update(groupId, pathId, input),
   );
 
-export const useUploadPathCover = (pathId: string) =>
-  usePathMutation(pathId, (image: File) => learningPathsApi.uploadCover(pathId, image));
+export const useUploadPathCover = (groupId: string, pathId: string) =>
+  usePathMutation(pathId, (image: File) => learningPathsApi.uploadCover(groupId, pathId, image));
 
-export const useDeletePathCover = (pathId: string) =>
-  usePathMutation(pathId, () => learningPathsApi.deleteCover(pathId));
+export const useDeletePathCover = (groupId: string, pathId: string) =>
+  usePathMutation(pathId, () => learningPathsApi.deleteCover(groupId, pathId));
 
-export function useDeleteLearningPath() {
+export function useDeleteLearningPath(groupId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (pathId: string) => learningPathsApi.remove(pathId),
+    mutationFn: (pathId: string) => learningPathsApi.remove(groupId, pathId),
     onSuccess: (_, pathId) => {
       queryClient.removeQueries({queryKey: catalogKeys.path(pathId)});
       return refreshCatalog(queryClient);
@@ -290,12 +325,13 @@ export function useDeleteLearningPath() {
 }
 
 /** The path's courses in their new order, shown at once and rolled back on error. */
-export function useSetPathCourses(pathId: string) {
+export function useSetPathCourses(groupId: string, pathId: string) {
   const queryClient = useQueryClient();
   const key = catalogKeys.path(pathId);
   return useMutation({
     mutationFn: (courses: CatalogLearningPath['courses']) =>
       learningPathsApi.setCourses(
+        groupId,
         pathId,
         courses.map(course => course.id),
       ),

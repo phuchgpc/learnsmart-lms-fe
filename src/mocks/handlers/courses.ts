@@ -2,7 +2,7 @@ import {HttpResponse, http} from 'msw';
 import type {CourseDetail, CourseSummary, LessonSummary} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {CourseRecord, UserRecord} from '../data/records';
-import {db} from '../db';
+import {activeGroupIds, db} from '../db';
 import {apiError, apiPath, matches, paginate, permissionDenied, queryParams} from '../lib/http';
 import {
   certificateOf,
@@ -24,6 +24,7 @@ function toSummary(user: UserRecord, course: CourseRecord): CourseSummary {
     title: course.title,
     description: course.description,
     thumbnail_url: course.thumbnail_url,
+    estimated_minutes: course.estimated_minutes,
     ...courseProgressOf(user.id, course),
   };
 }
@@ -90,7 +91,10 @@ export const courseHandlers = [
     withUser(({request, user}) => {
       if (!isLearner(user)) return permissionDenied();
       const visible = new Map(visibleCourses(user).map(course => [course.id, course]));
+      // The paths of the learner's groups (each group owns its paths).
+      const groupIds = new Set(activeGroupIds(user.id));
       const paths = db.learningPaths
+        .filter(path => groupIds.has(path.group_id))
         .map(path => ({
           id: path.id,
           title: path.title,

@@ -26,7 +26,10 @@
 
 /*
  * Brand colors. Values live in the theme (src/themes/learnsmart/learnsmartTheme.ts → localTokens);
- * these only expose them as utilities: bg-ls-orange, text-ls-orange-strong, bg-ls-orange-subtle…
+ * these only expose them as utilities.
+ * - ls-orange*: LearnSmart's own orange, always (certificates).
+ * - brand*: the accent the UI wears — orange, or the group's color (src/features/accent):
+ *   bg-brand, text-brand-strong, bg-brand-subtle, text-brand-bright, text-on-brand, text-brand-ink.
  */
 @theme inline {
   --color-black: #000;
@@ -34,6 +37,12 @@
   --color-ls-orange: var(--ls-color-orange);
   --color-ls-orange-strong: var(--ls-color-orange-strong);
   --color-ls-orange-subtle: var(--ls-color-orange-subtle);
+  --color-brand: var(--ls-color-brand);
+  --color-brand-strong: var(--ls-color-brand-strong);
+  --color-brand-subtle: var(--ls-color-brand-subtle);
+  --color-brand-bright: var(--ls-color-brand-bright);
+  --color-on-brand: var(--ls-color-on-brand);
+  --color-brand-ink: var(--ls-color-brand-ink);
 }
 
 @import 'tailwindcss/utilities.css' layer(utilities);
@@ -54,6 +63,17 @@
 /*
  * Accessibility baseline. In the `components` layer so it wins over Astryx's own layers.
  */
+/*
+ * The theme gives primary buttons a 300ms colour fade; people who ask for less motion get none.
+ */
+@layer components {
+  @media (prefers-reduced-motion: reduce) {
+    .astryx-button {
+      transition-duration: 0s;
+    }
+  }
+}
+
 @layer components {
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),

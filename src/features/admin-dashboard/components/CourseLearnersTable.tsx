@@ -9,6 +9,7 @@ import {Download} from 'lucide-react';
 import {content} from '@/content/vi';
 import {formatDateTime} from '@/lib/format/date';
 import {AppIcon, ProgressMeter, StatusBadge} from '@/shared/components';
+import {learnerContact} from '@/shared/utils/learnerContact';
 import type {CourseLearner} from '../model/types';
 
 export interface CourseLearnersTableProps {
@@ -50,7 +51,7 @@ export function CourseLearnersTable({
             <Text weight="medium">{row.learner.full_name}</Text>
           )}
           <Text type="supporting" color="secondary">
-            {row.learner.email}
+            {learnerContact(row.learner)}
           </Text>
         </VStack>
       ),

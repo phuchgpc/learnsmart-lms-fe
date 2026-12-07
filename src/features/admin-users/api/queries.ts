@@ -1,6 +1,6 @@
 import {keepPreviousData, useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {groupKeys} from '@/features/admin-groups';
-import type {LearnerListParams, NewLearner} from '../model/types';
+import type {LearnerListParams, LearnerUpdate, NewLearner} from '../model/types';
 import {learnersApi} from './learnersApi';
 
 export const groupLearnerKeys = {
@@ -46,11 +46,11 @@ export function useAddLearner(groupId: string) {
   });
 }
 
-export function useRenameLearner(groupId: string) {
+export function useUpdateLearner(groupId: string) {
   const invalidate = useInvalidateGroupLearners(groupId);
   return useMutation({
-    mutationFn: ({userId, fullName}: {userId: string; fullName: string}) =>
-      learnersApi.rename(groupId, userId, fullName),
+    mutationFn: ({userId, changes}: {userId: string; changes: LearnerUpdate}) =>
+      learnersApi.update(groupId, userId, changes),
     onSuccess: invalidate,
   });
 }

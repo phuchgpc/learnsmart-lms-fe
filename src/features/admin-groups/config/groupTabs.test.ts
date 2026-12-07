@@ -7,6 +7,7 @@ const base: CurrentUser = {
   id: 'u',
   email: 'u@example.com',
   fullName: 'U',
+  employeeCode: null,
   avatarUrl: null,
   roles: ['learner'],
   adminGroups: [],
@@ -21,9 +22,9 @@ const keys = (user: CurrentUser, rights: {isAdmin: boolean; isStaff: boolean}) =
 };
 
 describe('group tabs by role in the group', () => {
-  it('shows course staff the courses tab only', () => {
+  it('shows course staff the courses and learning paths tabs only', () => {
     const staff = {...base, staffGroups: [{id: 'g', name: 'G'}]};
-    expect(keys(staff, {isAdmin: false, isStaff: true})).toEqual(['courses']);
+    expect(keys(staff, {isAdmin: false, isStaff: true})).toEqual(['courses', 'learning-paths']);
   });
 
   it('shows the group admin every tab, certificates included', () => {
@@ -32,18 +33,19 @@ describe('group tabs by role in the group', () => {
       'overview',
       'learners',
       'courses',
+      'learning-paths',
       'certificates',
       'surveys',
       'library',
     ]);
   });
 
-  it('keeps a group admin who is only staff in another group to that group’s courses', () => {
+  it('keeps a group admin who is only staff in another group to that group’s course tabs', () => {
     const both = {
       ...base,
       roles: ['group_admin', 'learner'] as CurrentUser['roles'],
       staffGroups: [{id: 'g2', name: 'G2'}],
     };
-    expect(keys(both, {isAdmin: false, isStaff: true})).toEqual(['courses']);
+    expect(keys(both, {isAdmin: false, isStaff: true})).toEqual(['courses', 'learning-paths']);
   });
 });

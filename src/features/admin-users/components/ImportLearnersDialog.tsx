@@ -6,6 +6,7 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Download} from 'lucide-react';
+import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import {isApiError} from '@/lib/api/errors';
 import {saveBlob} from '@/lib/browser/download';
@@ -138,6 +139,11 @@ export function ImportLearnersDialog({groupId, isOpen, onOpenChange}: ImportLear
             }}
             status={fileError ? {type: 'error', message: fileError} : undefined}
           />
+          {features.employeeCode && (
+            <Text type="supporting" color="secondary">
+              {copy.employeeCodeNote}
+            </Text>
+          )}
           <HStack gap={2} vAlign="center" wrap="wrap">
             <Text type="supporting" color="secondary">
               {copy.template}

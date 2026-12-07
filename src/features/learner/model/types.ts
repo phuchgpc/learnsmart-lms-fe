@@ -6,6 +6,11 @@ export interface CourseSummary {
   title: string;
   description: string;
   thumbnail_url: string | null;
+  /**
+   * Estimated time to finish the course, in minutes; null or absent = no estimate (no badge).
+   * Proposed field, mock only so far: the real backend does not send it yet.
+   */
+  estimated_minutes?: number | null;
   status: LearningStatus;
   percent: number;
 }

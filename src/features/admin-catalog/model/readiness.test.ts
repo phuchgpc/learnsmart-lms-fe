@@ -42,6 +42,7 @@ const course = (lessons: CatalogLesson[]): CatalogCourse => ({
   module_count: 1,
   lesson_count: lessons.length,
   group_count: 0,
+  groups: [],
   admins: [],
   updated_at: '',
   modules: [{id: 'm', title: 'Chương 1', order: 1, lessons}],

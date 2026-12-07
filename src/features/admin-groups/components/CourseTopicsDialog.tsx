@@ -48,8 +48,7 @@ export function CourseTopicsDialog({groupId, course, topics, onClose}: CourseTop
     <FormDialog
       isOpen={course !== null}
       onOpenChange={isOpen => !isOpen && onClose()}
-      title={copy.title}
-      subtitle={course?.title}
+      title={copy.title(course?.title ?? '')}
       submitLabel={copy.submit}
       onSubmit={submit}
       isSubmitting={setTopics.isPending}

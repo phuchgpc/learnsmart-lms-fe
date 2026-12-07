@@ -83,3 +83,8 @@ export function lessonsUsing(uploadId: string): {course: CourseRecord; lesson: L
     ),
   );
 }
+
+/** Ids of the courses given to a group: the only ones its learning paths may hold. */
+export function groupCourseIds(groupId: string): Set<string> {
+  return new Set(db.assignments.filter(a => a.group_id === groupId).map(a => a.course_id));
+}

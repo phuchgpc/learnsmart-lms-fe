@@ -22,6 +22,8 @@ const FIELDS = ['title', 'description'] as const;
 const copy = content.catalog.paths.info;
 
 export interface LearningPathInfoDialogProps {
+  /** The group the path belongs to. */
+  groupId: string;
   /** The path to edit; omit to create one. */
   path?: CatalogLearningPath;
   isOpen: boolean;
@@ -31,6 +33,7 @@ export interface LearningPathInfoDialogProps {
 
 /** New learning path, or the title, description and cover of one. */
 export function LearningPathInfoDialog({
+  groupId,
   path,
   isOpen,
   onOpenChange,
@@ -38,10 +41,10 @@ export function LearningPathInfoDialog({
 }: LearningPathInfoDialogProps) {
   const notify = useNotify();
   const pathId = path?.id ?? '';
-  const createPath = useCreateLearningPath();
-  const updatePath = useUpdateLearningPath(pathId);
-  const uploadCover = useUploadPathCover(pathId);
-  const deleteCover = useDeletePathCover(pathId);
+  const createPath = useCreateLearningPath(groupId);
+  const updatePath = useUpdateLearningPath(groupId, pathId);
+  const uploadCover = useUploadPathCover(groupId, pathId);
+  const deleteCover = useDeletePathCover(groupId, pathId);
   const cover = useImageDraft(isOpen, path?.cover_url ?? null);
 
   const savedValues = (): LearningPathInfoValues => ({

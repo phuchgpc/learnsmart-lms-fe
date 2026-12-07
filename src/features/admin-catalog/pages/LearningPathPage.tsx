@@ -1,27 +1,23 @@
 import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/HStack';
-import {MoreMenu} from '@astryxdesign/core/MoreMenu';
-import {StackItem} from '@astryxdesign/core/Stack';
-import {Text} from '@astryxdesign/core/Text';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {VStack} from '@astryxdesign/core/VStack';
 import {PencilLine, Plus, Route, Trash2} from 'lucide-react';
 import {useNavigate, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
+import {useCurrentGroup} from '@/features/admin-groups/hooks/useCurrentGroup';
 import {hasErrorCode} from '@/lib/api/errors';
-import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
-import {formatDate} from '@/lib/format/date';
 import {
   AppIcon,
   BackLink,
-  CoverImage,
+  CoverHero,
   ErrorState,
+  HeroStats,
   LoadingState,
   NotFoundState,
-  Page,
-  PageFrame,
   SectionHeader,
   StateMessage,
 } from '@/shared/components';
@@ -29,9 +25,9 @@ import {ConfirmDialog} from '@/shared/components/data';
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {
-  useCatalogCourses,
   useDeleteLearningPath,
   useLearningPath,
+  usePathCourseOptions,
   useSetPathCourses,
 } from '../api/queries';
 import {AddPathCoursesDialog} from '../components/AddPathCoursesDialog';
@@ -48,16 +44,22 @@ function moveTo<T extends {id: string}>(items: readonly T[], id: string, to: num
   return next;
 }
 
-/** One learning path: its info and its courses in learning order. */
+/**
+ * One of the group's learning paths (inside the group's area): its info (title, description,
+ * cover) in the hero learners see, and its courses in learning order. The group admin and
+ * course staff edit all of it.
+ */
 export default function LearningPathPage() {
+  const group = useCurrentGroup();
   const {pathId = ''} = useParams();
   const navigate = useNavigate();
   const notify = useNotify();
-  const query = useLearningPath(pathId);
-  // The user's own courses: what they may add, and which ones link to the editor.
-  const ownCourses = useCatalogCourses({pageSize: MAX_PAGE_SIZE});
-  const setCourses = useSetPathCourses(pathId);
-  const deletePath = useDeleteLearningPath();
+  const query = useLearningPath(group.id, pathId);
+  // What may be added: the courses given to the group.
+  const options = usePathCourseOptions(group.id);
+  const setCourses = useSetPathCourses(group.id, pathId);
+  const deletePath = useDeleteLearningPath(group.id);
+  const listHref = paths.admin.groupLearningPaths(group.id);
   const infoDialog = useDisclosure();
   const addDialog = useDisclosure();
   const [isRemoving, setIsRemoving] = useState(false);
@@ -66,28 +68,22 @@ export default function LearningPathPage() {
   if (query.isPending) return <LoadingState />;
   if (hasErrorCode(query.error, 'learning_path_not_found')) {
     return (
-      <PageFrame width="readable">
-        <NotFoundState
-          title={copy.paths.detail.notFound.title}
-          description={copy.paths.detail.notFound.description}
-          backHref={paths.admin.learningPaths}
-          backLabel={copy.paths.detail.back}
-        />
-      </PageFrame>
+      <NotFoundState
+        headingLevel={2}
+        title={copy.paths.detail.notFound.title}
+        description={copy.paths.detail.notFound.description}
+        backHref={listHref}
+        backLabel={copy.paths.detail.back}
+      />
     );
   }
   if (query.error || !query.data) {
-    return (
-      <PageFrame width="readable">
-        <ErrorState error={query.error} headingLevel={1} onRetry={() => void query.refetch()} />
-      </PageFrame>
-    );
+    return <ErrorState error={query.error} headingLevel={2} onRetry={() => void query.refetch()} />;
   }
 
   const path = query.data;
-  const own = ownCourses.data?.results ?? [];
-  const ownIds = new Set(own.map(course => course.id));
-  const addable = own.filter(course => !path.courses.some(item => item.id === course.id));
+  const available = options.data ?? [];
+  const addable = available.filter(course => !path.courses.some(item => item.id === course.id));
 
   const save = (courses: PathCourse[], message?: string) =>
     setCourses.mutate(courses, {
@@ -96,9 +92,7 @@ export default function LearningPathPage() {
     });
 
   const add = (courseIds: string[]) => {
-    const added = own
-      .filter(course => courseIds.includes(course.id))
-      .map(({id, title, thumbnail_url, status}) => ({id, title, thumbnail_url, status}));
+    const added = available.filter(course => courseIds.includes(course.id));
     save([...path.courses, ...added], copy.paths.add.done(added.length));
   };
 
@@ -106,7 +100,7 @@ export default function LearningPathPage() {
     try {
       await deletePath.mutateAsync(path.id);
       notify.success(copy.paths.confirmRemove.done);
-      void navigate(paths.admin.learningPaths);
+      void navigate(listHref);
     } catch (error) {
       notify.error(error);
     } finally {
@@ -124,22 +118,9 @@ export default function LearningPathPage() {
   );
 
   return (
-    <Page
-      width="readable"
-      gap={8}
-      eyebrow={
-        <VStack gap={4}>
-          <HStack>
-            <BackLink href={paths.admin.learningPaths} label={copy.paths.detail.back} />
-          </HStack>
-          <Text type="supporting" color="secondary">
-            {copy.paths.detail.eyebrow}
-          </Text>
-        </VStack>
-      }
-      title={path.title}
-      description={path.description}
-      actions={
+    <VStack gap={8}>
+      <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+        <BackLink href={listHref} label={copy.paths.detail.back} />
         <HStack gap={2} vAlign="center">
           <Button
             variant="secondary"
@@ -147,33 +128,26 @@ export default function LearningPathPage() {
             icon={<AppIcon icon={PencilLine} />}
             onClick={infoDialog.open}
           />
-          <MoreMenu
-            label={copy.paths.detail.moreActions}
-            alignment="end"
-            items={[
-              {
-                id: 'remove',
-                label: copy.paths.actions.remove,
-                icon: <AppIcon icon={Trash2} />,
-                variant: 'destructive',
-                onClick: () => setIsRemoving(true),
-              },
-            ]}
+          <IconButton
+            variant="secondary"
+            label={copy.paths.actions.remove}
+            tooltip={copy.paths.actions.remove}
+            icon={<AppIcon icon={Trash2} />}
+            onClick={() => setIsRemoving(true)}
           />
         </HStack>
-      }
-    >
-      <HStack gap={4} vAlign="center" wrap="wrap">
-        <StackItem className="w-40 shrink-0">
-          <CoverImage src={path.cover_url} fallbackIcon={Route} />
-        </StackItem>
-        <Text type="supporting" color="secondary">
-          {copy.meta(
-            copy.counts.courses(path.courses.length),
-            copy.updatedAt(formatDate(path.updated_at)),
-          )}
-        </Text>
       </HStack>
+
+      {/* The same hero learners see on the path's page; its title is the page's h1. */}
+      <CoverHero
+        coverUrl={path.cover_url}
+        overline={copy.paths.detail.overline}
+        title={path.title}
+        headingLevel={2}
+        description={path.description}
+      >
+        <HeroStats items={[copy.paths.detail.stat(path.courses.length)]} />
+      </CoverHero>
 
       <VStack gap={4}>
         <SectionHeader
@@ -192,8 +166,6 @@ export default function LearningPathPage() {
         ) : (
           <PathCoursesList
             courses={path.courses}
-            canEdit={courseId => ownIds.has(courseId)}
-            courseHref={paths.admin.course}
             onReorder={(courseId, to) => save(moveTo(path.courses, courseId, to))}
             onRemove={course =>
               save(
@@ -206,6 +178,7 @@ export default function LearningPathPage() {
       </VStack>
 
       <LearningPathInfoDialog
+        groupId={group.id}
         path={path}
         isOpen={infoDialog.isOpen}
         onOpenChange={infoDialog.setIsOpen}
@@ -225,6 +198,6 @@ export default function LearningPathPage() {
         onConfirm={confirmRemove}
         isLoading={deletePath.isPending}
       />
-    </Page>
+    </VStack>
   );
 }

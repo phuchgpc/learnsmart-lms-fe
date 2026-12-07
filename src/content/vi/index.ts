@@ -4,7 +4,9 @@ import {catalog} from './catalog';
 import {common} from './common';
 import {errors} from './errors';
 import {learner} from './learner';
+import {profile} from './profile';
 import {reports} from './reports';
+import {support} from './support';
 import {surveys} from './surveys';
 
 /**
@@ -17,6 +19,8 @@ export const content = {
   errors,
   auth,
   learner,
+  profile,
+  support,
   admin,
   catalog,
   reports,

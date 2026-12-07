@@ -13,6 +13,8 @@ declare module '@astryxdesign/core/Badge' {
   interface BadgeVariantMap {
     'gray': true;
     'brand': true;
+    'brand-soft': true;
+    'neutral-soft': true;
   }
 }
 

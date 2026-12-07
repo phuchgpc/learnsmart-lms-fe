@@ -6,6 +6,7 @@ const user = (overrides: Partial<CurrentUser>): CurrentUser => ({
   id: 'u',
   email: 'u@example.com',
   fullName: 'U',
+  employeeCode: null,
   avatarUrl: null,
   roles: ['learner'],
   adminGroups: [],

@@ -15,8 +15,9 @@ import {SideNavToggle} from './SideNavToggle';
 import {useAccountMenu} from './useAccountMenu';
 
 /**
- * Admin area (desktop-first): permission-filtered side navigation + account bar. The
- * hamburger in the top bar folds the side nav to icons; the choice is remembered.
+ * Admin area (desktop-first): permission-filtered side navigation + top bar (hamburger and
+ * account menu — which also switches to the learning area for admins who are learners too).
+ * The hamburger folds the side nav to icons; the choice is remembered.
  */
 export function AdminLayout() {
   const {user} = useAuth();
@@ -34,7 +35,7 @@ export function AdminLayout() {
     <AppShell
       topNav={
         <TopNav
-          label={content.auth.userMenu.label}
+          label={content.common.areas.label}
           heading={
             <SideNavToggle isCollapsed={isNavCollapsed} onCollapsedChange={setIsNavCollapsed} />
           }
@@ -51,8 +52,8 @@ export function AdminLayout() {
           header={
             <SideNavHeading
               icon={<BrandMark />}
-              heading={content.common.appName}
-              subheading={role ? content.common.roles[role] : undefined}
+              heading={role ? content.common.roles[role] : content.common.appName}
+              // subheading={role ? content.common.appName : undefined}
               headingHref={paths.admin.root}
             />
           }

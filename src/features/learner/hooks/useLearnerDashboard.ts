@@ -9,8 +9,14 @@ import {pickResumeCourse, summarizeCourses} from '../model/progress';
  * learning paths (only their assigned courses), courses outside any path, the course to
  * resume, overall progress, and the groups (for the cover and the group filter).
  */
-export function useLearnerDashboard(groupId?: string) {
+export function useLearnerDashboard(requestedGroupId?: string) {
   const groupsQuery = useGroups({pageSize: MAX_PAGE_SIZE});
+  const groups = groupsQuery.data?.results ?? [];
+  // A remembered group the learner has left falls back to "all" once the groups are known.
+  const groupId =
+    groupsQuery.data && !groups.some(group => group.id === requestedGroupId)
+      ? undefined
+      : requestedGroupId;
   const coursesQuery = useCourses({group: groupId, pageSize: MAX_PAGE_SIZE});
   const pathsQuery = useLearningPaths();
 
@@ -32,7 +38,6 @@ export function useLearnerDashboard(groupId?: string) {
     };
   }, [courses, allPaths]);
 
-  const groups = groupsQuery.data?.results ?? [];
   const selectedGroup = groupId
     ? groups.find(group => group.id === groupId)
     : groups.length === 1

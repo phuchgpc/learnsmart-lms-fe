@@ -41,7 +41,7 @@ export type SurveySummary = SurveyListItem & {
 
 /** A text answer, with the name of who wrote it (surveys are not anonymous). */
 export type SurveyTextAnswer = {
-  learner: {id: string; full_name: string; email: string};
+  learner: {id: string; full_name: string; email: string; employee_code?: string | null};
   text: string;
   submitted_at: string;
 };

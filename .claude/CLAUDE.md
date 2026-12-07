@@ -8,14 +8,20 @@ Context: `docs/` (SAD + scope/estimate, Vietnamese). Stack: Vite + React 19 + TS
 extends Neutral), Tailwind v4 via the Astryx bridge, React Router, TanStack Query, react-hook-form + zod.
 API contract: `docs/LMS-frontend-integration.md` (OAuth2 password grant at `/o/token/`, REST at `/api/v1/`, errors
 `{code, message, errors, request_id}`, roles `learner` / `group_admin`). Paths in `src/lib/api/endpoints.ts`; feature
-APIs + TanStack hooks in `src/features/*/api`. The backend covers auth, learner, lessons (video / SCORM / survey), group admin and survey results; the rest (dashboard,
-reports, certificates, staff, catalog, uploads) is mock-only and hidden against the real backend via `src/config/features.ts`.
+APIs + TanStack hooks in `src/features/*/api`. The backend covers auth, learner, lessons (video / SCORM / survey), certificates, group admin (incl. course staff, course settings: learning mode + optional lessons, course reports, group certificates) and survey results; the rest (dashboard,
+learner progress, catalog, uploads, group learning paths, group accent color, learner employee code, avatar upload, support contacts) is mock-only and hidden against the real backend via `src/config/features.ts`.
+Roles in a group: the group admin, and course staff (members the group admin flags; they get the group's courses — settings, reports — and its learning paths). Mock-only roles: `course_admin` writes the content of the courses they are admin of; `master_admin` writes every course and is the only one who gives courses to groups. Learning paths belong to one group (`/groups/{id}/learning-paths/`, the group's "Learning path" tab).
 `VITE_API_MOCK=true` runs an MSW mock backend (`src/mocks`) on the same URLs, **in the real backend's shapes**. **When adding or changing an endpoint, update together:** the API function,
 its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`). Real-backend smoke test: `src/integration` (see README).
 
-- **Colors**: primary buttons are black (`--color-accent`). LS-orange `#f58220` is a highlight only — use
-  theme tokens/utilities (`bg-ls-orange`, `bg-ls-orange-subtle`, `text-ls-orange-strong`, `<Badge variant="brand">`).
-  Status colors = Astryx defaults. Tailwind's default palette is disabled on purpose; never add hex values in code.
+- **Colors**: primary buttons are black (`--color-accent`). The brand color is a highlight only: LS-orange `#f58220`
+  by default, or the group's accent color (`accent_color`, picked in "Chỉnh sửa lớp học"; `src/features/accent` writes it
+  over the `--ls-color-brand*` tokens at runtime, and the UI is black while it loads). Use the brand utilities —
+  `bg-brand`, `bg-brand-subtle`, `text-brand-strong` (text on white), `text-brand-bright` (on dark), `text-on-brand` (text on a
+  brand fill; white on LS-orange), `text-brand-ink` (glyphs on it), `<Badge variant="brand">`, `brand-soft` tint — never a
+  fixed orange. `ls-orange*` is LearnSmart's own orange (certificates) and does not follow the group.
+  Status colors = Astryx defaults. Tailwind's default palette is disabled on purpose; never add hex values in code
+  (exceptions: the theme, `src/lib/color`, the accent presets).
   Theme changes go in `src/themes/learnsmart/learnsmartTheme.ts`, then `npm run theme:build`.
 - **Icons**: lucide-react only, rendered through `AppIcon` (or passed as the `icon` of Astryx nav items). No emoji/text icons.
 - **Styling**: Astryx component props first, then token-backed Tailwind classes. No inline `style` (ESLint enforced).

@@ -106,7 +106,7 @@ export default function AdminDashboardPage() {
   );
 
   return (
-    <Page title={copy.pageTitle} description={copy.description} actions={groupFilter} gap={8}>
+    <Page title={copy.pageTitle} actions={groupFilter} gap={8}>
       {dashboard.isPending ? (
         <LoadingState />
       ) : dashboard.error ? (

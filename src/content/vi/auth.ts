@@ -17,7 +17,9 @@ export const auth = {
   backToLogin: 'Quay lại đăng nhập',
   login: {
     pageTitle: 'Đăng nhập',
-    heading: 'Đăng nhập',
+    heading: 'Chào mừng trở lại',
+    description: 'Nhập thông tin đăng nhập của bạn bên dưới.',
+    noAccount: 'Chưa có tài khoản? Hãy liên hệ quản trị viên lớp học.',
     forgotPassword: 'Quên mật khẩu?',
     submit: 'Đăng nhập',
     /** OAuth error codes (doc §2.3) — server text is English, never shown as is. */
@@ -36,7 +38,7 @@ export const auth = {
     description: 'Nhập email để nhận liên kết đặt lại mật khẩu.',
     submit: 'Gửi liên kết',
     sent: {
-      heading: 'Kiểm tra email',
+      heading: 'Vui lòng kiểm tra email',
       description: (email: string) =>
         `Nếu ${email} có tài khoản, liên kết đặt lại đã được gửi. Hãy kiểm tra cả thư rác.`,
     },
@@ -75,6 +77,8 @@ export const auth = {
   },
   userMenu: {
     label: 'Tài khoản',
+    /** Name of the list of the user's admin roles in the menu. */
+    roles: 'Vai trò',
     changePassword: 'Đổi mật khẩu',
     logout: 'Đăng xuất',
   },

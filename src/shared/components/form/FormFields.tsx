@@ -10,6 +10,8 @@ import {
   type MultiSelectorProps,
 } from '@astryxdesign/core/MultiSelector';
 import {RadioList, RadioListItem, type RadioListProps} from '@astryxdesign/core/RadioList';
+import {Selector, type SelectorOptionType, type SelectorProps} from '@astryxdesign/core/Selector';
+import {Switch, type SwitchProps} from '@astryxdesign/core/Switch';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea, type TextAreaProps} from '@astryxdesign/core/TextArea';
 import {TextInput, type TextInputProps} from '@astryxdesign/core/TextInput';
@@ -242,6 +244,57 @@ export function FormMultiSelectorField<T extends FieldValues>({
           onChange={field.onChange}
           status={withWarning(fieldState.error, warning)}
         />
+      )}
+    />
+  );
+}
+
+export type FormSelectorFieldProps<T extends FieldValues> = FieldBinding<T> &
+  Omit<SelectorProps, BoundProps | 'options' | 'changeAction' | 'hasClear'> & {
+    options: SelectorOptionType[];
+    /** Shown when the field has no error (e.g. a side effect of the selection). */
+    warning?: string;
+  };
+
+/** Astryx Selector (one choice) bound to react-hook-form; the value is the option's value, '' = none. */
+export function FormSelectorField<T extends FieldValues>({
+  control,
+  name,
+  warning,
+  ...selectorProps
+}: FormSelectorFieldProps<T>) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({field, fieldState}) => (
+        <Selector
+          {...selectorProps}
+          htmlName={field.name}
+          value={field.value || undefined}
+          onChange={next => field.onChange(next ?? '')}
+          status={withWarning(fieldState.error, warning)}
+        />
+      )}
+    />
+  );
+}
+
+export type FormSwitchFieldProps<T extends FieldValues> = FieldBinding<T> &
+  Omit<SwitchProps, 'value' | 'onChange' | 'ref'>;
+
+/** Astryx Switch bound to a boolean react-hook-form field. */
+export function FormSwitchField<T extends FieldValues>({
+  control,
+  name,
+  ...switchProps
+}: FormSwitchFieldProps<T>) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({field}) => (
+        <Switch {...switchProps} value={Boolean(field.value)} onChange={field.onChange} />
       )}
     />
   );

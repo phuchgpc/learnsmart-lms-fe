@@ -8,6 +8,11 @@ export interface UserRecord {
   id: string;
   email: string;
   full_name: string;
+  /**
+   * The person's ID at their company (proposed): optional, set by the group admin, used to
+   * identify and search learners and printed on certificates. Unique among a group's members.
+   */
+  employee_code?: string | null;
   /** null = invited, no password yet (status `pending`). */
   password: string | null;
   /** false = locked by an admin (cannot sign in). */
@@ -26,6 +31,8 @@ export interface GroupRecord {
   name: string;
   description: string;
   cover_url: string | null;
+  /** `#rrggbb` or null (the LearnSmart default). */
+  accent_color: string | null;
   seat_limit: number;
   /** The group's one admin (a staff member); null after their rights are removed. */
   admin_id: string | null;
@@ -80,6 +87,8 @@ export interface CourseRecord {
   title: string;
   description: string;
   thumbnail_url: string | null;
+  /** Estimated time to finish the course, in minutes; null = no estimate yet. */
+  estimated_minutes: number | null;
   /** null = draft: hidden from learners. */
   published_at: string | null;
   created_at: string;
@@ -130,6 +139,8 @@ export interface AssignmentRecord {
 
 export interface LearningPathRecord {
   id: string;
+  /** The group that owns the path: its admin and course staff manage it, its learners see it. */
+  group_id: string;
   title: string;
   description: string;
   cover_url: string | null;

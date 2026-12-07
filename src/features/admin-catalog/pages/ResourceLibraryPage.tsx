@@ -87,7 +87,6 @@ export default function ResourceLibraryPage() {
   return (
     <Page
       title={copy.pageTitle}
-      description={copy.description}
       actions={
         <Button
           variant="primary"

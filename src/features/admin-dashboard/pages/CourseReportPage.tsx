@@ -191,7 +191,11 @@ export default function CourseReportPage() {
         <HStack gap={3} wrap="wrap" vAlign="end">
           <SearchField
             label={copy.learners.searchLabel}
-            placeholder={copy.learners.searchPlaceholder}
+            placeholder={
+              features.employeeCode
+                ? copy.learners.searchPlaceholderWithCode
+                : copy.learners.searchPlaceholder
+            }
             value={list.filters.q}
             onChange={value => list.setFilter('q', value)}
           />

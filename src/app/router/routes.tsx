@@ -6,7 +6,7 @@ import {LoadingState} from '@/shared/components/LoadingState';
 import NotFoundPage from '../pages/NotFoundPage';
 import {AppRoot} from './AppRoot';
 import {RequireAuth, RequireGuest} from './guards';
-import {patterns} from './paths';
+import {patterns, paths} from './paths';
 import {RouteErrorBoundary} from './RouteErrorBoundary';
 import type {RouteHandle} from './routeHandle';
 
@@ -27,7 +27,7 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, catalog, reports, surveys, errors} = content;
+const {auth, learner, profile, support, admin, catalog, reports, surveys, errors} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -104,13 +104,26 @@ export const routes: RouteObject[] = [
               },
               {
                 path: patterns.lesson,
-                handle: handle({title: learner.lesson.pageTitle}),
+                handle: handle({
+                  title: learner.lesson.pageTitle,
+                  back: ({courseId = ''}) => paths.course(courseId),
+                }),
                 ...page(() => import('@/features/learner/pages/LessonPage')),
               },
               {
+                path: patterns.profile,
+                handle: handle({title: profile.pageTitle}),
+                ...page(() => import('@/features/profile/pages/ProfilePage')),
+              },
+              {
+                path: patterns.support,
+                handle: handle({title: support.pageTitle}),
+                ...page(() => import('@/features/support/pages/SupportPage')),
+              },
+              {
+                // Certificates moved into the profile (old links and bookmarks land there).
                 path: patterns.certificates,
-                handle: handle({title: learner.certificates.pageTitle}),
-                ...page(() => import('@/features/learner/pages/CertificatesPage')),
+                loader: () => redirect(patterns.profile),
               },
               {
                 path: patterns.changePassword,
@@ -186,6 +199,16 @@ export const routes: RouteObject[] = [
                     ...page(() => import('@/features/admin-groups/pages/CourseSettingsPage')),
                   },
                   {
+                    path: patterns.admin.groupLearningPaths,
+                    handle: handle({title: catalog.paths.pageTitle, requires: 'paths.manage'}),
+                    ...page(() => import('@/features/admin-catalog/pages/LearningPathsPage')),
+                  },
+                  {
+                    path: patterns.admin.groupLearningPath,
+                    handle: handle({title: catalog.paths.pageTitle, requires: 'paths.manage'}),
+                    ...page(() => import('@/features/admin-catalog/pages/LearningPathPage')),
+                  },
+                  {
                     path: patterns.admin.groupCertificates,
                     handle: handle({
                       title: admin.certificates.pageTitle,
@@ -215,16 +238,6 @@ export const routes: RouteObject[] = [
                     ...page(() => import('@/features/admin-library/pages/GroupLibraryPage')),
                   },
                 ],
-              },
-              {
-                path: patterns.admin.learningPaths,
-                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
-                ...page(() => import('@/features/admin-catalog/pages/LearningPathsPage')),
-              },
-              {
-                path: patterns.admin.learningPath,
-                handle: handle({title: catalog.paths.pageTitle, requires: 'catalog.manage'}),
-                ...page(() => import('@/features/admin-catalog/pages/LearningPathPage')),
               },
               {
                 path: patterns.admin.courses,

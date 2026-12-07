@@ -17,24 +17,24 @@ const learner = (overrides: Partial<GroupLearner>): GroupLearner => ({
 describe('learner row actions follow the backend rules (§8.2)', () => {
   it('offers resend only to pending learners and unblock only to blocked ones', () => {
     expect(availableActions(learner({status: 'active'}))).toEqual([
-      'rename',
+      'edit',
       'makeStaff',
       'block',
       'remove',
     ]);
     expect(availableActions(learner({status: 'pending'}))).toEqual([
-      'rename',
+      'edit',
       'resend',
       'makeStaff',
       'block',
       'remove',
     ]);
-    expect(availableActions(learner({status: 'blocked'}))).toEqual(['rename', 'unblock', 'remove']);
+    expect(availableActions(learner({status: 'blocked'}))).toEqual(['edit', 'unblock', 'remove']);
   });
 
   it('offers course staff on/off, never to blocked members', () => {
     expect(availableActions(learner({is_staff: true}))).toEqual([
-      'rename',
+      'edit',
       'removeStaff',
       'block',
       'remove',

@@ -5,9 +5,11 @@ import {
   type LearningPathInfoInput,
 } from '@/features/admin-catalog/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {CourseRecord, LearningPathRecord} from '../data/records';
+import type {CourseRecord, GroupRecord, LearningPathRecord} from '../data/records';
 import {commit, db, newId} from '../db';
-import {findManageableCourse, withCatalog} from '../lib/catalogAccess';
+import {groupCourseIds} from '../lib/catalogAccess';
+import {resolveGroup} from '../lib/groupAccess';
+import {withUser} from '../lib/session';
 import {
   apiError,
   apiPath,
@@ -23,8 +25,9 @@ import {
 import {hit} from '../lib/throttle';
 
 /**
- * Learning paths (proposed catalog API §5). Every catalog manager edits every path; a course
- * admin adds only courses they administer (courses already in the path stay).
+ * Learning paths (proposed, per group: /groups/{id}/learning-paths/). Each path belongs to one
+ * group; the group's admin and course staff create, rename, delete and fill it, with the courses
+ * given to the group. Plain members get 403; another group's path is a 404.
  */
 
 const TITLE_MAX = 200;
@@ -33,12 +36,15 @@ const pathNotFound = () =>
   apiError(404, 'learning_path_not_found', 'Không tìm thấy learning path.');
 
 function toPath(path: LearningPathRecord): CatalogLearningPath {
+  // A course taken from the group drops out of view (and out of the path on the next save).
+  const given = groupCourseIds(path.group_id);
   return {
     id: path.id,
     title: path.title,
     description: path.description,
     cover_url: path.cover_url,
     courses: path.course_ids
+      .filter(id => given.has(id))
       .map(id => db.courses.find(course => course.id === id))
       .filter((course): course is CourseRecord => Boolean(course))
       .map(course => ({
@@ -51,7 +57,9 @@ function toPath(path: LearningPathRecord): CatalogLearningPath {
   };
 }
 
-const findPath = (pathId: string) => db.learningPaths.find(path => path.id === pathId);
+/** The group's own path, or undefined (another group's path reads as not found). */
+const findPath = (group: GroupRecord, pathId: string) =>
+  db.learningPaths.find(path => path.id === pathId && path.group_id === group.id);
 
 function saved(path: LearningPathRecord, status = 200) {
   path.updated_at = nowIso();
@@ -74,23 +82,30 @@ function readInfo(body: Partial<LearningPathInfoInput>, isPartial: boolean) {
 
 export const learningPathHandlers = [
   http.get(
-    apiPath(endpoints.catalogLearningPaths),
-    withCatalog(({request}) => {
+    apiPath(endpoints.groupLearningPaths(':groupId')),
+    withUser<{groupId: string}>(({request, params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
       const search = queryParams(request).get('search');
       return paginate(
         request,
-        db.learningPaths.filter(path => matches(search, path.title)).map(toPath),
+        db.learningPaths
+          .filter(path => path.group_id === group.id && matches(search, path.title))
+          .map(toPath),
       );
     }),
   ),
 
   http.post(
-    apiPath(endpoints.catalogLearningPaths),
-    withCatalog(async ({request}) => {
+    apiPath(endpoints.groupLearningPaths(':groupId')),
+    withUser<{groupId: string}>(async ({request, params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
       const result = readInfo(await readJson<LearningPathInfoInput>(request), false);
       if (result.error) return result.error;
       const path: LearningPathRecord = {
         id: newId('lp'),
+        group_id: group.id,
         title: result.info.title as string,
         description: result.info.description ?? '',
         cover_url: null,
@@ -103,17 +118,21 @@ export const learningPathHandlers = [
   ),
 
   http.get(
-    apiPath(endpoints.catalogLearningPath(':pathId')),
-    withCatalog<{pathId: string}>(({params}) => {
-      const path = findPath(params.pathId);
+    apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(({params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
+      const path = findPath(group, params.pathId);
       return path ? HttpResponse.json(toPath(path)) : pathNotFound();
     }),
   ),
 
   http.patch(
-    apiPath(endpoints.catalogLearningPath(':pathId')),
-    withCatalog<{pathId: string}>(async ({request, params}) => {
-      const path = findPath(params.pathId);
+    apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
+      const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
       const result = readInfo(await readJson<LearningPathInfoInput>(request), true);
       if (result.error) return result.error;
@@ -123,9 +142,11 @@ export const learningPathHandlers = [
   ),
 
   http.delete(
-    apiPath(endpoints.catalogLearningPath(':pathId')),
-    withCatalog<{pathId: string}>(({params}) => {
-      const path = findPath(params.pathId);
+    apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(({params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
+      const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
       db.learningPaths = db.learningPaths.filter(candidate => candidate !== path);
       commit();
@@ -134,9 +155,11 @@ export const learningPathHandlers = [
   ),
 
   http.put(
-    apiPath(endpoints.catalogLearningPathCourses(':pathId')),
-    withCatalog<{pathId: string}>(async ({request, params, user}) => {
-      const path = findPath(params.pathId);
+    apiPath(endpoints.groupLearningPathCourses(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
+      const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
       const {course_ids: courseIds} = await readJson<{course_ids: string[]}>(request);
       if (!Array.isArray(courseIds) || courseIds.some(id => typeof id !== 'string')) {
@@ -146,9 +169,11 @@ export const learningPathHandlers = [
       if (ids.some(id => !db.courses.some(course => course.id === id))) {
         return validationError({course_ids: ['Có khoá học không tồn tại.']});
       }
-      const added = ids.filter(id => !path.course_ids.includes(id));
-      if (added.some(id => !findManageableCourse(user, id))) {
-        return validationError({course_ids: ['Bạn chỉ thêm được khoá học mình quản lý.']});
+      const given = groupCourseIds(group.id);
+      if (ids.some(id => !given.has(id))) {
+        return validationError({
+          course_ids: ['Chỉ thêm được khoá học đã giao cho lớp của bạn.'],
+        });
       }
       path.course_ids = ids;
       return saved(path);
@@ -156,11 +181,13 @@ export const learningPathHandlers = [
   ),
 
   http.post(
-    apiPath(endpoints.catalogLearningPathCover(':pathId')),
-    withCatalog<{pathId: string}>(async ({request, params, user}) => {
+    apiPath(endpoints.groupLearningPathCover(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
       const wait = hit('upload', user.id);
       if (wait) return throttled(wait);
-      const path = findPath(params.pathId);
+      const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
       const image = (await request.formData()).get('image');
       if (!(image instanceof File)) return validationError({image: ['Chưa chọn ảnh.']});
@@ -176,9 +203,11 @@ export const learningPathHandlers = [
   ),
 
   http.delete(
-    apiPath(endpoints.catalogLearningPathCover(':pathId')),
-    withCatalog<{pathId: string}>(({params}) => {
-      const path = findPath(params.pathId);
+    apiPath(endpoints.groupLearningPathCover(':groupId', ':pathId')),
+    withUser<{groupId: string; pathId: string}>(({params, user}) => {
+      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      if (error) return error;
+      const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
       path.cover_url = null;
       path.updated_at = nowIso();

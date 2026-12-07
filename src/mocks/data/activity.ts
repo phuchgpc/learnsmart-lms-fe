@@ -52,6 +52,12 @@ const PLAN: Record<string, readonly number[]> = {
   'c-cx-101': [100, 100, 67, 100, 33, 0, 100, 67, 0, 100, 33],
   'c-cx-complaints': [100, 50, 0, 75, 100, 25, 0, 50, 100, 0, 75],
   'c-cx-standards': [100, 0, 50, 100, 0, 100, 50, 0, 100],
+  'c-td-design': [100, 50, 25, 0, 75, 100, 0],
+  'c-td-elearning': [67, 0, 100, 33, 0],
+  'c-td-classroom': [0, 33, 67, 100, 0, 0],
+  'c-ld-foundation': [50, 100, 0, 25, 0],
+  'c-ld-middle': [0, 0, 33, 67, 100],
+  'c-ld-communication': [100, 67, 33, 0, 100, 0],
 };
 
 /** Free-text answers by question id. */

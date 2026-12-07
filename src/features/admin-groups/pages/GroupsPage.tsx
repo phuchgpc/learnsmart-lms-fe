@@ -14,7 +14,7 @@ export default function GroupsPage() {
   const groups = data?.results.filter(group => group.is_admin || group.is_staff) ?? [];
 
   return (
-    <Page title={copy.pageTitle} description={copy.description} width="wide">
+    <Page title={copy.pageTitle} width="wide">
       {isPending ? (
         <LoadingState />
       ) : error ? (

@@ -17,9 +17,12 @@ export const PERMISSIONS = [
   'certificates.view',
   /** Course settings and reports of a group: group admins and course staff. */
   'courses.manage',
+  /** The group's own learning paths (proposed, mock only): group admins and course staff. */
+  'paths.manage',
   'catalog.manage',
   'content.upload',
-  // Not granted to any SPA role yet: the backend does it in Django Admin (super admin).
+  // Giving courses to groups: master admins on the mock; the real backend does it in Django
+  // Admin (super admin).
   'assignments.manage',
 ] as const;
 
@@ -37,6 +40,7 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     // The reports API is not built yet: the screens only exist on the mock backend.
     ...(features.dashboard ? (['dashboard.view'] as const) : []),
     'courses.manage',
+    'paths.manage',
     'certificates.view',
     'surveys.view',
     'users.manage',
@@ -45,16 +49,18 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     'library.view',
   ],
   course_admin: ['admin.access', 'catalog.manage', 'content.upload'],
-  master_admin: ['admin.access', 'catalog.manage', 'content.upload'],
+  master_admin: ['admin.access', 'catalog.manage', 'content.upload', 'assignments.manage'],
 };
 
 export function getPermissions(user: CurrentUser | null): ReadonlySet<Permission> {
   const granted = new Set<Permission>();
   user?.roles.forEach(role => ROLE_GRANTS[role]?.forEach(permission => granted.add(permission)));
-  // Course staff of at least one group: only the group-course screens (settings, reports).
+  // Course staff of at least one group: only the group-course screens (settings, reports,
+  // learning paths).
   if (user && user.staffGroups.length > 0) {
     granted.add('admin.access');
     granted.add('courses.manage');
+    granted.add('paths.manage');
   }
   return granted;
 }
@@ -81,4 +87,9 @@ const ROLE_RANK: readonly UserRole[] = ['master_admin', 'group_admin', 'course_a
 
 export function primaryRole(user: CurrentUser): UserRole | null {
   return ROLE_RANK.find(role => user.roles.includes(role)) ?? null;
+}
+
+/** The roles that administer something (everyone learns, so `learner` is left out), highest first. */
+export function adminRoles(user: CurrentUser): UserRole[] {
+  return ROLE_RANK.filter(role => role !== 'learner' && user.roles.includes(role));
 }

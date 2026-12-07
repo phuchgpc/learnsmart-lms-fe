@@ -2,7 +2,7 @@
 export const surveys = {
   pageTitle: 'Khảo sát',
   description:
-    'Kết quả khảo sát trong các khoá học được gán cho nhóm. Chỉ tính thành viên hiện tại của nhóm.',
+    'Kết quả khảo sát trong các khoá học được gán cho lớp. Chỉ tính thành viên hiện tại của lớp.',
   count: (total: number) => `${total} khảo sát`,
   columns: {
     survey: 'Khảo sát',
@@ -14,7 +14,7 @@ export const surveys = {
   openFor: (title: string) => `Xem kết quả khảo sát ${title}`,
   empty: {
     title: 'Chưa có khảo sát',
-    description: 'Các khoá học được gán cho nhóm chưa có bài khảo sát nào.',
+    description: 'Các khoá học được gán cho lớp chưa có bài khảo sát nào.',
   },
   results: {
     pageTitle: 'Kết quả khảo sát',
@@ -28,7 +28,7 @@ export const surveys = {
     },
     notFound: {
       title: 'Không tìm thấy khảo sát',
-      description: 'Bài khảo sát này không thuộc khoá học nào của nhóm.',
+      description: 'Bài khảo sát này không thuộc khoá học nào của lớp.',
     },
   },
   question: {

@@ -7,25 +7,38 @@ import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
 import {BookOpen, Check} from 'lucide-react';
-import {content} from '@/content/vi';
 import {cn} from '@/lib/cn';
-import {AppIcon, CoverImage, ProgressMeter, StatusBadge} from '@/shared/components';
-import type {LearningStatus} from '@/shared/model/learningStatus';
+import {formatPercent} from '@/lib/format/number';
+import {AppIcon, CoverImage, ProgressRing} from '@/shared/components';
 import type {CourseSummary} from '../model/types';
+import {CourseStatusBadges} from './CourseStatusBadges';
 
-const MARKER_STYLES: Record<LearningStatus, string> = {
-  completed: 'bg-ls-orange text-black',
-  in_progress: 'border-2 border-ls-orange bg-surface text-primary',
-  not_started: 'bg-muted text-secondary',
-};
-
-function StepMarker({index, status}: {index: number; status: LearningStatus}) {
+/**
+ * A course's marker on the path's rail. Not started: an empty gray ring. In progress: the brand-colored
+ * progress ring with the percentage inside. Completed: a solid green disc with a white check.
+ * Decorative — the card beside it says the status in words.
+ */
+function StepMarker({course}: {course: CourseSummary}) {
+  if (course.status === 'completed') {
+    return (
+      <Center aria-hidden className="size-12 shrink-0 rounded-full bg-success text-on-success">
+        <AppIcon icon={Check} size="md" />
+      </Center>
+    );
+  }
+  const isStarted = course.status === 'in_progress';
   return (
-    <Center
-      aria-hidden
-      className={cn('size-10 shrink-0 rounded-full font-bold', MARKER_STYLES[status])}
-    >
-      {status === 'completed' ? <AppIcon icon={Check} size="sm" /> : index}
+    <Center aria-hidden className="relative size-12 shrink-0">
+      <ProgressRing
+        value={isStarted ? course.percent : 0}
+        size="lg"
+        className="absolute inset-0 size-12"
+      />
+      {isStarted && (
+        <Text type="supporting" size="sm" weight="bold" color="primary">
+          {formatPercent(course.percent)}
+        </Text>
+      )}
     </Center>
   );
 }
@@ -35,9 +48,8 @@ export interface PathCourseStepsProps {
   courseHref: (course: CourseSummary) => string;
 }
 
-/** The path's courses in order, as a numbered vertical journey. */
+/** The path's courses in order, as a vertical journey. */
 export function PathCourseSteps({courses, courseHref}: PathCourseStepsProps) {
-  const copy = content.learner;
   return (
     <VStack as="ol" gap={0}>
       {courses.map((course, index) => {
@@ -45,7 +57,7 @@ export function PathCourseSteps({courses, courseHref}: PathCourseStepsProps) {
         return (
           <HStack as="li" key={course.id} gap={4} vAlign="stretch">
             <VStack hAlign="center" gap={0}>
-              <StepMarker index={index + 1} status={course.status} />
+              <StepMarker course={course} />
               {!isLast && <StackItem size="fill" className="my-1 w-0.5 bg-border" />}
             </VStack>
             <StackItem size="fill" className={cn(!isLast && 'pb-6')}>
@@ -53,7 +65,7 @@ export function PathCourseSteps({courses, courseHref}: PathCourseStepsProps) {
                 href={courseHref(course)}
                 label={course.title}
                 padding={0}
-                className="overflow-hidden"
+                className="overflow-hidden transition-all duration-300 ease-in-out hover:scale-101 hover:shadow-xl focus-visible:shadow-md"
               >
                 <Grid columns={{minWidth: 220, max: 2, repeat: 'fit'}} gap={0} align="stretch">
                   <CoverImage
@@ -63,23 +75,16 @@ export function PathCourseSteps({courses, courseHref}: PathCourseStepsProps) {
                   />
                   <VStack gap={3} padding={5} vAlign="center">
                     <HStack gap={2} vAlign="center" wrap="wrap">
-                      <Text type="supporting" weight="bold" color="secondary">
-                        {copy.path.step(index + 1)}
-                      </Text>
-                      <StatusBadge status={course.status} />
+                      <CourseStatusBadges course={course} />
                     </HStack>
                     <VStack gap={1}>
-                      <Heading level={2} weight="bold" maxLines={2}>
+                      <Heading level={1} weight="bold" maxLines={2}>
                         {course.title}
                       </Heading>
                       <Text color="secondary" maxLines={2}>
                         {course.description}
                       </Text>
                     </VStack>
-                    <ProgressMeter
-                      label={copy.course.progressLabel(course.title)}
-                      value={course.percent}
-                    />
                   </VStack>
                 </Grid>
               </ClickableCard>

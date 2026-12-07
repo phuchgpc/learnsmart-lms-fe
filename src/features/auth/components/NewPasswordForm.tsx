@@ -41,6 +41,7 @@ export function NewPasswordForm({submitLabel, onSubmit}: NewPasswordFormProps) {
           label={fields.newPassword}
           description={fields.passwordHint}
           size="lg"
+          isUnderlined
           autoComplete="new-password"
           hasAutoFocus
         />
@@ -49,6 +50,7 @@ export function NewPasswordForm({submitLabel, onSubmit}: NewPasswordFormProps) {
           name="confirmPassword"
           label={fields.confirmPassword}
           size="lg"
+          isUnderlined
           autoComplete="new-password"
         />
         <Button
@@ -56,6 +58,7 @@ export function NewPasswordForm({submitLabel, onSubmit}: NewPasswordFormProps) {
           variant="primary"
           size="lg"
           width="100%"
+          className="h-14 rounded-full font-bold"
           label={submitLabel}
           isLoading={isSubmitting}
         />

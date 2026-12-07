@@ -14,6 +14,10 @@ export const oauthEndpoints = {
 export const endpoints = {
   me: '/me/',
   mePassword: '/me/password/',
+  /** Proposed (mock only): upload the user's own avatar (multipart `image`). */
+  meAvatar: '/me/avatar/',
+  /** Proposed (mock only): the admins of the learner's groups, for the support page. */
+  meContacts: '/me/contacts/',
 
   passwordReset: {
     request: '/auth/password-reset/',
@@ -51,6 +55,13 @@ export const endpoints = {
   groupCourse: (groupId: Id, courseId: Id) => `/groups/${groupId}/courses/${courseId}/`,
   groupCourseSettings: (groupId: Id, courseId: Id) =>
     `/groups/${groupId}/courses/${courseId}/settings/`,
+  // Proposed (mock only): each group's own learning paths — group admin and course staff.
+  groupLearningPaths: (groupId: Id) => `/groups/${groupId}/learning-paths/`,
+  groupLearningPath: (groupId: Id, pathId: Id) => `/groups/${groupId}/learning-paths/${pathId}/`,
+  groupLearningPathCourses: (groupId: Id, pathId: Id) =>
+    `/groups/${groupId}/learning-paths/${pathId}/courses/`,
+  groupLearningPathCover: (groupId: Id, pathId: Id) =>
+    `/groups/${groupId}/learning-paths/${pathId}/cover/`,
   groupCertificates: (groupId: Id) => `/groups/${groupId}/certificates/`,
   groupCertificateDownload: (groupId: Id, certificateId: Id) =>
     `/groups/${groupId}/certificates/${certificateId}/download/`,
@@ -94,21 +105,19 @@ export const endpoints = {
   staffUnlock: (userId: Id) => `/staff/${userId}/unlock/`,
   staffResendInvitation: (userId: Id) => `/staff/${userId}/resend-invitation/`,
 
-  // Course admin / master admin — catalog (proposed, docs/catalog-api-de-xuat.md)
+  // Course admins and master admin — catalog (proposed, docs/catalog-api-de-xuat.md)
   catalogCourses: '/catalog/courses/',
   catalogCourse: (courseId: Id) => `/catalog/courses/${courseId}/`,
   catalogCourseThumbnail: (courseId: Id) => `/catalog/courses/${courseId}/thumbnail/`,
   catalogCoursePublish: (courseId: Id) => `/catalog/courses/${courseId}/publish/`,
+  catalogCourseGroups: (courseId: Id) => `/catalog/courses/${courseId}/groups/`,
+  catalogGroups: '/catalog/groups/',
   catalogCourseUnpublish: (courseId: Id) => `/catalog/courses/${courseId}/unpublish/`,
   catalogCourseStructure: (courseId: Id) => `/catalog/courses/${courseId}/structure/`,
   catalogCourseModules: (courseId: Id) => `/catalog/courses/${courseId}/modules/`,
   catalogModule: (moduleId: Id) => `/catalog/modules/${moduleId}/`,
   catalogModuleLessons: (moduleId: Id) => `/catalog/modules/${moduleId}/lessons/`,
   catalogLesson: (lessonId: Id) => `/catalog/lessons/${lessonId}/`,
-  catalogLearningPaths: '/catalog/learning-paths/',
-  catalogLearningPath: (pathId: Id) => `/catalog/learning-paths/${pathId}/`,
-  catalogLearningPathCourses: (pathId: Id) => `/catalog/learning-paths/${pathId}/courses/`,
-  catalogLearningPathCover: (pathId: Id) => `/catalog/learning-paths/${pathId}/cover/`,
   catalogResources: '/catalog/resources/',
   // Master admin — certificate template per course (proposed, docs/catalog-api-de-xuat.md §7)
   catalogCertificateTemplates: '/catalog/certificate-templates/',

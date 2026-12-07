@@ -3,9 +3,9 @@ import {Heading} from '@astryxdesign/core/Heading';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
-import {UsersRound} from 'lucide-react';
 import {content} from '@/content/vi';
 import {CoverImage, ProgressMeter} from '@/shared/components';
+import {groupCoverOrDefault} from '@/shared/config/groupCovers';
 import type {Group} from '../model/types';
 
 export function GroupCard({group, href}: {group: Group; href: string}) {
@@ -19,7 +19,7 @@ export function GroupCard({group, href}: {group: Group; href: string}) {
       className="overflow-hidden"
     >
       <VStack height="100%">
-        <CoverImage src={group.cover_url} fallbackIcon={UsersRound} isRounded={false} />
+        <CoverImage src={groupCoverOrDefault(group.cover_url)} isRounded={false} />
         <StackItem size="fill" className="flex flex-col gap-3 p-4">
           <VStack gap={1}>
             <Heading level={2} weight="bold" maxLines={2}>

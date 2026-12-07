@@ -1,5 +1,4 @@
 import {useId} from 'react';
-import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -16,7 +15,8 @@ import {
   SectionHeader,
 } from '@/shared/components';
 import {useNotify} from '@/shared/hooks/useNotify';
-import {useCourse, useDownloadCertificate} from '../api/queries';
+import {useTopBarBreadcrumbs} from '@/shared/layouts/topBarCrumbs';
+import {useCourse, useDownloadCertificate, useLearningPaths} from '../api/queries';
 import {CourseHero} from '../components/CourseHero';
 import {CourseOutline} from '../components/CourseOutline';
 import {useCourseGroups} from '../hooks/useCourseGroups';
@@ -33,7 +33,31 @@ export default function CourseDetailPage() {
   const courseGroups = useCourseGroups(courseId);
   const download = useDownloadCertificate();
   const notify = useNotify();
+  const {data: pathsData, isPending: isPathsPending} = useLearningPaths();
   usePageTitle(course?.title);
+
+  // The top bar's breadcrumb: my courses › the learning path that holds this course (when it
+  // belongs to one; the first, if several) › this course.
+  const path = pathsData?.results.find(candidate =>
+    candidate.courses.some(item => item.id === courseId),
+  );
+  useTopBarBreadcrumbs(
+    course && !isPathsPending
+      ? [
+          {kind: 'home', label: copy.nav.dashboard, href: paths.home},
+          ...(path
+            ? [
+                {
+                  kind: 'learningPath' as const,
+                  label: path.title,
+                  href: paths.learningPath(path.id),
+                },
+              ]
+            : []),
+          {kind: 'course', label: course.title},
+        ]
+      : undefined,
+  );
 
   if (isPending) return <LoadingState />;
   if (hasErrorCode(error, 'course_not_found')) {
@@ -61,10 +85,6 @@ export default function CourseDetailPage() {
   return (
     <PageFrame width="wide" gap={10}>
       <VStack gap={6}>
-        <Breadcrumbs label={copy.course.breadcrumbLabel}>
-          <BreadcrumbItem href={paths.home}>{copy.nav.dashboard}</BreadcrumbItem>
-          <BreadcrumbItem isCurrent>{course.title}</BreadcrumbItem>
-        </Breadcrumbs>
         {courseGroups.length > 1 && (
           <VStack gap={1}>
             <Selector

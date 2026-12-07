@@ -69,7 +69,6 @@ export default function SurveyEditorPage() {
         </VStack>
       }
       title={lesson.title}
-      description={copy.lesson.summary.survey(lesson.survey?.questions.length ?? 0)}
     >
       <SurveyEditorForm
         key={lesson.id}

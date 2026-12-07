@@ -10,7 +10,7 @@ export interface ProgressMeterProps {
   formatValue?: (value: number, max: number) => string;
 }
 
-/** Orange progress bar with its value. */
+/** Progress bar in the brand color, with its value. */
 export function ProgressMeter({label, value, max = 100, formatValue}: ProgressMeterProps) {
   return (
     <ProgressBar

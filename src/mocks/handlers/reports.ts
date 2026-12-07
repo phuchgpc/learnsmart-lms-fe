@@ -64,7 +64,7 @@ import {toLearner} from './learners';
 const STATUS_RANK: Record<LearnerStatus, number> = {active: 0, pending: 1, blocked: 2};
 
 const courseNotAssigned = () =>
-  apiError(404, 'group_course_not_found', 'Khoá học chưa được gán cho nhóm.');
+  apiError(404, 'group_course_not_found', 'Khoá học chưa được gán cho lớp.');
 const surveyNotFound = () => apiError(404, 'survey_not_found', 'Không tìm thấy khảo sát.');
 
 /** Each member counted once, with their best status across the groups. */
@@ -198,6 +198,7 @@ const learnerRef = (user: UserRecord) => ({
   id: user.id,
   full_name: user.full_name,
   email: user.email,
+  employee_code: user.employee_code ?? null,
 });
 
 /* Handlers ------------------------------------------------------------------------ */
@@ -269,7 +270,14 @@ export const reportHandlers = [
         return validationError({status: ['Lựa chọn không hợp lệ.']});
       }
       const rows = reportLearners(group)
-        .filter(learner => matches(query.get('search'), learner.full_name, learner.email))
+        .filter(learner =>
+          matches(
+            query.get('search'),
+            learner.full_name,
+            learner.email,
+            learner.employee_code ?? '',
+          ),
+        )
         .sort((a, b) => a.full_name.localeCompare(b.full_name, 'vi'))
         .map((learner): CourseLearner => ({
           learner: learnerRef(learner),
@@ -297,6 +305,7 @@ export const reportHandlers = [
       }));
       const byId = new Map(courses.map(course => [course.id, course]));
       const learningPaths = db.learningPaths
+        .filter(path => path.group_id === group.id)
         .map(path => ({
           id: path.id,
           title: path.title,

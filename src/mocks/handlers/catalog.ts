@@ -7,12 +7,14 @@ import {
   type CatalogLesson,
   type CourseStatus,
   type CourseStructureInput,
+  type GroupOption,
   type LessonPatch,
+  type CourseInfoInput,
   type NewLessonInput,
 } from '@/features/admin-catalog/model/types';
 import type {LessonKind} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
-import type {CourseRecord, LessonRecord, UserRecord} from '../data/records';
+import type {CourseRecord, GroupRecord, LessonRecord, UserRecord} from '../data/records';
 import {commit, db, findUser, newId} from '../db';
 import {
   findScormPackage,
@@ -37,6 +39,7 @@ import {
   noContent,
   nowIso,
   paginate,
+  permissionDenied,
   queryParams,
   readJson,
   throttled,
@@ -46,8 +49,7 @@ import {hit} from '../lib/throttle';
 
 /**
  * Catalog management (proposed: docs/catalog-api-de-xuat.md): courses, their modules and
- * lessons, ordering and publishing. Course admins reach the courses they administer, master
- * admins every course; anything else is a 404 like a missing id.
+ * lessons, ordering, publishing, and giving courses to groups. Master admins only.
  */
 
 const LESSON_KINDS: readonly LessonKind[] = ['video', 'scorm', 'survey'];
@@ -55,12 +57,22 @@ const TITLE_MAX = 200;
 
 const courseNotFound = () => apiError(404, 'course_not_found', 'Không tìm thấy khoá học.');
 const moduleNotFound = () => apiError(404, 'module_not_found', 'Không tìm thấy chương.');
+/** Giving courses to groups is the master admin's (the real backend: Django Admin). */
+const masterOnly = () => permissionDenied('Chỉ master admin mới giao khoá học cho lớp.');
 const lessonNotFound = () => apiError(404, 'lesson_not_found', 'Không tìm thấy bài học.');
 
 const statusOf = (course: CourseRecord): CourseStatus =>
   course.published_at ? 'published' : 'draft';
 const lessonsOf = (course: CourseRecord) => course.modules.flatMap(module => module.lessons);
 const byName = (a: string, b: string) => a.localeCompare(b, 'vi');
+
+/** Groups the course is given to. */
+const assignedGroups = (courseId: string) =>
+  db.groups.filter(group =>
+    db.assignments.some(a => a.course_id === courseId && a.group_id === group.id),
+  );
+
+const toGroupOption = ({id, name}: GroupRecord): GroupOption => ({id, name});
 
 export function toCourseSummary(course: CourseRecord): CatalogCourseSummary {
   return {
@@ -105,6 +117,9 @@ function toLesson(lesson: LessonRecord): CatalogLesson {
 function toCourse(course: CourseRecord): CatalogCourse {
   return {
     ...toCourseSummary(course),
+    groups: assignedGroups(course.id)
+      .map(toGroupOption)
+      .sort((a, b) => byName(a.name, b.name)),
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,
@@ -232,8 +247,8 @@ export const catalogHandlers = [
 
   http.post(
     apiPath(endpoints.catalogCourses),
-    withCatalog(async ({request, user}) => {
-      const body = await readJson<{title: string; description: string}>(request);
+    withCatalog(async ({request}) => {
+      const body = await readJson<Partial<CourseInfoInput>>(request);
       const title = readTitle(body.title);
       if (title.error !== undefined) return validationError({title: [title.error]});
       const now = nowIso();
@@ -242,14 +257,14 @@ export const catalogHandlers = [
         title: title.title,
         description: typeof body.description === 'string' ? body.description.trim() : '',
         thumbnail_url: null,
+        estimated_minutes: null,
         published_at: null,
         created_at: now,
         updated_at: now,
         modules: [],
       };
       db.courses.push(course);
-      // A course admin manages what they create; master admins assign admins on the staff page.
-      if (!user.is_master_admin) db.courseAdmins.push({user_id: user.id, course_id: course.id});
+      // A new course belongs to no group: master admins give it to groups afterwards.
       commit();
       return HttpResponse.json(toCourse(course), {status: 201});
     }),
@@ -268,7 +283,7 @@ export const catalogHandlers = [
     withCatalog<{courseId: string}>(async ({request, params, user}) => {
       const course = findManageableCourse(user, params.courseId);
       if (!course) return courseNotFound();
-      const body = await readJson<{title: string; description: string}>(request);
+      const body = await readJson<Partial<CourseInfoInput>>(request);
       if (body.title !== undefined) {
         const title = readTitle(body.title);
         if (title.error !== undefined) return validationError({title: [title.error]});
@@ -290,18 +305,71 @@ export const catalogHandlers = [
         return apiError(
           409,
           'course_assigned',
-          `Khoá học đang được giao cho ${groups} nhóm. Gỡ khỏi các nhóm trước khi xoá.`,
+          `Khoá học đang được giao cho ${groups} lớp. Gỡ khỏi các lớp trước khi xoá.`,
         );
       }
       forgetLessons(new Set(lessonsOf(course).map(lesson => lesson.id)));
       db.courses = db.courses.filter(candidate => candidate !== course);
-      db.courseAdmins = db.courseAdmins.filter(row => row.course_id !== course.id);
       db.certificates = db.certificates.filter(c => c.course_id !== course.id);
       db.learningPaths.forEach(path => {
         path.course_ids = path.course_ids.filter(id => id !== course.id);
       });
       commit();
       return noContent();
+    }),
+  ),
+
+  http.get(
+    apiPath(endpoints.catalogGroups),
+    withCatalog(({request, user}) =>
+      user.is_master_admin
+        ? paginate(
+            request,
+            db.groups.map(toGroupOption).sort((a, b) => byName(a.name, b.name)),
+          )
+        : masterOnly(),
+    ),
+  ),
+
+  http.put(
+    apiPath(endpoints.catalogCourseGroups(':courseId')),
+    withCatalog<{courseId: string}>(async ({request, params, user}) => {
+      if (!user.is_master_admin) return masterOnly();
+      const course = findManageableCourse(user, params.courseId);
+      if (!course) return courseNotFound();
+      const {group_ids: groupIds} = await readJson<{group_ids: unknown}>(request);
+      if (!Array.isArray(groupIds) || groupIds.some(id => typeof id !== 'string')) {
+        return validationError({group_ids: ['Danh sách lớp không hợp lệ.']});
+      }
+      const ids = [...new Set(groupIds as string[])];
+      if (ids.some(id => !db.groups.some(group => group.id === id))) {
+        return validationError({group_ids: ['Có lớp không tồn tại.']});
+      }
+      // Groups that already have the course keep their topics and settings; new ones start with
+      // none; the rest lose it.
+      db.assignments = [
+        ...db.assignments.filter(a => a.course_id !== course.id || ids.includes(a.group_id)),
+        ...ids
+          .filter(id => !db.assignments.some(a => a.course_id === course.id && a.group_id === id))
+          .map(id => ({
+            group_id: id,
+            course_id: course.id,
+            assigned_at: nowIso(),
+            topic_ids: [],
+          })),
+      ];
+      // A group that loses the course loses its settings for it and its place in the group's
+      // learning paths too.
+      db.courseSettings = db.courseSettings.filter(
+        row => row.course_id !== course.id || ids.includes(row.group_id),
+      );
+      db.learningPaths.forEach(path => {
+        if (!ids.includes(path.group_id)) {
+          path.course_ids = path.course_ids.filter(id => id !== course.id);
+        }
+      });
+      commit();
+      return HttpResponse.json(toCourse(course));
     }),
   ),
 

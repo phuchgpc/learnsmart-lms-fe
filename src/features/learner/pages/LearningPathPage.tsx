@@ -1,11 +1,17 @@
-import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
 import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
-import {CoverHero, ErrorState, LoadingState, NotFoundState, PageFrame} from '@/shared/components';
+import {
+  CoverHero,
+  ErrorState,
+  HeroStats,
+  LoadingState,
+  NotFoundState,
+  PageFrame,
+} from '@/shared/components';
+import {useTopBarBreadcrumbs} from '@/shared/layouts/topBarCrumbs';
 import {useLearningPaths} from '../api/queries';
-import {HeroStats} from '../components/HeroStats';
 import {PathCourseSteps} from '../components/PathCourseSteps';
 import {pathProgress} from '../model/progress';
 
@@ -16,6 +22,15 @@ export default function LearningPathPage() {
   const {data, isPending, error, refetch} = useLearningPaths();
   const path = data?.results.find(candidate => candidate.id === pathId);
   usePageTitle(path?.title);
+  // The top bar's breadcrumb: my courses › this learning path.
+  useTopBarBreadcrumbs(
+    path
+      ? [
+          {kind: 'home', label: copy.nav.dashboard, href: paths.home},
+          {kind: 'learningPath', label: path.title},
+        ]
+      : undefined,
+  );
 
   if (isPending) return <LoadingState />;
   if (error) {
@@ -39,17 +54,13 @@ export default function LearningPathPage() {
 
   return (
     <PageFrame width="wide" gap={8}>
-      <Breadcrumbs label={copy.course.breadcrumbLabel}>
-        <BreadcrumbItem href={paths.home}>{copy.nav.dashboard}</BreadcrumbItem>
-        <BreadcrumbItem isCurrent>{path.title}</BreadcrumbItem>
-      </Breadcrumbs>
-      <CoverHero coverUrl={path.cover_url} title={path.title} description={path.description}>
-        <HeroStats
-          items={[
-            copy.path.progress(progress.completed, progress.total),
-            copy.dashboard.stats.progress(progress.percent),
-          ]}
-        />
+      <CoverHero
+        coverUrl={path.cover_url}
+        overline={copy.path.overline}
+        title={path.title}
+        description={path.description}
+      >
+        <HeroStats items={[copy.path.stat(progress.completed, progress.total)]} />
       </CoverHero>
       <PathCourseSteps courses={path.courses} courseHref={course => paths.course(course.id)} />
     </PageFrame>

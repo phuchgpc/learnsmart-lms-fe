@@ -1,4 +1,7 @@
-/** Course admin / master admin: courses, lessons, surveys, learning paths (proposed catalog API). */
+/**
+ * Catalog (proposed): course admins and the master admin write courses, lessons and surveys; the
+ * master admin gives courses to groups. A group's learning paths: its admin and course staff.
+ */
 export const catalog = {
   status: {
     draft: 'Bản nháp',
@@ -13,7 +16,7 @@ export const catalog = {
     courses: (count: number) => `${count} khoá học`,
     questions: (count: number) => `${count} câu hỏi`,
     responses: (count: number) => `${count} câu trả lời`,
-    groups: (count: number) => (count ? `Giao cho ${count} nhóm` : 'Chưa giao cho nhóm nào'),
+    groups: (count: number) => (count ? `Giao cho ${count} lớp` : 'Chưa giao cho lớp nào'),
   },
   admins: (names: string) => `Quản lý: ${names}`,
   noAdmins: 'Chưa có admin khoá học',
@@ -30,7 +33,7 @@ export const catalog = {
       course: 'Khoá học',
       status: 'Trạng thái',
       content: 'Nội dung',
-      groups: 'Nhóm học',
+      groups: 'Lớp học',
       admins: 'Admin khoá học',
       updatedAt: 'Cập nhật',
       actions: 'Thao tác',
@@ -53,7 +56,7 @@ export const catalog = {
     publish: 'Xuất bản',
     unpublish: 'Ẩn khỏi học viên',
     remove: 'Xoá khoá học',
-    removeBlocked: (groups: number) => `Đang giao cho ${groups} nhóm, chưa xoá được`,
+    removeBlocked: (groups: number) => `Đang giao cho ${groups} lớp, chưa xoá được`,
   },
 
   courseInfo: {
@@ -75,7 +78,7 @@ export const catalog = {
 
   publish: {
     title: 'Xuất bản khoá học?',
-    description: 'Học viên của các nhóm được giao khoá học này sẽ thấy và học được ngay.',
+    description: 'Học viên của các lớp được giao khoá học này sẽ thấy và học được ngay.',
     action: 'Xuất bản',
     done: 'Đã xuất bản khoá học.',
     blockedTitle: 'Chưa xuất bản được',
@@ -115,9 +118,25 @@ export const catalog = {
     },
     notFound: {
       title: 'Không tìm thấy khoá học',
-      description: 'Khoá học không tồn tại hoặc bạn không phải admin của khoá học này.',
+      description: 'Khoá học không tồn tại.',
     },
     reordered: 'Đã đổi thứ tự.',
+  },
+
+  courseGroups: {
+    open: 'Giao cho lớp',
+    title: 'Giao khoá học cho lớp',
+    subtitle:
+      'Lớp được giao thấy khoá học khi đã xuất bản. Admin lớp và nhân sự khoá học của lớp đặt cách học riêng cho lớp mình.',
+    field: 'Lớp',
+    placeholder: 'Chọn lớp',
+    searchPlaceholder: 'Tìm lớp',
+    empty: 'Chưa có lớp nào',
+    names: (names: readonly string[]) => names.join(', '),
+    removeWarning: (names: string) =>
+      `${names} sẽ không còn khoá học này, kể cả topic và cài đặt riêng của lớp.`,
+    submit: 'Lưu',
+    success: 'Đã cập nhật các lớp được giao.',
   },
 
   module: {
@@ -405,7 +424,8 @@ export const catalog = {
   paths: {
     pageTitle: 'Learning path',
     description:
-      'Gom khoá học thành lộ trình theo thứ tự. Học viên thấy learning path khi có khoá trong đó được giao cho nhóm của họ.',
+      'Gom các khoá học đã giao cho lớp thành lộ trình theo thứ tự. Học viên của lớp thấy learning path trên trang chủ.',
+    count: (count: number) => `${count} learning path`,
     searchLabel: 'Tìm learning path',
     searchPlaceholder: 'Tên learning path',
     create: 'Tạo learning path',
@@ -446,9 +466,9 @@ export const catalog = {
       validation: {titleRequired: 'Vui lòng nhập tên learning path.'},
     },
     detail: {
-      eyebrow: 'Learning path',
+      overline: 'Learning path',
       back: 'Tất cả learning path',
-      moreActions: 'Thao tác khác với learning path',
+      stat: (count: number) => ({value: `${count}`, label: 'khoá học'}),
       coursesTitle: 'Khoá học trong lộ trình',
       coursesDescription: 'Học viên học theo thứ tự này. Kéo biểu tượng ở cuối dòng để đổi thứ tự.',
       coursesLabel: 'Khoá học trong learning path',
@@ -469,7 +489,8 @@ export const catalog = {
     },
     add: {
       title: 'Thêm khoá học',
-      subtitle: 'Khoá học được thêm vào cuối lộ trình. Bạn chỉ chọn được khoá học mình quản lý.',
+      subtitle:
+        'Khoá học được thêm vào cuối lộ trình. Chỉ chọn được khoá học đã giao cho lớp của bạn.',
       field: 'Khoá học',
       placeholder: 'Chọn khoá học',
       searchPlaceholder: 'Tìm khoá học',

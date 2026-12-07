@@ -34,10 +34,7 @@ export function CoverImage({
         />
       ) : (
         <Center
-          className={cn(
-            'size-full bg-ls-orange-subtle text-ls-orange-strong',
-            isRounded && 'rounded-lg',
-          )}
+          className={cn('size-full bg-brand-subtle text-brand-strong', isRounded && 'rounded-lg')}
         >
           <AppIcon icon={fallbackIcon} size="lg" />
         </Center>

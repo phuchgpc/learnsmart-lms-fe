@@ -9,6 +9,7 @@ import {content} from '@/content/vi';
 import {formatDateTime} from '@/lib/format/date';
 import {ErrorState, LoadingState} from '@/shared/components';
 import {TableFooter} from '@/shared/components/data';
+import {learnerContact} from '@/shared/utils/learnerContact';
 import {useSurveyTextAnswers} from '../api/queries';
 import type {SurveyQuestionResult} from '../model/types';
 
@@ -121,7 +122,7 @@ function TextAnswers({
                   <Text type="supporting" color="secondary">
                     {meta(
                       answer.learner.full_name,
-                      answer.learner.email,
+                      learnerContact(answer.learner),
                       copy.submittedAt(formatDateTime(answer.submitted_at)),
                     )}
                   </Text>

@@ -7,58 +7,63 @@ import type {
   LearningPathListParams,
 } from '../model/types';
 
-/** Learning paths (proposed catalog API §5): any catalog manager edits any path. */
+/**
+ * Learning paths (proposed, mock only): each group owns its paths; the group's admin and course
+ * staff manage them. Another group's path is a 404 `learning_path_not_found`.
+ */
 export const learningPathsApi = {
-  list({search, ...page}: LearningPathListParams = {}) {
-    return apiRequest<Paginated<CatalogLearningPath>>(endpoints.catalogLearningPaths, {
+  list(groupId: string, {search, ...page}: LearningPathListParams = {}) {
+    return apiRequest<Paginated<CatalogLearningPath>>(endpoints.groupLearningPaths(groupId), {
       query: {search, ...toPageQuery(page)},
     });
   },
 
   /** 404 `learning_path_not_found`. */
-  get(pathId: string) {
-    return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPath(pathId));
+  get(groupId: string, pathId: string) {
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPath(groupId, pathId));
   },
 
-  create(input: LearningPathInfoInput) {
-    return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPaths, {
+  create(groupId: string, input: LearningPathInfoInput) {
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPaths(groupId), {
       method: 'POST',
       body: input,
     });
   },
 
-  update(pathId: string, input: Partial<LearningPathInfoInput>) {
-    return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPath(pathId), {
+  update(groupId: string, pathId: string, input: Partial<LearningPathInfoInput>) {
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPath(groupId, pathId), {
       method: 'PATCH',
       body: input,
     });
   },
 
-  remove(pathId: string) {
-    return apiRequest<void>(endpoints.catalogLearningPath(pathId), {method: 'DELETE'});
+  remove(groupId: string, pathId: string) {
+    return apiRequest<void>(endpoints.groupLearningPath(groupId, pathId), {method: 'DELETE'});
   },
 
   /**
-   * The courses in order (replaces the list). A course admin may add only courses they
-   * administer: 400 `validation_error` on `course_ids` otherwise.
+   * The courses in order (replaces the list). Only courses given to the group: 400
+   * `validation_error` on `course_ids` otherwise.
    */
-  setCourses(pathId: string, courseIds: string[]) {
-    return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPathCourses(pathId), {
+  setCourses(groupId: string, pathId: string, courseIds: string[]) {
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPathCourses(groupId, pathId), {
       method: 'PUT',
       body: {course_ids: courseIds},
     });
   },
 
-  uploadCover(pathId: string, image: File) {
+  uploadCover(groupId: string, pathId: string, image: File) {
     const body = new FormData();
     body.append('image', image);
-    return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPathCover(pathId), {
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPathCover(groupId, pathId), {
       method: 'POST',
       body,
     });
   },
 
-  deleteCover(pathId: string) {
-    return apiRequest<void>(endpoints.catalogLearningPathCover(pathId), {method: 'DELETE'});
+  deleteCover(groupId: string, pathId: string) {
+    return apiRequest<void>(endpoints.groupLearningPathCover(groupId, pathId), {
+      method: 'DELETE',
+    });
   },
 };

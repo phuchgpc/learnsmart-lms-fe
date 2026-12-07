@@ -41,6 +41,13 @@ export const GROUP_TABS: readonly GroupTabConfig[] = [
     scope: 'staff',
   },
   {
+    key: 'learning-paths',
+    label: copy.learningPaths,
+    href: paths.admin.groupLearningPaths,
+    requires: 'paths.manage',
+    scope: 'staff',
+  },
+  {
     key: 'certificates',
     label: copy.certificates,
     href: paths.admin.groupCertificates,

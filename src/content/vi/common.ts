@@ -17,6 +17,8 @@ export const common = {
     hidePassword: 'Ẩn mật khẩu',
   },
   areas: {
+    /** Admin top bar landmark: the side-nav toggle and the account menu (which switches areas). */
+    label: 'Khu vực và tài khoản',
     toLearning: 'Trang học tập',
     toAdmin: 'Trang quản trị',
   },
@@ -36,10 +38,16 @@ export const common = {
     in_progress: 'Đang học',
     completed: 'Hoàn thành',
   },
+  /** The person's ID at their company (optional, set by the group admin). */
+  employeeCode: {
+    label: 'Mã số nhân viên',
+    /** Next to a name or an email: "Mã NV XYZ-1001". */
+    short: (code: string) => `Mã NV ${code}`,
+  },
   roles: {
     learner: 'Học viên',
-    group_admin: 'Quản lý nhóm',
-    course_admin: 'Quản lý khoá học',
+    group_admin: 'Quản trị viên lớp học',
+    course_admin: 'Quản trị viên khoá học',
     master_admin: 'Master admin',
   },
 } as const;
