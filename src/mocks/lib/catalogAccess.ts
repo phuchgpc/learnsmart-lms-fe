@@ -1,14 +1,20 @@
 import type {PathParams} from 'msw';
-import type {CourseRecord, LessonRecord, ModuleRecord, UserRecord} from '../data/records';
+import type {
+  CourseRecord,
+  GroupRecord,
+  LessonRecord,
+  ModuleRecord,
+  UserRecord,
+} from '../data/records';
 import {db, isCourseAdminOf} from '../db';
 import {permissionDenied} from './http';
 import {withUser, type UserResolver} from './session';
 
 /**
  * Who may do what with the catalog (proposed catalog API, SAD 5.7): course content — courses,
- * modules, lessons, uploads, the resource library, learning path info — is for master admins only.
- * A group's course admin sets how their group takes a course (groups API) and reorders / adds
- * the courses given to their group in learning paths (`withPaths`).
+ * modules, lessons, uploads, the resource library — is for master admins only. A group's course
+ * admin sets how their group takes a course (groups API) and owns their group's learning paths
+ * (`withPaths`): info, cover and the group's courses in them.
  */
 
 /** Master admins only (403 for everyone else). */
@@ -22,13 +28,20 @@ export function withCatalog<Params extends PathParams = PathParams>(
   );
 }
 
-/** Learning paths: master admins, and course admins within their group's courses. */
-export function withPaths<Params extends PathParams = PathParams>(resolver: UserResolver<Params>) {
-  return withUser<Params>(info =>
-    info.user.is_master_admin || courseAdminGroupOf(info.user)
-      ? resolver(info)
-      : permissionDenied('Chỉ master admin hoặc admin khoá học mới sửa được learning path.'),
-  );
+type CourseAdminResolver<Params extends PathParams> = (
+  info: Parameters<UserResolver<Params>>[0] & {group: GroupRecord},
+) => ReturnType<UserResolver<Params>>;
+
+/** Learning paths: the course admin of a group, for that group's paths (403 for anyone else). */
+export function withPaths<Params extends PathParams = PathParams>(
+  resolver: CourseAdminResolver<Params>,
+) {
+  return withUser<Params>(info => {
+    const group = courseAdminGroupOf(info.user);
+    return group
+      ? resolver({...info, group})
+      : permissionDenied('Chỉ quản trị viên khoá học của lớp mới quản lý được learning path.');
+  });
 }
 
 /** The one group the user is course admin of, if any. */
@@ -36,16 +49,9 @@ export function courseAdminGroupOf(user: UserRecord) {
   return db.groups.find(group => isCourseAdminOf(group, user.id));
 }
 
-/**
- * Ids of the courses the user may place in learning paths: null = every course (master
- * admins), else the courses given to their group.
- */
-export function pathCourseScope(user: UserRecord): Set<string> | null {
-  if (user.is_master_admin) return null;
-  const group = courseAdminGroupOf(user);
-  return new Set(
-    db.assignments.filter(a => a.group_id === group?.id).map(assignment => assignment.course_id),
-  );
+/** Ids of the courses given to a group: the only ones its learning paths may hold. */
+export function groupCourseIds(groupId: string): Set<string> {
+  return new Set(db.assignments.filter(a => a.group_id === groupId).map(a => a.course_id));
 }
 
 export function manageableCourses(user: UserRecord): CourseRecord[] {

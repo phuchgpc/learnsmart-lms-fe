@@ -18,4 +18,8 @@ export const features = {
    * returns are shown either way.
    */
   employeeCode: env.useMock,
+  /** `POST /me/avatar/`: "Đổi ảnh" on the profile page (removing works on the real backend). */
+  avatarUpload: env.useMock,
+  /** `GET /me/contacts/`: the group admins' names and emails on the support page. */
+  supportContacts: env.useMock,
 } as const;

@@ -621,6 +621,10 @@
     --astryx-section-padding: var(--spacing-3);
   }
 
+  .astryx-empty-state-title {
+    font-weight: var(--font-weight-normal);
+  }
+
   .astryx-tab-indicator[data-selected="selected"] {
     background-color: var(--ls-color-brand);
   }

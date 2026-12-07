@@ -31,7 +31,7 @@ export default function CertificateTemplatesPage() {
   });
 
   return (
-    <Page title={copy.pageTitle} description={copy.description}>
+    <Page title={copy.pageTitle}>
       <HStack gap={3} wrap="wrap" vAlign="end">
         <SearchField
           label={copy.searchLabel}

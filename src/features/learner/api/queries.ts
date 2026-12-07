@@ -121,8 +121,12 @@ export function useSubmitSurvey(lessonId: string) {
   });
 }
 
-export function useCertificates() {
-  return useQuery({queryKey: learnerKeys.certificates(), queryFn: learnerApi.listCertificates});
+export function useCertificates({isEnabled = true} = {}) {
+  return useQuery({
+    queryKey: learnerKeys.certificates(),
+    queryFn: learnerApi.listCertificates,
+    enabled: isEnabled,
+  });
 }
 
 /** Fetches a fresh link and starts the download. */

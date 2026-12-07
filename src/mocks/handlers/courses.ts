@@ -2,7 +2,7 @@ import {HttpResponse, http} from 'msw';
 import type {CourseDetail, CourseSummary, LessonSummary} from '@/features/learner/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {CourseRecord, UserRecord} from '../data/records';
-import {db} from '../db';
+import {activeGroupIds, db} from '../db';
 import {learnerLessonRequired, learnerSettings} from '../lib/courseSettings';
 import {apiError, apiPath, matches, paginate, permissionDenied, queryParams} from '../lib/http';
 import {
@@ -24,7 +24,7 @@ function toSummary(user: UserRecord, course: CourseRecord, groupId?: string | nu
     description: course.description,
     thumbnail_url: course.thumbnail_url,
     estimated_minutes: course.estimated_minutes,
-    is_required: learnerSettings(user, course, groupId).is_required,
+    is_required: learnerSettings(user, course.id, groupId).is_required,
     ...courseProgressOf(user.id, course),
   };
 }
@@ -34,7 +34,7 @@ function toDetail(user: UserRecord, course: CourseRecord): CourseDetail {
   return {
     ...toSummary(user, course),
     certificate: certificate ? {id: certificate.id, issued_at: certificate.issued_at} : null,
-    is_sequential: learnerSettings(user, course).is_sequential,
+    is_sequential: learnerSettings(user, course.id).is_sequential,
     modules: course.modules.map(module => ({
       id: module.id,
       title: module.title,
@@ -80,7 +80,10 @@ export const courseHandlers = [
     withUser(({request, user}) => {
       if (!isLearner(user)) return permissionDenied();
       const visible = new Map(visibleCourses(user).map(course => [course.id, course]));
+      // The paths of the learner's groups (each group owns its paths).
+      const groupIds = new Set(activeGroupIds(user.id));
       const paths = db.learningPaths
+        .filter(path => groupIds.has(path.group_id))
         .map(path => ({
           id: path.id,
           title: path.title,

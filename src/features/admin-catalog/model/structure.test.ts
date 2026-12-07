@@ -7,7 +7,6 @@ const lesson = (id: string): CatalogLesson => ({
   title: id,
   kind: 'video',
   order: 0,
-  is_required: false,
   video: null,
   scorm_package: null,
   survey: null,

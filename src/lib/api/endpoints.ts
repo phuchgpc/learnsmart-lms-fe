@@ -14,6 +14,10 @@ export const oauthEndpoints = {
 export const endpoints = {
   me: '/me/',
   mePassword: '/me/password/',
+  /** Proposed (mock only): upload the user's own avatar (multipart `image`). */
+  meAvatar: '/me/avatar/',
+  /** Proposed (mock only): the admins of the learner's groups, for the support page. */
+  meContacts: '/me/contacts/',
 
   passwordReset: {
     request: '/auth/password-reset/',

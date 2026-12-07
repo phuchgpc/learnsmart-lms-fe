@@ -2,10 +2,16 @@ import {useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {usePageTitle} from '@/app/router/pageTitle';
 import {content} from '@/content/vi';
-import {CoverHero, ErrorState, LoadingState, NotFoundState, PageFrame} from '@/shared/components';
+import {
+  CoverHero,
+  ErrorState,
+  HeroStats,
+  LoadingState,
+  NotFoundState,
+  PageFrame,
+} from '@/shared/components';
 import {useTopBarBreadcrumbs} from '@/shared/layouts/topBarCrumbs';
 import {useLearningPaths} from '../api/queries';
-import {HeroStats} from '../components/HeroStats';
 import {PathCourseSteps} from '../components/PathCourseSteps';
 import {pathProgress} from '../model/progress';
 

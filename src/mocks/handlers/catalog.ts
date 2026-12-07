@@ -45,7 +45,7 @@ import {
   validationError,
 } from '../lib/http';
 import {hit} from '../lib/throttle';
-import {clearLessonOverrides} from '../lib/courseSettings';
+import {newAssignmentSettings} from '../lib/courseSettings';
 
 /**
  * Catalog management (proposed: docs/catalog-api-de-xuat.md): courses, their modules and
@@ -90,8 +90,6 @@ export function toCourseSummary(course: CourseRecord): CatalogCourseSummary {
     lesson_count: lessonsOf(course).length,
     group_count: new Set(db.assignments.filter(a => a.course_id === course.id).map(a => a.group_id))
       .size,
-    is_required: course.is_required ?? false,
-    is_sequential: course.is_sequential ?? false,
     admins: assignedGroups(course.id)
       .map(group => (group.course_admin_id ? findUser(group.course_admin_id) : undefined))
       .filter((user): user is UserRecord => Boolean(user))
@@ -109,7 +107,6 @@ function toLesson(lesson: LessonRecord): CatalogLesson {
     title: lesson.title,
     kind: lesson.kind,
     order: lesson.order,
-    is_required: lesson.is_required ?? false,
     video: video ? toVideoAsset(video) : null,
     scorm_package: pkg ? toScormPackage(pkg) : null,
     survey: lesson.survey
@@ -184,8 +181,7 @@ export function lessonProblem(lesson: LessonRecord): string | null {
 /** Uploads to attach, checked against the lesson kind. Field errors keyed like the API. */
 function readContent(kind: LessonKind, body: Partial<LessonPatch>, existing?: LessonRecord) {
   const errors: Record<string, string[]> = {};
-  const content: Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey' | 'is_required'> =
-    {};
+  const content: Pick<LessonRecord, 'video_id' | 'scorm_package_id' | 'survey'> = {};
 
   if (body.video_id !== undefined) {
     const video = findVideo(body.video_id);
@@ -202,12 +198,6 @@ function readContent(kind: LessonKind, body: Partial<LessonPatch>, existing?: Le
     } else if (pkg.state === 'uploading') {
       errors.scorm_package_id = ['Gói SCORM chưa tải lên xong.'];
     } else content.scorm_package_id = pkg.id;
-  }
-  if (typeof body.is_required === 'boolean') content.is_required = body.is_required;
-  if (body.is_required !== undefined && typeof body.is_required !== 'boolean') {
-    errors.is_required = ['Phải là true hoặc false.'];
-  } else if (body.is_required && kind !== 'video') {
-    errors.is_required = ['Chỉ bài học video mới đặt được bắt buộc.'];
   }
   if (Object.keys(errors).length) return {error: validationError(errors)};
 
@@ -272,8 +262,6 @@ export const catalogHandlers = [
         description: typeof body.description === 'string' ? body.description.trim() : '',
         thumbnail_url: null,
         estimated_minutes: null,
-        is_required: body.is_required === true,
-        is_sequential: body.is_sequential === true,
         published_at: null,
         created_at: now,
         updated_at: now,
@@ -306,14 +294,6 @@ export const catalogHandlers = [
         course.title = title.title;
       }
       if (typeof body.description === 'string') course.description = body.description.trim();
-      // The master admin's default reaches every group: a group's own setting for what they
-      // change is dropped, so the new value applies everywhere.
-      for (const field of ['is_required', 'is_sequential'] as const) {
-        const value = body[field];
-        if (typeof value !== 'boolean' || value === (course[field] ?? false)) continue;
-        course[field] = value;
-        db.assignments.filter(a => a.course_id === course.id).forEach(a => (a[field] = null));
-      }
       changed(course);
       return HttpResponse.json(toCourse(course));
     }),
@@ -377,10 +357,15 @@ export const catalogHandlers = [
             course_id: course.id,
             assigned_at: nowIso(),
             topic_ids: [],
-            is_required: null,
-            is_sequential: null,
+            ...newAssignmentSettings(),
           })),
       ];
+      // A group that loses the course loses it from its learning paths too.
+      db.learningPaths.forEach(path => {
+        if (!ids.includes(path.group_id)) {
+          path.course_ids = path.course_ids.filter(id => id !== course.id);
+        }
+      });
       commit();
       return HttpResponse.json(toCourse(course));
     }),
@@ -575,13 +560,6 @@ export const catalogHandlers = [
       }
       const result = readContent(found.lesson.kind, body, found.lesson);
       if (result.error) return result.error;
-      // The master admin's default reaches every group, as for the course's settings.
-      if (
-        typeof body.is_required === 'boolean' &&
-        body.is_required !== (found.lesson.is_required ?? false)
-      ) {
-        clearLessonOverrides(found.course.id, found.lesson.id);
-      }
       Object.assign(found.lesson, result.content, title ? {title} : {});
       changed(found.course);
       return HttpResponse.json(toLesson(found.lesson));

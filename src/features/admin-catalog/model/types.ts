@@ -27,10 +27,6 @@ export type CatalogCourseSummary = {
   lesson_count: number;
   /** Groups the course is assigned to. An assigned course cannot be deleted. */
   group_count: number;
-  /** Default for every group: a required course (vs. optional). A group's course admin may differ. */
-  is_required: boolean;
-  /** Default for every group: lessons must be taken in order. A group's course admin may differ. */
-  is_sequential: boolean;
   /** Course admins of the groups the course is given to. */
   admins: PersonRef[];
   updated_at: string;
@@ -168,8 +164,6 @@ export interface CatalogLesson {
   title: string;
   kind: LessonKind;
   order: number;
-  /** Video lessons: learners cannot skip through a required video. Proposed field. */
-  is_required: boolean;
   /** kind `video`; null until a video is attached. */
   video: VideoAsset | null;
   /** kind `scorm`; null until a package is attached. */
@@ -208,8 +202,6 @@ export interface CatalogCourseListParams {
 export interface CourseInfoInput {
   title: string;
   description: string;
-  is_required?: boolean;
-  is_sequential?: boolean;
 }
 
 /** Full order of modules and their lessons (a lesson may move to another module). */
@@ -235,7 +227,6 @@ export interface SurveyInput {
 export interface NewLessonInput {
   title: string;
   kind: LessonKind;
-  is_required?: boolean;
   video_id?: string;
   scorm_package_id?: string;
   survey?: SurveyInput;
@@ -244,7 +235,6 @@ export interface NewLessonInput {
 /** The kind never changes; attach another upload to replace the content. */
 export interface LessonPatch {
   title?: string;
-  is_required?: boolean;
   video_id?: string;
   scorm_package_id?: string;
   survey?: SurveyInput;

@@ -19,7 +19,7 @@ export function HeroStats({items}: {items: readonly HeroStat[]}) {
       {items.map(({value, label}) => (
         <HStack as="li" key={label}>
           <Badge
-            className="px-3 py-2 text-white bg-white/20"
+            className="bg-white/20 px-3 py-2 text-white"
             label={
               <>
                 <Text type="label" color="inherit" weight="bold">

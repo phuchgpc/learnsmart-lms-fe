@@ -9,7 +9,6 @@ import {BookOpen, PencilLine, X} from 'lucide-react';
 import {content} from '@/content/vi';
 import {AppIcon, CoverImage} from '@/shared/components';
 import type {PathCourse} from '../model/types';
-import {CourseStatusBadge} from './CourseStatusBadge';
 
 const copy = content.catalog.paths.detail;
 
@@ -68,7 +67,6 @@ export function PathCoursesList({courses, courseHref, onReorder, onRemove}: Path
             description={course.status === 'draft' ? copy.draftNote : undefined}
             endContent={
               <HStack gap={2} vAlign="center">
-                <CourseStatusBadge status={course.status} />
                 <MoreMenu label={copy.courseActions(course.title)} alignment="end" items={items} />
               </HStack>
             }

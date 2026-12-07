@@ -20,7 +20,8 @@ export const PERMISSIONS = [
   'courses.settings',
   'topics.manage',
   'library.view',
-  // Learning paths: master admins fill any path, course admins only with their group's courses.
+  // Learning paths: each group owns its own; the group's course admin manages them (info, cover,
+  // the group's courses in them).
   'paths.manage',
   'staff.manage',
   // Course content: courses, modules, lessons, uploads, the resource library. Master admins only.
@@ -37,8 +38,8 @@ export type Permission = (typeof PERMISSIONS)[number];
  * Role → permissions (SAD 5.7). Master admin's "everything" is limited to the areas the SPA
  * has: the group screens work per administered group, so master admins see staff and
  * catalog only until the backend lets them see every group. A course admin (one per group, one
- * group each) works inside their group's courses, library and learning paths; the course content
- * itself is the master admin's.
+ * group each) works inside their group's courses, library and learning paths (the paths are the
+ * group's own); the course content itself is the master admin's.
  */
 const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
   learner: ['learn'],
@@ -69,7 +70,6 @@ const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
     'admin.access',
     'staff.manage',
     'catalog.manage',
-    'paths.manage',
     'content.upload',
     'certificates.manage',
   ],

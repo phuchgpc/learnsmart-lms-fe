@@ -119,7 +119,7 @@ export function lessonLockedResponse(
   found: {course: CourseRecord; lesson: LessonRecord},
 ) {
   // A learner in several groups is held to the strictest of them (see learnerSettings).
-  if (!learnerSettings(user, found.course).is_sequential) return null;
+  if (!learnerSettings(user, found.course.id).is_sequential) return null;
   const locked = lockedLessonIds({
     is_sequential: true,
     modules: found.course.modules.map(module => ({

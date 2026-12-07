@@ -27,7 +27,19 @@ function handle(value: RouteHandle): RouteHandle {
   return value;
 }
 
-const {auth, learner, admin, catalog, certificates, reports, staff, surveys, errors} = content;
+const {
+  auth,
+  learner,
+  profile,
+  support,
+  admin,
+  catalog,
+  certificates,
+  reports,
+  staff,
+  surveys,
+  errors,
+} = content;
 
 /** Session-restore spinner inside the auth layout's form column. */
 const AUTH_LOADING = <LoadingState />;
@@ -111,12 +123,19 @@ export const routes: RouteObject[] = [
                 ...page(() => import('@/features/learner/pages/LessonPage')),
               },
               {
+                path: patterns.profile,
+                handle: handle({title: profile.pageTitle}),
+                ...page(() => import('@/features/profile/pages/ProfilePage')),
+              },
+              {
+                path: patterns.support,
+                handle: handle({title: support.pageTitle}),
+                ...page(() => import('@/features/support/pages/SupportPage')),
+              },
+              {
+                // Certificates moved into the profile (old links and bookmarks land there).
                 path: patterns.certificates,
-                handle: handle({title: learner.certificates.pageTitle}),
-                // No certificates API yet: only the mock has the page.
-                ...(features.certificates
-                  ? page(() => import('@/features/learner/pages/CertificatesPage'))
-                  : {loader: () => redirect(patterns.home)}),
+                loader: () => redirect(patterns.profile),
               },
               {
                 path: patterns.changePassword,

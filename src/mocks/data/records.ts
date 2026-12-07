@@ -60,8 +60,6 @@ export interface LessonRecord {
   title: string;
   kind: LessonKind;
   order: number;
-  /** Video lessons: a required video cannot be skipped through. Proposed field. */
-  is_required?: boolean;
   /** kind `video`: the uploaded video (`db.videos`); missing until one is attached. */
   video_id?: string;
   /** kind `scorm`: the uploaded package (`db.scormPackages`). */
@@ -84,10 +82,6 @@ export interface CourseRecord {
   thumbnail_url: string | null;
   /** Estimated time to finish the course, in minutes; null = no estimate yet. */
   estimated_minutes: number | null;
-  /** A required course (vs. optional). Proposed field. */
-  is_required?: boolean;
-  /** Lessons must be taken in order. Proposed field. */
-  is_sequential?: boolean;
   /** null = draft: hidden from learners. */
   published_at: string | null;
   created_at: string;
@@ -135,17 +129,20 @@ export interface AssignmentRecord {
   assigned_at: string;
   topic_ids: string[];
   /**
-   * This group's own settings for the course; absent / null = the course's default. Set by the
-   * group's course admin, so they never touch the other groups taking the course.
+   * How this group takes the course, set by the group's course admin only (the master admin
+   * just gives the course to the group). A new assignment starts optional, in free order, with
+   * no video that must be watched through.
    */
-  is_required?: boolean | null;
-  is_sequential?: boolean | null;
-  /** This group's own "must watch" flag per video lesson id; absent = the lesson's default. */
-  lesson_required?: Record<string, boolean>;
+  is_required: boolean;
+  is_sequential: boolean;
+  /** Video lesson ids this group's learners must watch through (no seeking forward). */
+  lesson_required: Record<string, boolean>;
 }
 
 export interface LearningPathRecord {
   id: string;
+  /** The group that owns the path: its course admin manages it, its learners see it. */
+  group_id: string;
   title: string;
   description: string;
   cover_url: string | null;

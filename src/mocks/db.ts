@@ -8,7 +8,7 @@ import type {GroupRecord, MockDatabase, UserRecord} from './data/records';
  * restores the seed.
  */
 /** Bump when the seed changes so open tabs drop stale saved data. */
-const STORAGE_KEY = 'learnsmart.mock-db.v17';
+const STORAGE_KEY = 'learnsmart.mock-db.v19';
 
 function storage(): Storage | null {
   try {

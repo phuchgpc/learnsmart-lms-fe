@@ -1,6 +1,5 @@
 import {useMemo} from 'react';
 import {createReorderable} from '@astryxdesign/core';
-import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -105,9 +104,6 @@ export function ModuleSection({
                   description={lessonSummary(lesson)}
                   endContent={
                     <HStack gap={2} vAlign="center">
-                      {lesson.is_required && (
-                        <Badge variant="brand-soft" label={copy.lesson.required} />
-                      )}
                       {issue && <LessonIssueBadge issue={issue} />}
                       <MoreMenu
                         label={copy.lesson.actionsLabel(lesson.title)}

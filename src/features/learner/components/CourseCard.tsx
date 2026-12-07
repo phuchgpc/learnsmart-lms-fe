@@ -16,7 +16,7 @@ export interface CourseCardProps {
 }
 
 /** Course tile: cover, status (+ progress ring), title, short description. The whole card is the link. */
-export function CourseCard({course, href }: CourseCardProps) {
+export function CourseCard({course, href}: CourseCardProps) {
   return (
     <VStack className="group relative isolate h-full">
       {/* A soft orange background that blooms behind the card as it grows. */}

@@ -4,6 +4,7 @@ export {BrandHomeLink, BrandLogo, BrandMark, type BrandLogoProps} from './BrandM
 export {ColorSwatch, type ColorSwatchProps} from './ColorSwatch';
 export {CountUp, type CountUpProps} from './CountUp';
 export {CoverHero, type CoverHeroProps} from './CoverHero';
+export {HeroStats, type HeroStat} from './HeroStats';
 export {CoverImage, type CoverImageProps} from './CoverImage';
 export {DiscoverButton, type DiscoverButtonProps} from './DiscoverButton';
 export {ErrorState, type ErrorStateProps} from './ErrorState';

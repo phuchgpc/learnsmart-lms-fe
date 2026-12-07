@@ -53,7 +53,7 @@ export function adminNavGroups(groups: readonly {id: string; name: string}[]): N
   };
 }
 
-/** Learning paths (master and course admins), course content and system (master admins). */
+/** Learning paths (course admins: their group's), course content and system (master admins). */
 export const adminNavCatalog: NavSectionConfig[] = [
   {
     key: 'learning',

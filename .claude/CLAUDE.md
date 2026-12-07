@@ -9,8 +9,8 @@ extends Neutral), Tailwind v4 via the Astryx bridge, React Router, TanStack Quer
 API contract: `docs/LMS-frontend-integration.md` (OAuth2 password grant at `/o/token/`, REST at `/api/v1/`, errors
 `{code, message, errors, request_id}`, roles `learner` / `group_admin`). Paths in `src/lib/api/endpoints.ts`; feature
 APIs + TanStack hooks in `src/features/*/api`. The backend covers auth, learner, lessons (video / SCORM / survey), group admin and survey results; the rest (dashboard,
-reports, certificates, staff, catalog, uploads, group accent color, learner employee code) is mock-only and hidden against the real backend via `src/config/features.ts`.
-Mock-only roles: `master_admin` owns course content (catalog, uploads, resource library, learning path info) and gives courses to groups; `course_admin` is one per group and one group each — it sets how its group takes a course (required / in order, topics; per-group overrides on the assignment), manages the group library and the group's courses in learning paths, never the content.
+reports, certificates, staff, catalog, uploads, group accent color, learner employee code, avatar upload, support contacts) is mock-only and hidden against the real backend via `src/config/features.ts`.
+Mock-only roles: `master_admin` owns course content (catalog, uploads, resource library) and gives courses to groups, nothing more; `course_admin` is one per group and one group each — it alone sets how its group takes a course (required / in order / videos to watch through, topics; stored on the assignment, no course-level default), manages the group library and owns the group's learning paths (each group has its own: info, cover, the group's courses in order), never the course content.
 `VITE_API_MOCK=true` runs an MSW mock backend (`src/mocks`) on the same URLs, **in the real backend's shapes**. **When adding or changing an endpoint, update together:** the API function,
 its mock handler, and `src/mocks/api-contract.test.ts` (`npm test`). Real-backend smoke test: `src/integration` (see README).
 

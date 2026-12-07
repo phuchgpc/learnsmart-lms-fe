@@ -1,16 +1,10 @@
 import {useEffect, useEffectEvent} from 'react';
 import {zodResolver} from '@hookform/resolvers/zod';
-import {Text} from '@astryxdesign/core/Text';
 import {BookOpen} from 'lucide-react';
 import {useForm} from 'react-hook-form';
 import {content} from '@/content/vi';
 import {FormDialog} from '@/shared/components/data';
-import {
-  FormErrorBanner,
-  FormSwitchField,
-  FormTextAreaField,
-  FormTextField,
-} from '@/shared/components/form';
+import {FormErrorBanner, FormTextAreaField, FormTextField} from '@/shared/components/form';
 import {useFormSubmit} from '@/shared/hooks/useFormSubmit';
 import {useNotify} from '@/shared/hooks/useNotify';
 import {
@@ -48,8 +42,6 @@ export function CourseInfoDialog({course, isOpen, onOpenChange, onCreated}: Cour
   const savedValues = (): CourseInfoValues => ({
     title: course?.title ?? '',
     description: course?.description ?? '',
-    isRequired: course?.is_required ?? false,
-    isSequential: course?.is_sequential ?? false,
   });
   const form = useForm<CourseInfoValues>({
     resolver: zodResolver(courseInfoSchema),
@@ -67,8 +59,6 @@ export function CourseInfoDialog({course, isOpen, onOpenChange, onCreated}: Cour
       const input = {
         title: values.title.trim(),
         description: values.description.trim(),
-        is_required: values.isRequired,
-        is_sequential: values.isSequential,
       };
       if (!course) {
         const created = await createCourse.mutateAsync(input);
@@ -77,12 +67,7 @@ export function CourseInfoDialog({course, isOpen, onOpenChange, onCreated}: Cour
         onCreated?.(created);
         return;
       }
-      if (
-        input.title !== course.title ||
-        input.description !== course.description ||
-        input.is_required !== course.is_required ||
-        input.is_sequential !== course.is_sequential
-      ) {
+      if (input.title !== course.title || input.description !== course.description) {
         await updateCourse.mutateAsync(input);
       }
       if (thumbnail.change === 'upload' && thumbnail.file) {
@@ -116,23 +101,6 @@ export function CourseInfoDialog({course, isOpen, onOpenChange, onCreated}: Cour
         description={copy.descriptionHint}
         rows={3}
       />
-      <FormSwitchField
-        control={form.control}
-        name="isRequired"
-        label={copy.isRequired}
-        description={copy.isRequiredHint}
-      />
-      <FormSwitchField
-        control={form.control}
-        name="isSequential"
-        label={copy.isSequential}
-        description={copy.isSequentialHint}
-      />
-      {course && course.group_count > 0 && (
-        <Text type="supporting" color="secondary">
-          {copy.defaultsNote(course.group_count)}
-        </Text>
-      )}
       {course && (
         <ImageDraftField
           draft={thumbnail}

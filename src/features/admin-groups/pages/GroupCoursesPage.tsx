@@ -130,7 +130,6 @@ export default function GroupCoursesPage() {
       {canEditSettings && (
         <CourseSettingsDialog
           groupId={group.id}
-          groupName={group.name}
           course={editingSettings}
           onClose={() => setEditingSettings(null)}
         />

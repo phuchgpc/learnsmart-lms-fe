@@ -60,6 +60,23 @@ export const authApi = {
     return toCurrentUser(dto);
   },
 
+  /**
+   * Proposed (mock only): the user's own avatar, multipart field `image` (a square JPEG / PNG /
+   * WebP the browser has already re-drawn, see features/profile). The server checks the bytes
+   * and re-encodes it. 400 `validation_error` (`errors.image`).
+   */
+  async uploadAvatar(image: Blob): Promise<CurrentUser> {
+    const body = new FormData();
+    const extension = image.type === 'image/webp' ? 'webp' : 'jpg';
+    body.append('image', image, `avatar.${extension}`);
+    return toCurrentUser(await apiRequest<MeDto>(endpoints.meAvatar, {method: 'POST', body}));
+  },
+
+  /** §6.2 — `avatar: ""` removes the picture. */
+  removeAvatar(): Promise<CurrentUser> {
+    return authApi.updateMe({avatar: ''});
+  },
+
   /** §4 — other sessions are signed out; this one stays. */
   changePassword({currentPassword, newPassword}: PasswordChange): Promise<void> {
     return apiRequest<void>(endpoints.mePassword, {

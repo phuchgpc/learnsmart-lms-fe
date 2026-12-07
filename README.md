@@ -65,9 +65,10 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   "Ngân hàng XYZ - Cấp lãnh đạo - Lớp 01" (leaders, 5 seats). Covers come from the presets in
   `public/image/class-image` (`src/shared/config/groupCovers.ts`); a group admin picks one or
   uploads an image, and a group without a cover shows the default.
-- Catalogue: 3 learning paths — "Trải nghiệm khách hàng" (10 CX courses, one a draft),
-  "Training và Đào tạo" (3) and "Quản lý và Lãnh đạo" (3). Each group gets 3 CX courses plus
-  all 6 training and leadership courses (`binh.tran` is in both groups). `chi.le` sees the
+- Learning paths belong to a group: each group has "Trải nghiệm khách hàng" (its 3 CX
+  courses), "Training và Đào tạo" (3) and "Quản lý và Lãnh đạo" (3) — Lớp A's are `lp-cx`,
+  `lp-training`, `lp-leadership`, Lớp B's end in `-b`. Each group gets 3 CX courses plus all 6
+  training and leadership courses (`binh.tran` is in both groups). `chi.le` sees the
   empty state.
 - Emails are not sent: links print to the browser console and `__mock.outbox`.
 - Quick links: `/reset-password?uid=u-an&token=demo`, `/set-password?uid=u-dung&token=demo`;
@@ -102,12 +103,11 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
 - Course admin (proposed API): `trang.dang` opens just her group (`/admin/groups/g-lop-a/courses`)
   — never the course content. Per course: required / optional, lessons in order / free, which
   videos must be watched through, and topics (`GET`/`PATCH /groups/{id}/courses/{courseId}/`);
-  all apply to that group only (overrides on the assignment). A `master` change of a course or
-  video default replaces the groups' own setting. A learner in several groups gets the strictest
-  setting. She uploads to and cleans up the group library. In learning paths
-  (`/admin/learning-paths`) she sees only her group's courses and adds, removes and reorders them;
-  the path's other courses stay hidden and keep their places. Creating, renaming and deleting
-  paths is `master`'s.
+  all apply to that group only (stored on the assignment; a newly given course starts optional,
+  in free order, no video locked). `master` only gives courses to groups and has no say in these.
+  A learner in several groups gets the strictest setting. She uploads to and cleans up the group library. She owns her group's
+  learning paths (`/admin/learning-paths`): creates, renames, sets the description and cover,
+  deletes, and fills them with the group's courses in order. `master` has no learning paths.
 - Resource library (proposed API): `/admin/resources` (`master` only) lists every finished
   upload — filter by kind, state and usage, watch a ready video, see the lessons using a file,
   upload ahead, delete unused files. The lesson dialog picks a ready file from the library
@@ -127,7 +127,13 @@ Accounts (same as the backend's `make seed`), password **`Passw0rd!dev`**:
   within a group (`409 employee_code_taken`). Shown next to the email in learner lists, reports,
   survey answers and the account menu; searchable and sortable. Most frontline seed learners
   have one (`XYZ-…`), a few do not.
-- Not simulated: XLSX import (CSV only), avatar storage, Turnstile.
+- Profile and support (proposed API): the account menu leads to "Hồ sơ" (`/profile`: avatar,
+  name / email / employee code read-only, completed courses, certificates, sign out) and "Hỗ trợ"
+  (`/support`: FAQ, then the group admins' emails from `GET /me/contacts/`). A new avatar is checked
+  from its bytes (JPEG / PNG / WebP only, ≤ 5 MB, header size checked before decoding), cropped
+  and re-drawn as a 512 px WebP in the browser, then sent to `POST /me/avatar/`; the mock checks
+  the bytes again and keeps it as a data URL. `/certificates` now redirects to the profile.
+- Not simulated: XLSX import (CSV only), Turnstile.
 
 ## SCORM
 
@@ -142,9 +148,9 @@ the package in an iframe; commits go to `scorm/commit/`, the last one to `scorm/
 Everything the backend has today (auth, learner courses / lessons / video progress / SCORM /
 survey, group admin: groups, learners, topics, courses, library, survey results) is wired to it.
 Dashboard, reports, certificates, staff, catalogue / uploads, resource library, certificate
-templates, the group accent color and the employee code have no endpoints yet: they run only on
-the mock (`src/config/features.ts` hides dashboard, certificates, the accent picker and the
-employee code inputs against the real backend). Smoke test of the real API layer against a
+templates, the group accent color, the employee code, avatar upload and support contacts have no
+endpoints yet: they run only on the mock (`src/config/features.ts` hides them against the real
+backend). Smoke test of the real API layer against a
 seeded backend (`make seed`):
 
 ```bash

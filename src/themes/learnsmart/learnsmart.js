@@ -513,6 +513,11 @@ export const learnsmartTheme = {
         "padding": "var(--spacing-3)"
       }
     },
+    "empty-state-title": {
+      "base": {
+        "fontWeight": "var(--font-weight-normal)"
+      }
+    },
     "tab-indicator": {
       "selected": {
         "backgroundColor": "var(--ls-color-brand)"

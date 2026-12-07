@@ -70,7 +70,6 @@ export default function StaffMemberPage() {
         </VStack>
       }
       title={staff.full_name}
-      description={staff.email}
       actions={<StaffActionsMenu member={staff} onAction={actions.run} />}
     >
       <HStack gap={3} vAlign="center" wrap="wrap">

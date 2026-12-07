@@ -23,6 +23,13 @@ import {
   type VideoAsset,
 } from '@/features/admin-catalog/model/types';
 import {learnerApi} from '@/features/learner/api/learnerApi';
+import {
+  exeBytes,
+  pngBytes,
+  svgBytes,
+  webpExtendedBytes,
+} from '@/features/profile/model/imageBytes.fixtures';
+import {supportApi} from '@/features/support/api/supportApi';
 import {endpoints} from '@/lib/api/endpoints';
 import {ApiError} from '@/lib/api/errors';
 import {apiRequest} from '@/lib/api/request';
@@ -393,23 +400,20 @@ describe('course attributes (proposed): required, in order, no skipping ahead', 
     expect(done.status).toBe('completed');
   });
 
-  it('lets master admins set the defaults: videos only, courses freely', async () => {
+  it('gives master admins no say in how groups take a course', async () => {
     await signIn('master@example.com');
-    const course = await catalogApi.updateCourse('c-cx-101', {is_sequential: true});
-    expect(course).toMatchObject({is_required: true, is_sequential: true});
-    const lessons = course.modules.flatMap(module => module.lessons);
-    expect(lessons.map(lesson => lesson.is_required)).toEqual([true, false, false]);
-
-    const video = await catalogApi.updateLesson('c-cx-101-m1-l2', {is_required: true});
-    expect(video.is_required).toBe(true);
-    await expectApiError(
-      catalogApi.updateLesson('c-cx-101-m1-l3', {is_required: true}),
-      400,
-      'validation_error',
-    );
-    expect((await catalogApi.updateCourse('c-cx-101', {is_required: false})).is_required).toBe(
-      false,
-    );
+    const course = await catalogApi.getCourse('c-cx-101');
+    expect(course).not.toHaveProperty('is_required');
+    expect(course).not.toHaveProperty('is_sequential');
+    expect(course.modules[0]?.lessons[0]).not.toHaveProperty('is_required');
+    // A setting sent along is ignored: the course has none.
+    const updated = await catalogApi.updateCourse('c-cx-101', {
+      title: course.title,
+      ...({is_required: false} as object),
+    });
+    expect(updated).not.toHaveProperty('is_required');
+    await signIn('an.nguyen@example.com');
+    expect(await learnerApi.getCourse('c-cx-101')).toMatchObject({is_required: true});
   });
 });
 
@@ -1111,76 +1115,57 @@ describe('catalog: courses, lessons, uploads, learning paths (proposed)', () => 
     expect(reworded.survey?.questions[0]?.prompt).toBe('Câu hỏi mới?');
   });
 
-  it('learning paths: master admins fill them, course admins see and order their group courses', async () => {
-    await signIn('master@example.com');
+  it("learning paths: each group's course admin owns the group's paths", async () => {
+    // Trang is the course admin of Lớp A: she sees Lớp A's paths only.
+    await signIn('trang.dang@example.com');
+    expect((await learningPathsApi.list()).results.map(p => p.id)).toEqual([
+      'lp-cx',
+      'lp-training',
+      'lp-leadership',
+    ]);
+    await expectApiError(learningPathsApi.get('lp-cx-b'), 404, 'learning_path_not_found');
+
     const path = await learningPathsApi.create({title: 'Lộ trình mới', description: ''});
     expect(path.courses).toEqual([]);
-    const filled = await learningPathsApi.setCourses(path.id, [
-      'c-cx-101',
-      'c-cx-journey',
-      'c-cx-standards',
-      'c-cx-welcome',
-    ]);
-    expect(filled.courses.map(course => [course.id, course.status])).toEqual([
-      ['c-cx-101', 'published'],
-      ['c-cx-journey', 'published'],
-      ['c-cx-standards', 'published'],
-      ['c-cx-welcome', 'draft'],
-    ]);
+    const renamed = await learningPathsApi.update(path.id, {
+      title: 'Lộ trình tân binh',
+      description: 'Mô tả mới',
+    });
+    expect(renamed).toMatchObject({title: 'Lộ trình tân binh', description: 'Mô tả mới'});
 
-    // Trang (course admin of Lớp A) sees only the courses given to Lớp A.
-    await signIn('trang.dang@example.com');
-    const seen = await learningPathsApi.get(path.id);
-    expect(seen.courses.map(course => course.id)).toEqual(['c-cx-101', 'c-cx-standards']);
-    expect((await learningPathsApi.list()).results.find(p => p.id === path.id)?.courses).toEqual(
-      seen.courses,
-    );
+    // Only courses given to Lớp A; the order is the one sent.
     await expectApiError(
-      learningPathsApi.setCourses(path.id, ['c-cx-101', 'c-cx-standards', 'c-cx-voc']),
+      learningPathsApi.setCourses(path.id, ['c-cx-101', 'c-cx-voc']),
       400,
       'validation_error',
     );
-    // Reorder, add and remove theirs; the hidden courses keep their places.
-    const reordered = await learningPathsApi.setCourses(path.id, [
+    const filled = await learningPathsApi.setCourses(path.id, [
       'c-cx-standards',
       'c-cx-101',
       'c-cx-complaints',
     ]);
-    expect(reordered.courses.map(course => course.id)).toEqual([
+    expect(filled.courses.map(course => course.id)).toEqual([
       'c-cx-standards',
       'c-cx-101',
       'c-cx-complaints',
     ]);
-    await learningPathsApi.setCourses(path.id, ['c-cx-101']);
-    await signIn('master@example.com');
-    expect((await learningPathsApi.get(path.id)).courses.map(course => course.id)).toEqual([
-      'c-cx-101',
-      'c-cx-journey',
-      'c-cx-welcome',
-    ]);
+
+    // Lớp A's learners see it.
+    await signIn('an.nguyen@example.com');
+    expect((await learnerApi.listLearningPaths()).results.map(p => p.id)).toContain(path.id);
+
+    // Master and group admins do not manage learning paths.
+    for (const email of ['master@example.com', 'groupadmin@example.com']) {
+      await signIn(email);
+      await expectApiError(learningPathsApi.list(), 403, 'permission_denied');
+      await expectApiError(
+        learningPathsApi.create({title: 'Không được', description: ''}),
+        403,
+        'permission_denied',
+      );
+    }
+
     await signIn('trang.dang@example.com');
-
-    // Creating, renaming and deleting paths stays with master admins.
-    await expectApiError(
-      learningPathsApi.create({title: 'Của Trang', description: ''}),
-      403,
-      'permission_denied',
-    );
-    await expectApiError(
-      learningPathsApi.update(path.id, {title: 'Đổi'}),
-      403,
-      'permission_denied',
-    );
-    await expectApiError(learningPathsApi.remove(path.id), 403, 'permission_denied');
-    await signIn('groupadmin@example.com');
-    await expectApiError(learningPathsApi.list(), 403, 'permission_denied');
-    await expectApiError(
-      learningPathsApi.setCourses(path.id, ['c-cx-101']),
-      403,
-      'permission_denied',
-    );
-
-    await signIn('master@example.com');
     await learningPathsApi.remove(path.id);
     await expectApiError(learningPathsApi.get(path.id), 404, 'learning_path_not_found');
   });
@@ -1514,6 +1499,52 @@ describe('group admin (§8)', () => {
   });
 });
 
+describe('profile & support (proposed)', () => {
+  const image = (bytes: Uint8Array, type: string) => new Blob([bytes as BlobPart], {type});
+
+  it('takes an avatar only when its bytes are a sane JPEG / PNG / WebP', async () => {
+    await signIn('an.nguyen@example.com');
+    const me = await authApi.uploadAvatar(image(pngBytes(512, 512), 'image/png'));
+    expect(me.avatarUrl).toMatch(/^data:image\/png;base64,/);
+    // The bytes decide, not the declared type.
+    const webp = await authApi.uploadAvatar(image(webpExtendedBytes(256, 256), 'image/jpeg'));
+    expect(webp.avatarUrl).toMatch(/^data:image\/webp;base64,/);
+    expect((await authApi.me()).avatarUrl).toBe(webp.avatarUrl);
+
+    for (const [bytes, type] of [
+      [svgBytes(), 'image/png'],
+      [exeBytes(), 'image/jpeg'],
+      [pngBytes(64, 64), 'image/png'], // too small
+      [pngBytes(40_000, 40_000), 'image/png'], // a decompression bomb header
+      [new Uint8Array(1024 * 1024 + 1), 'image/png'], // over 1 MB
+    ] as const) {
+      const error = await expectApiError(
+        authApi.uploadAvatar(image(bytes, type)),
+        400,
+        'validation_error',
+      );
+      expect(error.fields).toHaveProperty('image');
+    }
+
+    expect((await authApi.removeAvatar()).avatarUrl).toBeNull();
+  });
+
+  it("lists the admins of the learner's groups, not of groups they run or are blocked in", async () => {
+    await signIn('binh.tran@example.com');
+    const binh = (await supportApi.listContacts()).results;
+    expect(binh.map(contact => contact.group.name)).toEqual([GROUP_B, GROUP_A]);
+    expect(binh[0]?.admin).toEqual({
+      full_name: 'Trần Văn Quản Lý',
+      email: 'groupadmin@example.com',
+    });
+
+    await signIn('groupadmin@example.com');
+    expect((await supportApi.listContacts()).results).toEqual([]);
+    await signIn('chi.le@example.com');
+    expect((await supportApi.listContacts()).results).toEqual([]);
+  });
+});
+
 describe('employee code (proposed)', () => {
   it('is shown, searched and sorted wherever learners are listed, and on /me', async () => {
     await signIn('groupadmin@example.com');
@@ -1690,7 +1721,7 @@ describe('course admin: how a group takes its courses (proposed)', () => {
     });
     expect(changed).toMatchObject({is_required: false, is_sequential: false});
 
-    // The other group keeps the course's default.
+    // The other group keeps its own setting.
     await signIn('groupadmin@example.com');
     expect(await courseOf('g-lop-a', 'c-ld-foundation')).toMatchObject({is_sequential: false});
     expect(await courseOf('g-lop-b', 'c-ld-foundation')).toMatchObject({
@@ -1703,19 +1734,6 @@ describe('course admin: how a group takes its courses (proposed)', () => {
     expect(await learnerApi.getCourse('c-ld-foundation')).toMatchObject({is_sequential: false});
     await signIn('binh.tran@example.com');
     expect(await learnerApi.getCourse('c-ld-foundation')).toMatchObject({is_sequential: true});
-
-    // A master admin changing the course's default applies to every group again.
-    await signIn('master@example.com');
-    await catalogApi.updateCourse('c-ld-foundation', {is_required: false, is_sequential: false});
-    await signIn('groupadmin@example.com');
-    expect(await courseOf('g-lop-b', 'c-ld-foundation')).toMatchObject({
-      is_required: false,
-      is_sequential: false,
-    });
-    await signIn('master@example.com');
-    await catalogApi.updateCourse('c-ld-foundation', {is_sequential: true});
-    await signIn('groupadmin@example.com');
-    expect(await courseOf('g-lop-a', 'c-ld-foundation')).toMatchObject({is_sequential: true});
   });
 
   it('sets which videos must be watched through, for their group only', async () => {
@@ -1742,7 +1760,7 @@ describe('course admin: how a group takes its courses (proposed)', () => {
       'validation_error',
     );
 
-    // Lớp B keeps the default; An (Lớp A only) may skip ahead, Bình (both groups) may not.
+    // Lớp B keeps its own; An (Lớp A only) may skip ahead, Bình (both groups) may not.
     await signIn('groupadmin@example.com');
     const other = await groupsApi.getGroupCourse('g-lop-b', 'c-ld-foundation');
     expect(other.modules[0]?.lessons[0]?.is_required).toBe(true);
@@ -1754,14 +1772,6 @@ describe('course admin: how a group takes its courses (proposed)', () => {
     expect(jumped.max_position_seconds).toBe(20);
     await signIn('binh.tran@example.com');
     expect((await learnerApi.getLesson('c-ld-foundation-m1-l1')).is_required).toBe(true);
-
-    // The master admin changing the lesson's default applies to every group again.
-    await signIn('master@example.com');
-    await catalogApi.updateLesson('c-ld-foundation-m1-l1', {is_required: false});
-    await catalogApi.updateLesson('c-ld-foundation-m1-l1', {is_required: true});
-    await signIn('trang.dang@example.com');
-    const reset = await groupsApi.getGroupCourse('g-lop-a', 'c-ld-foundation');
-    expect(reset.modules[0]?.lessons[0]?.is_required).toBe(true);
   });
 
   it('checks the values and keeps it to the course admin of that group', async () => {

@@ -15,8 +15,6 @@ const title = (required: string) => z.string().trim().min(1, required).max(TITLE
 export const courseInfoSchema = z.object({
   title: title(copy.courseInfo.titleRequired),
   description: z.string().max(2000),
-  isRequired: z.boolean(),
-  isSequential: z.boolean(),
 });
 export type CourseInfoValues = z.infer<typeof courseInfoSchema>;
 
@@ -26,8 +24,6 @@ export type ModuleTitleValues = z.infer<typeof moduleTitleSchema>;
 export const lessonInfoSchema = z.object({
   kind: z.enum(['video', 'scorm', 'survey']),
   title: title(copy.lesson.validation.titleRequired),
-  /** Video lessons only: no skipping ahead. */
-  isRequired: z.boolean(),
 });
 export type LessonInfoValues = z.infer<typeof lessonInfoSchema>;
 

@@ -9,7 +9,7 @@ import {GROUP_COVER_PRESETS, groupCoverUrl} from '@/shared/config/groupCovers';
 import {endpoints} from '@/lib/api/endpoints';
 import type {GroupRecord, UserRecord} from '../data/records';
 import {canSeeGroup, commit, db, isCourseAdminOf, isGroupAdminOf, newId, seatsUsed} from '../db';
-import {courseDefaults, lessonRequiredIn, settingsOf} from '../lib/courseSettings';
+import {lessonRequiredIn} from '../lib/courseSettings';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -54,7 +54,8 @@ function toGroupCourse(groupId: string, courseId: string): GroupCourse | null {
     description: course.description,
     thumbnail_url: course.thumbnail_url,
     published_at: course.published_at,
-    ...settingsOf(assignment, course),
+    is_required: assignment.is_required,
+    is_sequential: assignment.is_sequential,
     topics: db.topics
       .filter(topic => assignment.topic_ids.includes(topic.id))
       .map(({id, name}) => ({id, name})),
@@ -324,21 +325,16 @@ export const groupHandlers = [
         assignment.topic_ids = [...new Set(body.topic_ids)];
       }
       // How this group takes the course: only this assignment changes, never the course or
-      // the other groups. A value equal to the course's default is stored as "no override".
-      const defaults = courseDefaults(course);
-      for (const field of ['is_required', 'is_sequential'] as const) {
-        const value = body[field];
-        if (value !== undefined) assignment[field] = value === defaults[field] ? null : value;
-      }
-      // Same for each video's "must watch" flag.
+      // the other groups.
+      if (body.is_required !== undefined) assignment.is_required = body.is_required;
+      if (body.is_sequential !== undefined) assignment.is_sequential = body.is_sequential;
       if (body.lessons !== undefined) {
-        const overrides = {...assignment.lesson_required};
+        const required = {...assignment.lesson_required};
         for (const item of body.lessons) {
-          const lesson = lessons.find(candidate => candidate.id === item.id);
-          if (item.is_required === (lesson?.is_required ?? false)) delete overrides[item.id];
-          else overrides[item.id] = item.is_required;
+          if (item.is_required) required[item.id] = true;
+          else delete required[item.id];
         }
-        assignment.lesson_required = overrides;
+        assignment.lesson_required = required;
       }
       commit();
       return HttpResponse.json(toGroupCourseDetail(group.id, assignment.course_id));

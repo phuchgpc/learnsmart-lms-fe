@@ -7,7 +7,10 @@ import type {
   LearningPathListParams,
 } from '../model/types';
 
-/** Learning paths (proposed catalog API §5): any catalog manager edits any path. */
+/**
+ * Learning paths (proposed catalog API §5): each group owns its paths, and only the group's course
+ * admin reaches them (the server scopes every call to that group; another group's path is a 404).
+ */
 export const learningPathsApi = {
   list({search, ...page}: LearningPathListParams = {}) {
     return apiRequest<Paginated<CatalogLearningPath>>(endpoints.catalogLearningPaths, {
@@ -39,8 +42,8 @@ export const learningPathsApi = {
   },
 
   /**
-   * The courses in order (replaces the list). A course admin may add only courses they
-   * administer: 400 `validation_error` on `course_ids` otherwise.
+   * The courses in order (replaces the list). Only courses given to the group: 400
+   * `validation_error` on `course_ids` otherwise.
    */
   setCourses(pathId: string, courseIds: string[]) {
     return apiRequest<CatalogLearningPath>(endpoints.catalogLearningPathCourses(pathId), {

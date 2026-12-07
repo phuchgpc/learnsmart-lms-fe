@@ -305,6 +305,7 @@ export const reportHandlers = [
       }));
       const byId = new Map(courses.map(course => [course.id, course]));
       const learningPaths = db.learningPaths
+        .filter(path => path.group_id === group.id)
         .map(path => ({
           id: path.id,
           title: path.title,

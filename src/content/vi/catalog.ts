@@ -1,6 +1,6 @@
 /**
- * Master admin: courses, lessons, surveys, giving courses to groups; learning paths are shared with
- * course admins (proposed catalog API).
+ * Master admin: courses, lessons, surveys, giving courses to groups. Course admins: their group's
+ * learning paths (proposed catalog API).
  */
 export const catalog = {
   status: {
@@ -67,16 +67,6 @@ export const catalog = {
     title: 'Tên khoá học',
     description: 'Mô tả',
     descriptionHint: 'Một hai câu cho học viên biết khoá học giúp họ điều gì.',
-    isRequired: 'Khoá học bắt buộc',
-    isRequiredHint:
-      'Học viên thấy nhãn "Bắt buộc" và biết cần hoàn thành khoá này. Là mặc định cho mọi lớp.',
-    isSequential: 'Học theo thứ tự',
-    badges: {required: 'Bắt buộc', sequential: 'Học theo thứ tự'},
-    isSequentialHint:
-      'Bài sau chỉ mở khi học viên hoàn thành bài trước. Mục lục chỉ để xem, có ổ khoá ở bài chưa mở. Là mặc định cho mọi lớp.',
-    /** Editing a course already given to groups: a changed default replaces their own setting. */
-    defaultsNote: (groups: number) =>
-      `Khoá học đang giao cho ${groups} lớp. Đổi hai cài đặt trên sẽ áp dụng cho tất cả các lớp, kể cả lớp mà admin khoá học đã đặt riêng.`,
     thumbnail: 'Ảnh khoá học',
     thumbnailHint: 'JPEG, PNG hoặc WebP, tối đa 50 MB. Nên dùng ảnh ngang 16:9.',
     removeThumbnail: 'Xoá ảnh',
@@ -185,10 +175,6 @@ export const catalog = {
   lesson: {
     actionsLabel: (title: string) => `Thao tác với ${title}`,
     kindLabel: 'Loại bài học',
-    isRequired: 'Bắt buộc xem hết',
-    isRequiredHint:
-      'Học viên không được tua video về phía trước; phải xem tuần tự. Là mặc định cho mọi lớp; admin khoá học của lớp có thể đặt riêng.',
-    required: 'Bắt buộc',
     kinds: {
       video: {label: 'Video', description: 'Tệp MP4, tối đa 2 GB. Hệ thống tự mã hoá để phát.'},
       scorm: {
@@ -440,10 +426,7 @@ export const catalog = {
   paths: {
     pageTitle: 'Learning path',
     description:
-      'Gom khoá học thành lộ trình theo thứ tự. Học viên thấy learning path khi có khoá trong đó được giao cho lớp của họ.',
-    /** For a course admin: they order and add only the courses given to their group. */
-    courseAdminDescription:
-      'Sắp xếp và thêm các khoá học đã giao cho lớp của bạn vào learning path. Master admin tạo và đặt tên learning path.',
+      'Gom các khoá học đã giao cho lớp thành lộ trình theo thứ tự. Học viên của lớp thấy learning path trên trang chủ.',
     searchLabel: 'Tìm learning path',
     searchPlaceholder: 'Tên learning path',
     create: 'Tạo learning path',
@@ -484,13 +467,11 @@ export const catalog = {
       validation: {titleRequired: 'Vui lòng nhập tên learning path.'},
     },
     detail: {
-      eyebrow: 'Learning path',
+      overline: 'Learning path',
       back: 'Tất cả learning path',
-      moreActions: 'Thao tác khác với learning path',
+      stat: (count: number) => ({value: `${count}`, label: 'khoá học'}),
       coursesTitle: 'Khoá học trong lộ trình',
       coursesDescription: 'Học viên học theo thứ tự này. Kéo biểu tượng ở cuối dòng để đổi thứ tự.',
-      courseAdminNote:
-        'Bạn thấy và sắp xếp các khoá học đã giao cho lớp của bạn. Kéo biểu tượng ở cuối dòng để đổi thứ tự.',
       coursesLabel: 'Khoá học trong learning path',
       addCourses: 'Thêm khoá học',
       draftNote: 'Bản nháp: học viên chưa thấy',
@@ -509,7 +490,8 @@ export const catalog = {
     },
     add: {
       title: 'Thêm khoá học',
-      subtitle: 'Khoá học được thêm vào cuối lộ trình. Bạn chỉ chọn được khoá học mình quản lý.',
+      subtitle:
+        'Khoá học được thêm vào cuối lộ trình. Chỉ chọn được khoá học đã giao cho lớp của bạn.',
       field: 'Khoá học',
       placeholder: 'Chọn khoá học',
       searchPlaceholder: 'Tìm khoá học',

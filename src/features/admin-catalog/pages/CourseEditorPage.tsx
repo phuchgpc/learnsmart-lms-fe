@@ -1,4 +1,3 @@
-import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack} from '@astryxdesign/core/HStack';
@@ -96,7 +95,6 @@ export default function CourseEditorPage() {
         </VStack>
       }
       title={course.title}
-      description={course.description}
       actions={
         <HStack gap={2} vAlign="center">
           <Button
@@ -161,12 +159,6 @@ export default function CourseEditorPage() {
       <VStack gap={4}>
         <HStack gap={3} vAlign="center" wrap="wrap">
           <CourseStatusBadge status={course.status} />
-          {course.is_required && (
-            <Badge variant="brand-soft" label={content.catalog.courseInfo.badges.required} />
-          )}
-          {course.is_sequential && (
-            <Badge variant="neutral-soft" label={content.catalog.courseInfo.badges.sequential} />
-          )}
           <Text type="supporting" color="secondary">
             {copy.meta(
               copy.counts.modules(course.module_count),

@@ -38,7 +38,7 @@ export function SectionHeader({
     </Heading>
   );
   return (
-    <HStack gap={4} hAlign="between" vAlign="end" wrap="wrap">
+    <HStack gap={4} hAlign="between" vAlign="center" wrap="wrap" className="max-w-full">
       <VStack gap={1}>
         {overline && (
           <Text color="secondary" className="opacity-90">

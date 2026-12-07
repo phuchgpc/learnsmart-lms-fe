@@ -14,7 +14,6 @@ import type {GroupCourse, GroupCourseDetail} from '../model/types';
 
 export interface CourseSettingsDialogProps {
   groupId: string;
-  groupName: string;
   /** Course being edited; null closes the dialog. */
   course: GroupCourse | null;
   onClose: () => void;
@@ -34,15 +33,10 @@ const requiredMap = (detail: GroupCourseDetail) =>
 
 /**
  * How this group takes a course: required or optional, lessons in order or free, and which
- * videos must be watched through. Saved for this group only; the course itself (and its
- * defaults) belongs to the master admin.
+ * videos must be watched through. The group's course admin decides all of it, for this group
+ * only; the master admin only gives the course to the group.
  */
-export function CourseSettingsDialog({
-  groupId,
-  groupName,
-  course,
-  onClose,
-}: CourseSettingsDialogProps) {
+export function CourseSettingsDialog({groupId, course, onClose}: CourseSettingsDialogProps) {
   const copy = content.admin.courses.settings;
   const notify = useNotify();
   const update = useUpdateGroupCourse(groupId);
@@ -97,8 +91,7 @@ export function CourseSettingsDialog({
     <FormDialog
       isOpen={course !== null}
       onOpenChange={isOpen => !isOpen && onClose()}
-      title={copy.title}
-      subtitle={course?.title}
+      title={copy.title(course?.title ?? '')}
       submitLabel={copy.submit}
       onSubmit={submit}
       isSubmitting={update.isPending}
@@ -109,19 +102,20 @@ export function CourseSettingsDialog({
           failure ? getErrorMessage(failure) : detail.error ? getErrorMessage(detail.error) : null
         }
       />
-      <Text color="secondary">{copy.note(groupName)}</Text>
-      <Switch
-        label={copy.isRequired}
-        description={copy.isRequiredHint}
-        value={isRequired}
-        onChange={setIsRequired}
-      />
-      <Switch
-        label={copy.isSequential}
-        description={copy.isSequentialHint}
-        value={isSequential}
-        onChange={setIsSequential}
-      />
+      <VStack gap={4} className="pt-2">
+        <Switch
+          label={copy.isRequired}
+          description={copy.isRequiredHint}
+          value={isRequired}
+          onChange={setIsRequired}
+        />
+        <Switch
+          label={copy.isSequential}
+          description={copy.isSequentialHint}
+          value={isSequential}
+          onChange={setIsSequential}
+        />
+      </VStack>
       <Divider />
       <VStack gap={1}>
         <Text type="label">{copy.lessonsTitle}</Text>
@@ -148,9 +142,6 @@ export function CourseSettingsDialog({
           </VStack>
         ))
       )}
-      <Text type="supporting" color="secondary">
-        {copy.resetNote}
-      </Text>
     </FormDialog>
   );
 }

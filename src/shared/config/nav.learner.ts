@@ -1,6 +1,5 @@
-import {ArrowLeft, Award, Shapes} from 'lucide-react';
+import {ArrowLeft, LifeBuoy, Shapes, UserRound} from 'lucide-react';
 import {paths} from '@/app/router/paths';
-import {features} from '@/config/features';
 import {content} from '@/content/vi';
 import type {NavItemConfig} from './navTypes';
 
@@ -14,11 +13,10 @@ export const learnerNav: NavItemConfig[] = [
   {key: 'dashboard', label: copy.dashboard, to: paths.home, icon: Shapes, match: 'exact'},
 ];
 
-/** Learner pages in the account menu (avatar dropdown). Certificates only once the API exists. */
+/** Learner pages in the account menu (avatar dropdown); certificates live in the profile. */
 export const learnerAccountLinks: NavItemConfig[] = [
-  ...(features.certificates
-    ? [{key: 'certificates', label: copy.certificates, to: paths.certificates, icon: Award}]
-    : []),
+  {key: 'profile', label: copy.profile, to: paths.profile, icon: UserRound},
+  {key: 'support', label: copy.support, to: paths.support, icon: LifeBuoy},
 ];
 
 /**

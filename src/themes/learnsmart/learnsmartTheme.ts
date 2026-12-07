@@ -96,6 +96,10 @@ export const learnsmartTheme = defineTheme({
         ':hover': {backgroundColor: 'var(--ls-color-brand)', color: 'var(--ls-color-on-brand)'},
       },
     },
+    // Empty-state titles read as a calm note, not a heading shout.
+    'empty-state-title': {
+      base: {fontWeight: 'var(--font-weight-normal)'},
+    },
     'progress-bar-fill': {
       'variant:accent': {backgroundColor: 'var(--ls-color-brand)'},
     },

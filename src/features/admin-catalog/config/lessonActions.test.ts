@@ -7,7 +7,6 @@ const lesson = (patch: Partial<CatalogLesson>): CatalogLesson => ({
   title: 'Bài',
   kind: 'video',
   order: 1,
-  is_required: false,
   video: null,
   scorm_package: null,
   survey: null,

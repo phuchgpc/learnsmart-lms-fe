@@ -261,9 +261,7 @@ export const admin = {
     editSettings: 'Cài đặt',
     editSettingsFor: (title: string) => `Cài đặt khoá học ${title}`,
     settings: {
-      title: 'Cài đặt khoá học',
-      note: (group: string) =>
-        `Chỉ áp dụng cho ${group}. Các lớp khác giữ nguyên cài đặt của họ; nội dung khoá học do master admin quản lý.`,
+      title: (course: string) => `Cài đặt khoá học: ${course}`,
       isRequired: 'Khoá học bắt buộc',
       isRequiredHint: 'Học viên của lớp thấy nhãn "Bắt buộc" và biết cần hoàn thành khoá này.',
       isSequential: 'Học theo thứ tự',
@@ -272,8 +270,6 @@ export const admin = {
       lessonsTitle: 'Video bắt buộc xem hết',
       lessonsHint: 'Học viên của lớp không tua được về phía trước ở các video được bật.',
       noVideos: 'Khoá học không có bài học video.',
-      resetNote:
-        'Nếu master admin đổi cài đặt mặc định của khoá học hoặc của một video, cài đặt đó của lớp sẽ được đặt lại theo.',
       submit: 'Lưu',
       success: 'Đã cập nhật cài đặt khoá học.',
     },
@@ -281,7 +277,7 @@ export const admin = {
     editTopics: 'Gắn topic',
     editTopicsFor: (title: string) => `Gắn topic cho ${title}`,
     courseTopics: {
-      title: 'Gắn topic',
+      title: (course: string) => `Gắn topic: ${course}`,
       field: 'Topic',
       placeholder: 'Chọn topic',
       submit: 'Lưu',

@@ -5,8 +5,10 @@ import type {VideoAssetState} from '@/features/admin-catalog/model/types';
 import type {LessonKind} from '@/features/learner/model/types';
 import {groupCoverUrl} from '@/shared/config/groupCovers';
 import type {
+  AssignmentRecord,
   CourseRecord,
   GroupRecord,
+  LearningPathRecord,
   LessonProgressRecord,
   LessonRecord,
   LibraryRecord,
@@ -308,14 +310,13 @@ function course(
     isSequential = false,
   }: {isDraft?: boolean; upload?: Uploader; isRequired?: boolean; isSequential?: boolean} = {},
 ): CourseRecord {
-  return {
+  const lessonRequired: Record<string, boolean> = {};
+  const record: CourseRecord = {
     id,
     title,
     description,
     thumbnail_url: thumbnailImage(image),
     estimated_minutes: estimatedMinutes,
-    is_required: isRequired,
-    is_sequential: isSequential,
     published_at: isDraft ? null : '2026-11-01T02:00:00Z',
     created_at: '2026-10-15T02:00:00Z',
     updated_at: isDraft ? '2026-11-27T04:00:00Z' : '2026-11-01T02:00:00Z',
@@ -325,18 +326,47 @@ function course(
       order: moduleIndex + 1,
       lessons: lessons.map(([lessonTitle, kind, options], lessonIndex) => {
         const lessonId = `${id}-m${moduleIndex + 1}-l${lessonIndex + 1}`;
+        if (options?.isRequired) lessonRequired[lessonId] = true;
         return {
           id: lessonId,
           title: lessonTitle,
           kind,
           order: lessonIndex + 1,
-          ...(options?.isRequired ? {is_required: true} : {}),
           ...lessonContent(lessonId, lessonTitle, kind, lessonIndex, options, upload),
         };
       }),
     })),
   };
+  SEED_SETTINGS.set(id, {
+    is_required: isRequired,
+    is_sequential: isSequential,
+    lesson_required: lessonRequired,
+  });
+  return record;
 }
+
+/**
+ * How the groups take each seed course (required, in order, videos to watch through). Written
+ * next to the course for readability, then copied onto every assignment of it: the setting is
+ * the group's (its course admin's), not the course's.
+ */
+const SEED_SETTINGS = new Map<
+  string,
+  Pick<AssignmentRecord, 'is_required' | 'is_sequential' | 'lesson_required'>
+>();
+
+const withSettings = (
+  assignment: Omit<AssignmentRecord, 'is_required' | 'is_sequential' | 'lesson_required'>,
+): AssignmentRecord => ({
+  ...assignment,
+  ...structuredClone(
+    SEED_SETTINGS.get(assignment.course_id) ?? {
+      is_required: false,
+      is_sequential: false,
+      lesson_required: {},
+    },
+  ),
+});
 
 /**
  * Catalogue in three learning paths: customer experience (CX, 10 courses, one a draft),
@@ -681,6 +711,54 @@ const PATH_COURSES = {
 /** Training and leadership courses go to both groups. */
 const SHARED_COURSES = [...PATH_COURSES.training, ...PATH_COURSES.leadership];
 
+/** The customer-experience courses each group is given (see `assignments`). */
+const GROUP_CX_COURSES: Record<string, readonly string[]> = {
+  'g-lop-a': ['c-cx-101', 'c-cx-complaints', 'c-cx-standards'],
+  'g-lop-b': ['c-cx-journey', 'c-cx-voc', 'c-cx-measure'],
+};
+
+const PATH_INFO = [
+  {
+    key: 'cx',
+    title: 'Trải nghiệm khách hàng',
+    description:
+      'Hiểu khách hàng ở từng điểm chạm, phục vụ xuất sắc mỗi ngày và dẫn dắt văn hoá lấy khách hàng làm trung tâm.',
+    cover_url: coverImage('team-celebration'),
+    updated_at: '2026-11-01T02:00:00Z',
+  },
+  {
+    key: 'training',
+    title: 'Training và Đào tạo',
+    description: 'Thiết kế khoá học, Elearning và lớp học trực tiếp cuốn hút người học.',
+    cover_url: coverImage('team-planning'),
+    updated_at: '2026-11-09T02:00:00Z',
+  },
+  {
+    key: 'leadership',
+    title: 'Quản lý và Lãnh đạo',
+    description: 'Năng lực lãnh đạo, quản lý đội ngũ và giao tiếp cho người dẫn dắt.',
+    cover_url: coverImage('manager-presentation'),
+    updated_at: '2026-11-09T02:00:00Z',
+  },
+] as const;
+
+/**
+ * Each group owns its learning paths, filled with the courses given to it. Lớp A keeps the short
+ * ids (`lp-cx`); Lớp B's copies end in `-b`.
+ */
+function learningPaths(): LearningPathRecord[] {
+  return groups.flatMap(group =>
+    PATH_INFO.map(({key, ...info}) => ({
+      id: group.id === 'g-lop-a' ? `lp-${key}` : `lp-${key}-b`,
+      group_id: group.id,
+      ...info,
+      course_ids: (PATH_COURSES[key] as readonly string[]).filter(
+        id => !id.startsWith('c-cx-') || GROUP_CX_COURSES[group.id]?.includes(id),
+      ),
+    })),
+  );
+}
+
 /**
  * Resource library (item 22): uploads no lesson uses (yet) — a replaced cut, files waiting for
  * a course, and two that failed.
@@ -846,34 +924,8 @@ export function createSeed(): MockDatabase {
           topic_ids: groupId === 'g-lop-b' && courseId.startsWith('c-ld-') ? ['t-leadership'] : [],
         })),
       ),
-    ],
-    learningPaths: [
-      {
-        id: 'lp-cx',
-        title: 'Trải nghiệm khách hàng',
-        description:
-          'Hiểu khách hàng ở từng điểm chạm, phục vụ xuất sắc mỗi ngày và dẫn dắt văn hoá lấy khách hàng làm trung tâm.',
-        cover_url: coverImage('team-celebration'),
-        course_ids: [...PATH_COURSES.cx],
-        updated_at: '2026-11-01T02:00:00Z',
-      },
-      {
-        id: 'lp-training',
-        title: 'Training và Đào tạo',
-        description: 'Thiết kế khoá học, Elearning và lớp học trực tiếp cuốn hút người học.',
-        cover_url: coverImage('team-planning'),
-        course_ids: [...PATH_COURSES.training],
-        updated_at: '2026-11-09T02:00:00Z',
-      },
-      {
-        id: 'lp-leadership',
-        title: 'Quản lý và Lãnh đạo',
-        description: 'Năng lực lãnh đạo, quản lý đội ngũ và giao tiếp cho người dẫn dắt.',
-        cover_url: coverImage('manager-presentation'),
-        course_ids: [...PATH_COURSES.leadership],
-        updated_at: '2026-11-09T02:00:00Z',
-      },
-    ],
+    ].map(withSettings),
+    learningPaths: learningPaths(),
     lessonProgress: [
       ...progress('u-an', 'c-cx-101', 100, '2026-11-12T08:00:00Z'),
       ...progress('u-an', 'c-cx-complaints', 50, '2026-11-24T02:30:00Z'),

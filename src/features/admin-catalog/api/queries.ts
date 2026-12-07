@@ -6,7 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import {groupsApi} from '@/features/admin-groups';
-import {useAuth, usePermissions} from '@/features/auth';
+import {useAuth} from '@/features/auth';
 import {MAX_PAGE_SIZE} from '@/lib/api/pagination';
 import {hasPendingWork} from '../model/readiness';
 import {hasPendingResources} from '../model/resources';
@@ -244,28 +244,14 @@ export function useVideoPreview(videoId: string | null) {
 /** A course that can go into a learning path. */
 export type PathCourseOption = PathCourse;
 
-/**
- * Courses the user may add to a learning path: every course for master admins, else the courses
- * given to their own group (a course admin has one).
- */
+/** Courses the user may add to a learning path: the ones given to their group (a course admin has one). */
 export function usePathCourseOptions() {
   const {user} = useAuth();
-  const {can} = usePermissions();
-  const isMaster = can('catalog.manage');
   const groupId = user?.courseAdminGroup?.id;
   return useQuery({
-    queryKey: catalogKeys.pathOptions(isMaster ? 'all' : (groupId ?? 'none')),
-    enabled: isMaster || Boolean(groupId),
+    queryKey: catalogKeys.pathOptions(groupId ?? 'none'),
+    enabled: Boolean(groupId),
     queryFn: async (): Promise<PathCourseOption[]> => {
-      if (isMaster) {
-        const page = await catalogApi.listCourses({pageSize: MAX_PAGE_SIZE});
-        return page.results.map(({id, title, thumbnail_url, status}) => ({
-          id,
-          title,
-          thumbnail_url,
-          status,
-        }));
-      }
       const page = await groupsApi.listGroupCourses(groupId ?? '', {pageSize: MAX_PAGE_SIZE});
       return page.results.map(({id, title, thumbnail_url, published_at}) => ({
         id,

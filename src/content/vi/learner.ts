@@ -5,7 +5,8 @@ export const learner = {
   nav: {
     label: 'Điều hướng học viên',
     dashboard: 'Khoá học của tôi',
-    certificates: 'Chứng chỉ',
+    profile: 'Hồ sơ',
+    support: 'Hỗ trợ',
   },
   dashboard: {
     pageTitle: 'Lộ trình học của tôi',
@@ -185,8 +186,6 @@ export const learner = {
     },
   },
   certificates: {
-    pageTitle: 'Chứng chỉ của tôi',
-    description: 'Chứng chỉ được cấp khi bạn hoàn thành toàn bộ bài học của khoá.',
     listLabel: 'Danh sách chứng chỉ',
     issuedOn: (date: string) => `Cấp ngày ${date}`,
     download: 'Tải PDF',
@@ -194,8 +193,7 @@ export const learner = {
     openCourse: 'Xem khoá học',
     filename: (title: string) => `Chứng chỉ - ${title}.pdf`,
     empty: {
-      title: 'Chưa có chứng chỉ',
-      description: 'Hoàn thành một khoá học để nhận chứng chỉ đầu tiên.',
+      title: 'Hoàn thành khoá học để nhận chứng chỉ',
     },
   },
 } as const;
