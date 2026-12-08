@@ -81,6 +81,11 @@ export interface LessonVideo {
   /** API path of the HLS master playlist (no host), needs the Bearer token (doc §7.4). */
   playlist_url: string;
   duration_seconds: number | null;
+  /**
+   * false = no seeking ahead of what was already watched (the course admin's rule for the group;
+   * the SPA enforces it, the API only returns the flag). Missing = true.
+   */
+  allow_seek?: boolean;
   /** Where the learner stopped last time (resume). */
   resume_position_seconds: number;
   percent: number;

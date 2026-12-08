@@ -6,6 +6,7 @@ import {cn} from '@/lib/cn';
 import {AppIcon} from '@/shared/components';
 import {useFullscreen} from '@/shared/hooks/useFullscreen';
 import {useIdleControls} from '../hooks/useIdleControls';
+import {useSeekLimit} from '../hooks/useSeekLimit';
 import {useVideoController} from '../hooks/useVideoController';
 import {resolvePlaylistUrl, useHlsSource, type HlsFailure} from '../hooks/useHlsSource';
 import {useVideoProgress} from '../hooks/useVideoProgress';
@@ -42,6 +43,7 @@ export function VideoLessonPlayer({lesson}: VideoLessonPlayerProps) {
       title={lesson.title}
       src={resolvePlaylistUrl(video.playlist_url, lesson.group_id)}
       resumeAt={video.resume_position_seconds}
+      allowSeek={video.allow_seek !== false}
     />
   );
 }
@@ -52,12 +54,14 @@ interface HlsVideoProps {
   title: string;
   src: string;
   resumeAt: number;
+  /** false: the playhead cannot move past what the learner already reached. */
+  allowSeek: boolean;
 }
 
 /** Seconds the arrow keys move the playhead. */
 const KEY_SEEK_SECONDS = 5;
 
-function HlsVideo({lessonId, groupId, title, src, resumeAt}: HlsVideoProps) {
+function HlsVideo({lessonId, groupId, title, src, resumeAt, allowSeek}: HlsVideoProps) {
   const copy = content.learner.lesson.player;
   const videoRef = useRef<HTMLVideoElement>(null);
   const {failure, retry} = useHlsSource(videoRef, src);
@@ -73,7 +77,13 @@ function HlsVideo({lessonId, groupId, title, src, resumeAt}: HlsVideoProps) {
   }, [stageRef]);
 
   const failed = failure && FAILURE_COPY[failure];
-  const {state, toggle, seekTo, skip, setVolume, toggleMute} = controller;
+  const {state, toggle, setVolume, toggleMute} = controller;
+  const limit = useSeekLimit(videoRef, resumeAt, allowSeek);
+  const seekTo = (seconds: number) => controller.seekTo(limit.clamp(seconds));
+  const skip = (seconds: number) => {
+    const video = videoRef.current;
+    if (video) seekTo(video.currentTime + seconds);
+  };
   const areControlsShown = useIdleControls(stageRef, state.isPlaying);
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
