@@ -8,7 +8,7 @@ import {apiError, apiPath, readJson, validationError} from '../lib/http';
 import {settingsOf} from '../lib/learning';
 import {withUser} from '../lib/session';
 
-/** Course settings of a group (learning mode, optional lessons): admin and course staff. */
+/** Course settings of a group (learning mode, optional lessons): read by both admins, written by the course admin. */
 
 const notAssigned = () =>
   apiError(404, 'group_course_not_found', 'Khoá học chưa được gán cho nhóm.');
@@ -21,6 +21,7 @@ function toSettings(group: GroupRecord, courseId: string): CourseSettings | null
   const optional = new Set(record.optional_lesson_ids);
   return {
     learning_mode: record.learning_mode,
+    allow_seek: record.allow_seek !== false,
     optional_lesson_ids: [...optional],
     modules: [...course.modules]
       .sort((a, b) => a.order - b.order)
@@ -44,7 +45,7 @@ export const courseSettingsHandlers = [
   http.get(
     apiPath(endpoints.groupCourseSettings(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const settings = toSettings(group, params.courseId);
       return settings ? HttpResponse.json(settings) : notAssigned();
@@ -54,11 +55,15 @@ export const courseSettingsHandlers = [
   http.put(
     apiPath(endpoints.groupCourseSettings(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const current = toSettings(group, params.courseId);
       if (!current) return notAssigned();
-      const body = await readJson<{learning_mode: string; optional_lesson_ids: string[]}>(request);
+      const body = await readJson<{
+        learning_mode: string;
+        optional_lesson_ids: string[];
+        allow_seek?: boolean;
+      }>(request);
       if (body.learning_mode !== 'free' && body.learning_mode !== 'sequential') {
         return validationError({learning_mode: ['Lựa chọn không hợp lệ.']});
       }
@@ -82,6 +87,7 @@ export const courseSettingsHandlers = [
         course_id: params.courseId,
         learning_mode: body.learning_mode,
         optional_lesson_ids: ids,
+        allow_seek: body.allow_seek ?? current.allow_seek,
       });
       commit();
       return HttpResponse.json(toSettings(group, params.courseId));

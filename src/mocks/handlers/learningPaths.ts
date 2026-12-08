@@ -26,7 +26,7 @@ import {hit} from '../lib/throttle';
 
 /**
  * Learning paths (proposed, per group: /groups/{id}/learning-paths/). Each path belongs to one
- * group; the group's admin and course staff create, rename, delete and fill it, with the courses
+ * group; both admins read them; the course admin creates, renames, deletes and fills them, with the courses
  * given to the group. Plain members get 403; another group's path is a 404.
  */
 
@@ -84,7 +84,7 @@ export const learningPathHandlers = [
   http.get(
     apiPath(endpoints.groupLearningPaths(':groupId')),
     withUser<{groupId: string}>(({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const search = queryParams(request).get('search');
       return paginate(
@@ -99,7 +99,7 @@ export const learningPathHandlers = [
   http.post(
     apiPath(endpoints.groupLearningPaths(':groupId')),
     withUser<{groupId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const result = readInfo(await readJson<LearningPathInfoInput>(request), false);
       if (result.error) return result.error;
@@ -120,7 +120,7 @@ export const learningPathHandlers = [
   http.get(
     apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
     withUser<{groupId: string; pathId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const path = findPath(group, params.pathId);
       return path ? HttpResponse.json(toPath(path)) : pathNotFound();
@@ -130,12 +130,33 @@ export const learningPathHandlers = [
   http.patch(
     apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
     withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
-      const result = readInfo(await readJson<LearningPathInfoInput>(request), true);
+      const body = await readJson<Partial<LearningPathInfoInput> & {course_ids?: unknown}>(request);
+      const result = readInfo(body as LearningPathInfoInput, true);
       if (result.error) return result.error;
+      // `course_ids` replaces the courses, in order (omitted = unchanged).
+      if (body.course_ids !== undefined) {
+        const {course_ids: courseIds} = body;
+        if (!Array.isArray(courseIds) || courseIds.some(id => typeof id !== 'string')) {
+          return validationError({course_ids: ['Danh sách khoá học không hợp lệ.']});
+        }
+        const ids = [...new Set(courseIds as string[])];
+        if (ids.some(id => !db.courses.some(course => course.id === id))) {
+          return validationError({course_ids: ['Có khoá học không tồn tại.']});
+        }
+        const given = groupCourseIds(group.id);
+        if (ids.some(id => !given.has(id))) {
+          return apiError(
+            400,
+            'course_not_in_group',
+            'Chỉ thêm được khoá học đã giao cho lớp của bạn.',
+          );
+        }
+        path.course_ids = ids;
+      }
       Object.assign(path, result.info);
       return saved(path);
     }),
@@ -144,7 +165,7 @@ export const learningPathHandlers = [
   http.delete(
     apiPath(endpoints.groupLearningPath(':groupId', ':pathId')),
     withUser<{groupId: string; pathId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();
@@ -154,36 +175,10 @@ export const learningPathHandlers = [
     }),
   ),
 
-  http.put(
-    apiPath(endpoints.groupLearningPathCourses(':groupId', ':pathId')),
-    withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
-      if (error) return error;
-      const path = findPath(group, params.pathId);
-      if (!path) return pathNotFound();
-      const {course_ids: courseIds} = await readJson<{course_ids: string[]}>(request);
-      if (!Array.isArray(courseIds) || courseIds.some(id => typeof id !== 'string')) {
-        return validationError({course_ids: ['Danh sách khoá học không hợp lệ.']});
-      }
-      const ids = [...new Set(courseIds)];
-      if (ids.some(id => !db.courses.some(course => course.id === id))) {
-        return validationError({course_ids: ['Có khoá học không tồn tại.']});
-      }
-      const given = groupCourseIds(group.id);
-      if (ids.some(id => !given.has(id))) {
-        return validationError({
-          course_ids: ['Chỉ thêm được khoá học đã giao cho lớp của bạn.'],
-        });
-      }
-      path.course_ids = ids;
-      return saved(path);
-    }),
-  ),
-
   http.post(
     apiPath(endpoints.groupLearningPathCover(':groupId', ':pathId')),
     withUser<{groupId: string; pathId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const wait = hit('upload', user.id);
       if (wait) return throttled(wait);
@@ -205,7 +200,7 @@ export const learningPathHandlers = [
   http.delete(
     apiPath(endpoints.groupLearningPathCover(':groupId', ':pathId')),
     withUser<{groupId: string; pathId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const path = findPath(group, params.pathId);
       if (!path) return pathNotFound();

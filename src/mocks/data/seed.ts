@@ -53,7 +53,7 @@ function user(
     id,
     email,
     full_name: fullName,
-    employee_code: null,
+    eid: null,
     password: MOCK_PASSWORD,
     is_active: true,
     is_staff: false,
@@ -113,7 +113,7 @@ const generatedLearners: UserRecord[] = GIVEN.map((given, index) => {
     {
       created_at: `2026-10-${day}T02:00:00Z`,
       // Most have a company ID; a few were added without one (it is optional).
-      employee_code: index % 6 === 4 ? null : `XYZ-${String(1101 + index)}`,
+      eid: index % 6 === 4 ? null : `XYZ-${String(1101 + index)}`,
       password: index % 7 === 3 ? null : MOCK_PASSWORD,
       last_login: index % 4 === 0 ? null : `2026-11-${day}T09:30:00Z`,
     },
@@ -128,14 +128,14 @@ const users: UserRecord[] = [
     last_login: '2026-11-25T01:00:00Z',
   }),
   user('u-an', 'an.nguyen@example.com', 'Nguyễn Văn An', {
-    employee_code: 'XYZ-1001',
+    eid: 'XYZ-1001',
     last_login: '2026-11-24T02:10:00Z',
   }),
   user('u-binh', 'binh.tran@example.com', 'Trần Thị Bình', {
-    employee_code: 'XYZ-1002',
+    eid: 'XYZ-1002',
     last_login: '2026-11-23T08:00:00Z',
   }),
-  user('u-chi', 'chi.le@example.com', 'Lê Minh Chi', {employee_code: 'XYZ-1003'}),
+  user('u-chi', 'chi.le@example.com', 'Lê Minh Chi', {eid: 'XYZ-1003'}),
   user('u-dung', 'dung.pham@example.com', 'Phạm Quốc Dũng', {password: null}),
   // Staff and master admin (proposed staff API)
   user('u-master', 'master@example.com', 'Vũ Thanh Tùng', {
@@ -171,6 +171,7 @@ const groups: GroupRecord[] = [
     accent_color: null,
     seat_limit: 40,
     admin_id: 'u-groupadmin',
+    course_admin_id: null,
     created_at: '2026-10-01T02:00:00Z',
   },
   {
@@ -181,6 +182,7 @@ const groups: GroupRecord[] = [
     accent_color: null,
     seat_limit: 5,
     admin_id: 'u-groupadmin',
+    course_admin_id: null,
     created_at: '2026-10-05T02:00:00Z',
   },
 ];

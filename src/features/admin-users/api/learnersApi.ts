@@ -26,12 +26,12 @@ export const learnersApi = {
   },
 
   /** Creates the account (pending) and emails the invitation.
-   *  409 `seat_limit_reached` | `already_member` | `employee_code_taken` (proposed). */
+   *  409 `seat_limit_reached` | `already_member` | `eid_taken` (proposed). */
   add(learner: NewLearner) {
     return apiRequest<GroupLearner>(endpoints.learners, {method: 'POST', body: learner});
   },
 
-  /** Only the fields sent change. 409 `employee_code_taken` (proposed). */
+  /** Only the fields sent change. 409 `eid_taken` (proposed). */
   update(groupId: string, userId: string, changes: LearnerUpdate) {
     return apiRequest<GroupLearner>(endpoints.learner(userId), {
       method: 'PATCH',
@@ -67,23 +67,6 @@ export const learnersApi = {
     return apiRequest<void>(endpoints.learnerResendInvitation(userId), {
       method: 'POST',
       body: {group: groupId},
-    });
-  },
-
-  /** Makes a member course staff. 400 `cannot_be_staff` (blocked) | `cannot_target_self` |
-   *  `cannot_target_group_admin`; 404 `learner_not_found`. Returns the learner row. */
-  setStaff(groupId: string, userId: string) {
-    return apiRequest<GroupLearner>(endpoints.learnerStaff(userId), {
-      method: 'POST',
-      body: {group: groupId},
-    });
-  },
-
-  /** Takes the course staff status away. Returns the learner row. */
-  unsetStaff(groupId: string, userId: string) {
-    return apiRequest<GroupLearner>(endpoints.learnerStaff(userId), {
-      method: 'DELETE',
-      query: {group: groupId},
     });
   },
 

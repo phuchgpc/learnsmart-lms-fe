@@ -46,8 +46,8 @@ function moveTo<T extends {id: string}>(items: readonly T[], id: string, to: num
 
 /**
  * One of the group's learning paths (inside the group's area): its info (title, description,
- * cover) in the hero learners see, and its courses in learning order. The group admin and
- * course staff edit all of it.
+ * cover) in the hero learners see, and its courses in learning order. The course admin edits
+ * all of it; the group admin only reads.
  */
 export default function LearningPathPage() {
   const group = useCurrentGroup();
@@ -63,6 +63,7 @@ export default function LearningPathPage() {
   const infoDialog = useDisclosure();
   const addDialog = useDisclosure();
   const [isRemoving, setIsRemoving] = useState(false);
+  const canEdit = group.is_course_admin;
   usePageTitle(query.data?.title);
 
   if (query.isPending) return <LoadingState />;
@@ -121,21 +122,23 @@ export default function LearningPathPage() {
     <VStack gap={8}>
       <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
         <BackLink href={listHref} label={copy.paths.detail.back} />
-        <HStack gap={2} vAlign="center">
-          <Button
-            variant="secondary"
-            label={copy.paths.actions.editInfo}
-            icon={<AppIcon icon={PencilLine} />}
-            onClick={infoDialog.open}
-          />
-          <IconButton
-            variant="secondary"
-            label={copy.paths.actions.remove}
-            tooltip={copy.paths.actions.remove}
-            icon={<AppIcon icon={Trash2} />}
-            onClick={() => setIsRemoving(true)}
-          />
-        </HStack>
+        {canEdit && (
+          <HStack gap={2} vAlign="center">
+            <Button
+              variant="secondary"
+              label={copy.paths.actions.editInfo}
+              icon={<AppIcon icon={PencilLine} />}
+              onClick={infoDialog.open}
+            />
+            <IconButton
+              variant="secondary"
+              label={copy.paths.actions.remove}
+              tooltip={copy.paths.actions.remove}
+              icon={<AppIcon icon={Trash2} />}
+              onClick={() => setIsRemoving(true)}
+            />
+          </HStack>
+        )}
       </HStack>
 
       {/* The same hero learners see on the path's page; its title is the page's h1. */}
@@ -153,7 +156,7 @@ export default function LearningPathPage() {
         <SectionHeader
           title={copy.paths.detail.coursesTitle}
           description={path.courses.length ? copy.paths.detail.coursesDescription : undefined}
-          action={path.courses.length ? addButton : undefined}
+          action={canEdit && path.courses.length ? addButton : undefined}
         />
         {path.courses.length === 0 ? (
           <StateMessage
@@ -161,17 +164,22 @@ export default function LearningPathPage() {
             title={copy.paths.detail.empty.title}
             description={copy.paths.detail.empty.description}
             headingLevel={3}
-            actions={addButton}
+            actions={canEdit ? addButton : undefined}
           />
         ) : (
           <PathCoursesList
             courses={path.courses}
-            onReorder={(courseId, to) => save(moveTo(path.courses, courseId, to))}
-            onRemove={course =>
-              save(
-                path.courses.filter(item => item.id !== course.id),
-                copy.paths.detail.courseRemoved,
-              )
+            onReorder={
+              canEdit ? (courseId, to) => save(moveTo(path.courses, courseId, to)) : undefined
+            }
+            onRemove={
+              canEdit
+                ? course =>
+                    save(
+                      path.courses.filter(item => item.id !== course.id),
+                      copy.paths.detail.courseRemoved,
+                    )
+                : undefined
             }
           />
         )}

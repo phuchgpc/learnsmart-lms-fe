@@ -12,7 +12,7 @@ export interface UserRecord {
    * The person's ID at their company (proposed): optional, set by the group admin, used to
    * identify and search learners and printed on certificates. Unique among a group's members.
    */
-  employee_code?: string | null;
+  eid?: string | null;
   /** null = invited, no password yet (status `pending`). */
   password: string | null;
   /** false = locked by an admin (cannot sign in). */
@@ -34,8 +34,10 @@ export interface GroupRecord {
   /** `#rrggbb` or null (the LearnSmart default). */
   accent_color: string | null;
   seat_limit: number;
-  /** The group's one admin (a staff member); null after their rights are removed. */
+  /** The group admin (people); null after their rights are removed. */
   admin_id: string | null;
+  /** The course admin (courses); null = only the super admin manages the courses. */
+  course_admin_id: string | null;
   created_at: string;
 }
 
@@ -44,8 +46,6 @@ export interface MembershipRecord {
   user_id: string;
   blocked: boolean;
   joined_at: string;
-  /** Course staff of the group: settings and reports only. */
-  is_staff?: boolean;
 }
 
 /** A group's rules for one of its courses (absent = free, every lesson required). */
@@ -54,6 +54,8 @@ export interface CourseSettingsRecord {
   course_id: string;
   learning_mode: 'free' | 'sequential';
   optional_lesson_ids: string[];
+  /** false = the SPA hides the seek bar. Missing = true. */
+  allow_seek?: boolean;
 }
 
 export interface TopicRecord {

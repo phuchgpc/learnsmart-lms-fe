@@ -3,7 +3,7 @@ import {GROUP_COVER_RULES, type Group, type GroupCourse} from '@/features/admin-
 import {GROUP_COVER_PRESETS, groupCoverUrl} from '@/shared/config/groupCovers';
 import {endpoints} from '@/lib/api/endpoints';
 import type {GroupRecord, UserRecord} from '../data/records';
-import {canSeeGroup, commit, db, isGroupAdminOf, isStaffOf, newId, seatsUsed} from '../db';
+import {canSeeGroup, commit, db, isCourseAdminOf, isGroupAdminOf, newId, seatsUsed} from '../db';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -33,7 +33,7 @@ function toGroup(group: GroupRecord, user: UserRecord): Group {
     seats_used: used,
     seats_left: Math.max(group.seat_limit - used, 0),
     is_admin: isGroupAdminOf(group, user.id),
-    is_staff: isStaffOf(group, user.id),
+    is_course_admin: isCourseAdminOf(group, user.id),
     created_at: group.created_at,
   };
 }
@@ -163,7 +163,7 @@ export const groupHandlers = [
   http.post(
     apiPath(endpoints.groupTopics(':groupId')),
     withUser<{groupId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const name = ((await readJson<{name: string}>(request)).name ?? '').trim();
       if (!name) return validationError({name: ['Không được để trống.']});
@@ -180,7 +180,7 @@ export const groupHandlers = [
   http.patch(
     apiPath(endpoints.groupTopic(':groupId', ':topicId')),
     withUser<{groupId: string; topicId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const topic = db.topics.find(t => t.id === params.topicId && t.group_id === group.id);
       if (!topic) return topicNotFound();
@@ -198,7 +198,7 @@ export const groupHandlers = [
   http.delete(
     apiPath(endpoints.groupTopic(':groupId', ':topicId')),
     withUser<{groupId: string; topicId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const exists = db.topics.some(t => t.id === params.topicId && t.group_id === group.id);
       if (!exists) return topicNotFound();
@@ -216,7 +216,7 @@ export const groupHandlers = [
   http.get(
     apiPath(endpoints.groupCourses(':groupId')),
     withUser<{groupId: string}>(({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const query = queryParams(request);
       const topic = query.get('topic');
@@ -235,7 +235,7 @@ export const groupHandlers = [
   http.patch(
     apiPath(endpoints.groupCourse(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(async ({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'courses');
       if (error) return error;
       const assignment = db.assignments.find(
         a => a.group_id === group.id && a.course_id === params.courseId,

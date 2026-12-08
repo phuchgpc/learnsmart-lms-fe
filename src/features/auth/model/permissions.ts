@@ -15,9 +15,9 @@ export const PERMISSIONS = [
   'topics.manage',
   'library.view',
   'certificates.view',
-  /** Course settings and reports of a group: group admins and course staff. */
+  /** Course settings and reports of a group: read by both admins, written by the course admin. */
   'courses.manage',
-  /** The group's own learning paths (proposed, mock only): group admins and course staff. */
+  /** The group's own learning paths: read by both admins, written by the course admin. */
   'paths.manage',
   'catalog.manage',
   'content.upload',
@@ -29,39 +29,34 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 
 /**
- * Role → permissions (SAD 5.7). Master admin's "everything" is limited to the areas the SPA
- * has: the group screens work per administered group, so master admins see staff and
- * catalog only until the backend lets them see every group.
+ * Both group admins see everything in their groups, so they get the same screens; what each may
+ * *change* is decided per group by `GroupRights` (the API always re-checks).
  */
+const GROUP_ADMIN_SCREENS: readonly Permission[] = [
+  'admin.access',
+  // The reports API is not built yet: the screens only exist on the mock backend.
+  ...(features.dashboard ? (['dashboard.view'] as const) : []),
+  'courses.manage',
+  'paths.manage',
+  'certificates.view',
+  'surveys.view',
+  'users.manage',
+  'groups.manage',
+  'topics.manage',
+  'library.view',
+];
+
+/** Role → permissions (SAD 5.7). Master admin exists on the mock backend only. */
 const ROLE_GRANTS: Record<UserRole, readonly Permission[]> = {
   learner: ['learn'],
-  group_admin: [
-    'admin.access',
-    // The reports API is not built yet: the screens only exist on the mock backend.
-    ...(features.dashboard ? (['dashboard.view'] as const) : []),
-    'courses.manage',
-    'paths.manage',
-    'certificates.view',
-    'surveys.view',
-    'users.manage',
-    'groups.manage',
-    'topics.manage',
-    'library.view',
-  ],
-  course_admin: ['admin.access', 'catalog.manage', 'content.upload'],
+  group_admin: GROUP_ADMIN_SCREENS,
+  course_admin: GROUP_ADMIN_SCREENS,
   master_admin: ['admin.access', 'catalog.manage', 'content.upload', 'assignments.manage'],
 };
 
 export function getPermissions(user: CurrentUser | null): ReadonlySet<Permission> {
   const granted = new Set<Permission>();
   user?.roles.forEach(role => ROLE_GRANTS[role]?.forEach(permission => granted.add(permission)));
-  // Course staff of at least one group: only the group-course screens (settings, reports,
-  // learning paths).
-  if (user && user.staffGroups.length > 0) {
-    granted.add('admin.access');
-    granted.add('courses.manage');
-    granted.add('paths.manage');
-  }
   return granted;
 }
 
@@ -71,15 +66,25 @@ export function isGroupAdmin(user: CurrentUser): boolean {
 
 /** What the user may do in one group, from the group's own flags (`/groups/` items). */
 export interface GroupRights {
-  /** Manages the members, topics and library, and sees certificates. */
+  /** Group admin: manages the people (learners, EIDs) and the group's settings. */
   isAdmin: boolean;
-  /** Course staff: course settings and reports only. */
-  isStaff: boolean;
+  /** Course admin: manages the courses (topics, course rules, learning paths, library). */
+  isCourseAdmin: boolean;
 }
 
-/** Group admins and course staff may open a group's courses (settings, reports). */
+/** Either admin sees every screen of the group. */
+export function canSeeGroup(rights: GroupRights): boolean {
+  return rights.isAdmin || rights.isCourseAdmin;
+}
+
+/** Writes on people: learners, group settings. */
+export function canManagePeople(rights: GroupRights): boolean {
+  return rights.isAdmin;
+}
+
+/** Writes on courses: topics, course settings, learning paths, library delete. */
 export function canManageCourses(rights: GroupRights): boolean {
-  return rights.isAdmin || rights.isStaff;
+  return rights.isCourseAdmin;
 }
 
 /** Highest role first, for labels. */

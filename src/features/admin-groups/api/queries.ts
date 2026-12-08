@@ -69,7 +69,7 @@ export function useDeleteGroupCover(groupId: string) {
 
 /* Topics ------------------------------------------------------------------ */
 
-/** Topics are the group admin's: course staff do not load them (`isEnabled` false). */
+/** Topics are the course admin's to change; both admins read them. */
 export function useTopics(groupId: string, page: PageParams = {}, isEnabled = true) {
   return useQuery({
     queryKey: groupKeys.topicList(groupId, page),

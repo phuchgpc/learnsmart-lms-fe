@@ -85,13 +85,14 @@ export function GroupEditDialog({group, isOpen, onOpenChange}: GroupEditDialogPr
     form,
     async values => {
       const name = values.name.trim();
-      // The accent color is sent only while the backend knows the field (see features.ts).
+      // The API stores "" for the default color (null is refused) and upper-cases the value.
       const accentColor = accentToStore(values.accentColor);
-      const accent = features.groupAccent ? {accent_color: accentColor} : {};
+      const accent = features.groupAccent ? {accent_color: accentColor ?? ''} : {};
       if (
         name !== group.name ||
         values.description !== group.description ||
-        (features.groupAccent && accentColor !== (group.accent_color ?? null))
+        (features.groupAccent &&
+          (accentColor?.toLowerCase() ?? '') !== (group.accent_color?.toLowerCase() ?? ''))
       ) {
         await updateGroup.mutateAsync({name, description: values.description, ...accent});
       }

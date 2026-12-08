@@ -65,7 +65,8 @@ export default function CourseSettingsPage() {
   // Keyed by the saved state: after a save the form restarts from the server's answer.
   return (
     <SettingsForm
-      key={`${settings.data.learning_mode}|${settings.data.optional_lesson_ids.join(',')}`}
+      key={`${settings.data.learning_mode}|${settings.data.allow_seek}|${settings.data.optional_lesson_ids.join(',')}`}
+      canEdit={group.is_course_admin}
       groupId={group.id}
       courseId={courseId}
       saved={settings.data}
@@ -74,18 +75,21 @@ export default function CourseSettingsPage() {
 }
 
 interface SettingsFormProps {
+  /** The course admin edits; the group admin only reads. */
+  canEdit: boolean;
   groupId: string;
   courseId: string;
   saved: CourseSettings;
 }
 
-function SettingsForm({groupId, courseId, saved}: SettingsFormProps) {
+function SettingsForm({canEdit, groupId, courseId, saved}: SettingsFormProps) {
   const headingId = useId();
   const outlineId = useId();
   const notify = useNotify();
   const save = useSaveCourseSettings(groupId, courseId);
   const [draft, setDraft] = useState<CourseSettingsUpdate>({
     learning_mode: saved.learning_mode,
+    allow_seek: saved.allow_seek,
     optional_lesson_ids: saved.optional_lesson_ids,
   });
 
@@ -122,9 +126,12 @@ function SettingsForm({groupId, courseId, saved}: SettingsFormProps) {
         />
       </VStack>
 
+      {!canEdit && <Banner status="info" title={copy.readOnly} collapsible={false} />}
+
       <Card padding={5}>
         <RadioList
           label={copy.mode.label}
+          isDisabled={!canEdit}
           value={draft.learning_mode}
           onChange={value => setDraft(d => ({...d, learning_mode: value as LearningMode}))}
         >
@@ -141,6 +148,16 @@ function SettingsForm({groupId, courseId, saved}: SettingsFormProps) {
             align="first-line"
           />
         </RadioList>
+      </Card>
+
+      <Card padding={5}>
+        <Switch
+          label={copy.seek.label}
+          description={copy.seek.hint}
+          isDisabled={!canEdit}
+          value={draft.allow_seek ?? true}
+          onChange={checked => setDraft(d => ({...d, allow_seek: checked}))}
+        />
       </Card>
 
       <VStack as="section" gap={4} aria-labelledby={outlineId}>
@@ -191,6 +208,7 @@ function SettingsForm({groupId, courseId, saved}: SettingsFormProps) {
                             label={copy.outline.optionalLabel}
                             aria-label={copy.outline.optionalFor(lesson.title)}
                             value={optional.has(lesson.id)}
+                            isDisabled={!canEdit}
                             onChange={checked =>
                               setDraft(d => ({
                                 ...d,
@@ -215,27 +233,30 @@ function SettingsForm({groupId, courseId, saved}: SettingsFormProps) {
       {!isValid && <Banner status="warning" title={copy.allOptional} collapsible={false} />}
       <FormErrorBanner message={save.isError ? getErrorMessage(save.error) : null} />
 
-      <HStack gap={3} vAlign="center" wrap="wrap">
-        <Button
-          variant="primary"
-          label={copy.save}
-          isDisabled={!isDirty || !isValid}
-          isLoading={save.isPending}
-          onClick={submit}
-        />
-        <Button
-          variant="ghost"
-          label={copy.reset}
-          isDisabled={!isDirty || save.isPending}
-          onClick={() =>
-            setDraft({
-              learning_mode: saved.learning_mode,
-              optional_lesson_ids: saved.optional_lesson_ids,
-            })
-          }
-        />
-        {isDirty && <Badge variant="brand" label={copy.unsaved} />}
-      </HStack>
+      {canEdit && (
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Button
+            variant="primary"
+            label={copy.save}
+            isDisabled={!isDirty || !isValid}
+            isLoading={save.isPending}
+            onClick={submit}
+          />
+          <Button
+            variant="ghost"
+            label={copy.reset}
+            isDisabled={!isDirty || save.isPending}
+            onClick={() =>
+              setDraft({
+                learning_mode: saved.learning_mode,
+                allow_seek: saved.allow_seek,
+                optional_lesson_ids: saved.optional_lesson_ids,
+              })
+            }
+          />
+          {isDirty && <Badge variant="brand" label={copy.unsaved} />}
+        </HStack>
+      )}
     </VStack>
   );
 }

@@ -18,7 +18,8 @@ import {LearnerStatusBadge} from './LearnerStatusBadge';
 
 export interface LearnersTableProps {
   learners: GroupLearner[];
-  onAction: (action: LearnerAction, learner: GroupLearner) => void;
+  /** Row actions (group admin only); without it the actions column is left out. */
+  onAction?: (action: LearnerAction, learner: GroupLearner) => void;
   /** The learner's progress page; without it the name is plain text. */
   learnerHref?: (learnerId: string) => string;
   emptyState: ReactNode;
@@ -43,11 +44,11 @@ export function LearnersTable({learners, onAction, learnerHref, emptyState}: Lea
             ) : (
               <Text weight="medium">{learner.full_name}</Text>
             )}
-            {learner.is_staff && (
+            {learner.is_course_admin && (
               <Badge
                 variant="brand"
                 icon={<AppIcon icon={UserCheck} size="xsm" />}
-                label={copy.staffBadge}
+                label={copy.courseAdminBadge}
               />
             )}
             {learner.is_group_admin && (
@@ -94,7 +95,7 @@ export function LearnersTable({learners, onAction, learnerHref, emptyState}: Lea
       align: 'end',
       renderCell: learner => {
         const actions = availableActions(learner);
-        if (actions.length === 0) return null;
+        if (!onAction || actions.length === 0) return null;
         return (
           <MoreMenu
             label={copy.rowActions(learner.full_name)}
@@ -115,7 +116,7 @@ export function LearnersTable({learners, onAction, learnerHref, emptyState}: Lea
   return (
     <Table
       data={learners}
-      columns={columns}
+      columns={onAction ? columns : columns.filter(column => column.key !== 'actions')}
       idKey="id"
       hasHover
       rowCount={learners.length}

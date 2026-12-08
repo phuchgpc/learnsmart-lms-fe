@@ -32,9 +32,9 @@ export default function GroupCoursesPage() {
   const headingId = useId();
 
   const list = useListParams(FILTERS);
-  // Topics belong to the group admin: course staff see the courses without them.
-  const canEditTopics = group.is_admin && can('topics.manage');
-  const topicsQuery = useTopics(group.id, {pageSize: MAX_PAGE_SIZE}, canEditTopics);
+  // Both admins read the topics; only the course admin changes them.
+  const canEditTopics = group.is_course_admin && can('topics.manage');
+  const topicsQuery = useTopics(group.id, {pageSize: MAX_PAGE_SIZE});
   const topics = topicsQuery.data?.results ?? [];
   const topic = topics.some(t => t.id === list.filters.topic) ? list.filters.topic : undefined;
 

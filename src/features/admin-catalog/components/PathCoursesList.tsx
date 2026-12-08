@@ -16,14 +16,18 @@ export interface PathCoursesListProps {
   courses: readonly PathCourse[];
   /** Link to the course editor, for those who edit course content; without it there is none. */
   courseHref?: (courseId: string) => string;
-  onReorder: (courseId: string, to: number) => void;
-  onRemove: (course: PathCourse) => void;
+  /** Without `onReorder` / `onRemove` (the group admin only reads) the list is read-only. */
+  onReorder?: (courseId: string, to: number) => void;
+  onRemove?: (course: PathCourse) => void;
 }
 
 /** The path's courses in learning order (drag or keyboard to reorder). */
 export function PathCoursesList({courses, courseHref, onReorder, onRemove}: PathCoursesListProps) {
   const reorderable = useMemo(
-    () => createReorderable({onReorder: ({key, to}) => onReorder(String(key), to)}),
+    () =>
+      onReorder
+        ? createReorderable({onReorder: ({key, to}) => onReorder(String(key), to)})
+        : undefined,
     [onReorder],
   );
 
@@ -46,13 +50,17 @@ export function PathCoursesList({courses, courseHref, onReorder, onRemove}: Path
                 },
               ]
             : []),
-          {
-            id: 'remove',
-            label: copy.removeCourse,
-            icon: <AppIcon icon={X} />,
-            variant: 'destructive' as const,
-            onClick: () => onRemove(course),
-          },
+          ...(onRemove
+            ? [
+                {
+                  id: 'remove',
+                  label: copy.removeCourse,
+                  icon: <AppIcon icon={X} />,
+                  variant: 'destructive' as const,
+                  onClick: () => onRemove(course),
+                },
+              ]
+            : []),
         ];
         return (
           <ListItem
@@ -67,7 +75,13 @@ export function PathCoursesList({courses, courseHref, onReorder, onRemove}: Path
             description={course.status === 'draft' ? copy.draftNote : undefined}
             endContent={
               <HStack gap={2} vAlign="center">
-                <MoreMenu label={copy.courseActions(course.title)} alignment="end" items={items} />
+                {items.length > 0 && (
+                  <MoreMenu
+                    label={copy.courseActions(course.title)}
+                    alignment="end"
+                    items={items}
+                  />
+                )}
               </HStack>
             }
           />

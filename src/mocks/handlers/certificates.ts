@@ -67,7 +67,7 @@ export const certificateHandlers = [
   http.get(
     apiPath(endpoints.groupCertificates(':groupId')),
     withUser<{groupId: string}>(({request, params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const course = queryParams(request).get('course');
       const granted = new Set(
@@ -99,7 +99,7 @@ export const certificateHandlers = [
   http.get(
     apiPath(endpoints.groupCertificateDownload(':groupId', ':certificateId')),
     withUser<{groupId: string; certificateId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const certificate = db.certificates.find(
         candidate =>

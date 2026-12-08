@@ -35,7 +35,7 @@ export function isEmployeeCodeTaken(
 ): boolean {
   return db.memberships.some(member => {
     if (!groupIds.includes(member.group_id) || member.user_id === exceptUserId) return false;
-    const other = findUser(member.user_id)?.employee_code;
+    const other = findUser(member.user_id)?.eid;
     return Boolean(other && same(other, code));
   });
 }
@@ -46,5 +46,4 @@ export const groupIdsOf = (userId: string) =>
 
 const TAKEN = 'Mã số nhân viên này đã có người khác dùng trong lớp.';
 
-export const employeeCodeTaken = () =>
-  apiError(409, 'employee_code_taken', TAKEN, {employee_code: [TAKEN]});
+export const employeeCodeTaken = () => apiError(409, 'eid_taken', TAKEN, {eid: [TAKEN]});

@@ -255,7 +255,9 @@ export type CatalogLearningPath = {
   cover_url: string | null;
   /** In path order. */
   courses: PathCourse[];
-  updated_at: string;
+  /** The API sends `created_at`; the mock backend `updated_at`. */
+  created_at?: string;
+  updated_at?: string;
 };
 
 export interface LearningPathListParams {

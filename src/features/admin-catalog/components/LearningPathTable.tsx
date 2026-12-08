@@ -66,7 +66,7 @@ export function LearningPathTable({paths, pathHref, onRemove, emptyState}: Learn
       key: 'updated_at',
       header: copy.paths.columns.updatedAt,
       width: proportional(1, {minWidth: 120}),
-      renderCell: path => <Text>{formatDate(path.updated_at)}</Text>,
+      renderCell: path => <Text>{formatDate(path.updated_at ?? path.created_at ?? '')}</Text>,
     },
     {
       key: 'actions',

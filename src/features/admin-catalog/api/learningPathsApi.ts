@@ -8,8 +8,7 @@ import type {
 } from '../model/types';
 
 /**
- * Learning paths (proposed, mock only): each group owns its paths; the group's admin and course
- * staff manage them. Another group's path is a 404 `learning_path_not_found`.
+ * Learning paths of a group: both admins read them, the course admin writes them. Another group's path is a 404 `learning_path_not_found`.
  */
 export const learningPathsApi = {
   list(groupId: string, {search, ...page}: LearningPathListParams = {}) {
@@ -42,12 +41,12 @@ export const learningPathsApi = {
   },
 
   /**
-   * The courses in order (replaces the list). Only courses given to the group: 400
-   * `validation_error` on `course_ids` otherwise.
+   * The courses in order (replaces the list; a PATCH with `course_ids`). Only published courses
+   * given to the group: 400 `course_not_in_group`; duplicates: 400 `validation_error`.
    */
   setCourses(groupId: string, pathId: string, courseIds: string[]) {
-    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPathCourses(groupId, pathId), {
-      method: 'PUT',
+    return apiRequest<CatalogLearningPath>(endpoints.groupLearningPath(groupId, pathId), {
+      method: 'PATCH',
       body: {course_ids: courseIds},
     });
   },

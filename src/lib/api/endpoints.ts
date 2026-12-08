@@ -55,11 +55,9 @@ export const endpoints = {
   groupCourse: (groupId: Id, courseId: Id) => `/groups/${groupId}/courses/${courseId}/`,
   groupCourseSettings: (groupId: Id, courseId: Id) =>
     `/groups/${groupId}/courses/${courseId}/settings/`,
-  // Proposed (mock only): each group's own learning paths — group admin and course staff.
+  // Each group's own learning paths — read by both admins, written by the course admin.
   groupLearningPaths: (groupId: Id) => `/groups/${groupId}/learning-paths/`,
   groupLearningPath: (groupId: Id, pathId: Id) => `/groups/${groupId}/learning-paths/${pathId}/`,
-  groupLearningPathCourses: (groupId: Id, pathId: Id) =>
-    `/groups/${groupId}/learning-paths/${pathId}/courses/`,
   groupLearningPathCover: (groupId: Id, pathId: Id) =>
     `/groups/${groupId}/learning-paths/${pathId}/cover/`,
   groupCertificates: (groupId: Id) => `/groups/${groupId}/certificates/`,
@@ -74,7 +72,6 @@ export const endpoints = {
   // Group admin — learners of a group (always scoped by `group`)
   learners: '/learners/',
   learner: (userId: Id) => `/learners/${userId}/`,
-  learnerStaff: (userId: Id) => `/learners/${userId}/staff/`,
   learnerBlock: (userId: Id) => `/learners/${userId}/block/`,
   learnerUnblock: (userId: Id) => `/learners/${userId}/unblock/`,
   learnerResendInvitation: (userId: Id) => `/learners/${userId}/resend-invitation/`,

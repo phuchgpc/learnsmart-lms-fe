@@ -12,13 +12,11 @@ export const features = {
   /** The global `/dashboard/` and the per-learner progress page (`/learners/{id}/progress/`). */
   dashboard: env.useMock,
   /** A group's accent color (`accent_color` on `/groups/`): the picker in "Chỉnh sửa lớp học". */
-  groupAccent: env.useMock,
-  /**
-   * Employee code (`employee_code` on learners and `/me/`): the field in "Thêm học viên" /
-   * "Sửa thông tin", sorting by it, and its column in the import template. Codes the API
-   * returns are shown either way.
-   */
-  employeeCode: env.useMock,
+  groupAccent: true,
+  /** Employee ID (`eid` on learners and `/me/`): the field in "Thêm học viên" / "Sửa thông tin" and the import column. */
+  employeeCode: true,
+  /** Sorting learners by `eid` (the real backend sorts by name, email and date only). */
+  employeeCodeOrdering: env.useMock,
   /** `POST /me/avatar/`: "Đổi ảnh" on the profile page (removing works on the real backend). */
   avatarUpload: env.useMock,
   /** `GET /me/contacts/`: the group admins' names and emails on the support page. */

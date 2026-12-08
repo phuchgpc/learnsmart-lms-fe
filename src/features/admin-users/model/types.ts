@@ -9,12 +9,12 @@ export type GroupLearner = {
    * The person's ID at their company (proposed; absent from the real backend so far). Optional,
    * one per account, unique within a group.
    */
-  employee_code?: string | null;
+  eid?: string | null;
   /** pending = invited, no password yet. */
   status: LearnerStatus;
   is_group_admin: boolean;
-  /** Course staff of the group: course settings and reports, nothing else. */
-  is_staff: boolean;
+  /** The group's course admin (manages courses, not people). */
+  is_course_admin: boolean;
   last_login: string | null;
   joined_at: string;
 };
@@ -26,16 +26,13 @@ export const LEARNER_ORDERINGS = [
   '-full_name',
   'email',
   '-email',
-  'employee_code',
-  '-employee_code',
+  'eid',
+  '-eid',
 ] as const;
 export type LearnerOrdering = (typeof LEARNER_ORDERINGS)[number];
 
 /** Orderings that need the employee code (hidden while the backend lacks it). */
-export const EMPLOYEE_CODE_ORDERINGS: readonly LearnerOrdering[] = [
-  'employee_code',
-  '-employee_code',
-];
+export const EMPLOYEE_CODE_ORDERINGS: readonly LearnerOrdering[] = ['eid', '-eid'];
 
 /** Longest employee code the API takes. */
 export const EMPLOYEE_CODE_MAX = 50;
@@ -55,13 +52,13 @@ export interface NewLearner {
   email: string;
   full_name: string;
   /** Sent only when the backend takes it (features.employeeCode); null = none. */
-  employee_code?: string | null;
+  eid?: string | null;
 }
 
 /** PATCH a learner's account: name and / or employee code (null clears it). */
 export interface LearnerUpdate {
   full_name?: string;
-  employee_code?: string | null;
+  eid?: string | null;
 }
 
 export type ImportSkipReason = 'duplicate_in_file' | 'already_member';

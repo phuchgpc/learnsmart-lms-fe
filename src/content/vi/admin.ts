@@ -134,8 +134,8 @@ export const admin = {
       '-full_name': 'Tên Z → A',
       email: 'Email A → Z',
       '-email': 'Email Z → A',
-      employee_code: 'Mã NV A → Z',
-      '-employee_code': 'Mã NV Z → A',
+      eid: 'Mã NV A → Z',
+      '-eid': 'Mã NV Z → A',
     },
     columns: {
       learner: 'Học viên',
@@ -146,9 +146,7 @@ export const admin = {
     },
     neverLoggedIn: 'Chưa đăng nhập',
     groupAdmin: 'Quản lý lớp',
-    staffBadge: 'Nhân sự khoá học',
-    staffOn: 'Đã đặt làm nhân sự khoá học.',
-    staffOff: 'Đã bỏ nhân sự khoá học.',
+    courseAdminBadge: 'Admin khoá học',
     rowActions: (name: string) => `Thao tác với ${name}`,
     actions: {
       add: 'Thêm học viên',
@@ -157,8 +155,6 @@ export const admin = {
       /** "Đổi tên" once the employee code can be edited too. */
       edit: 'Sửa thông tin',
       resend: 'Gửi lại lời mời',
-      makeStaff: 'Đặt làm nhân sự khoá học',
-      removeStaff: 'Bỏ nhân sự khoá học',
       block: 'Khoá',
       unblock: 'Mở khoá',
       remove: 'Xoá khỏi lớp',
@@ -206,7 +202,7 @@ export const admin = {
       title: 'Nhập học viên từ file',
       subtitle: 'CSV hoặc XLSX, tối đa 500 dòng. Học viên mới sẽ nhận email lời mời.',
       employeeCodeNote:
-        'Cột employee_code (mã số nhân viên) không bắt buộc: có thể bỏ cột hoặc để trống từng dòng.',
+        'Cột eid (mã số nhân viên) không bắt buộc: có thể bỏ cột hoặc để trống từng dòng.',
       file: 'File danh sách',
       template: 'Tải file mẫu',
       templateCsv: 'Mẫu CSV',
@@ -354,6 +350,11 @@ export const admin = {
     back: 'Khoá học của nhóm',
     eyebrow: 'Cài đặt khoá học',
     description: 'Quy tắc học của khoá này trong nhóm. Chỉ áp dụng cho nhóm này.',
+    readOnly: 'Bạn chỉ xem được cài đặt này. Admin khoá học của nhóm mới sửa được.',
+    seek: {
+      label: 'Cho phép tua video',
+      hint: 'Tắt: học viên không tua tới phần chưa xem được (chỉ áp dụng trên giao diện học).',
+    },
     notFound: {
       title: 'Không tìm thấy khoá học',
       description: 'Khoá học này không còn được gán cho nhóm.',

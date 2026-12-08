@@ -7,11 +7,11 @@ import {ErrorState, LoadingState, Page, StateMessage} from '@/shared/components'
 import {useGroups} from '../api/queries';
 import {GroupCard} from '../components/GroupCard';
 
-/** Groups the user administers or is course staff of — the admin area's landing page. */
+/** Groups the user administers or is course admin of — the admin area's landing page. */
 export default function GroupsPage() {
   const copy = content.admin.groups;
   const {data, isPending, error, refetch} = useGroups({pageSize: MAX_PAGE_SIZE});
-  const groups = data?.results.filter(group => group.is_admin || group.is_staff) ?? [];
+  const groups = data?.results.filter(group => group.is_admin || group.is_course_admin) ?? [];
 
   return (
     <Page title={copy.pageTitle} width="wide">

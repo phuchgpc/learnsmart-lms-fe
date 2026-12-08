@@ -43,10 +43,10 @@ export function toLearner(group: GroupRecord, member: MembershipRecord): GroupLe
     id: user.id,
     email: user.email,
     full_name: user.full_name,
-    employee_code: user.employee_code ?? null,
+    eid: user.eid ?? null,
     status: user.password === null ? 'pending' : member.blocked ? 'blocked' : 'active',
     is_group_admin: group.admin_id === user.id,
-    is_staff: Boolean(member.is_staff),
+    is_course_admin: group.course_admin_id === user.id,
     last_login: user.last_login,
     joined_at: member.joined_at,
   };
@@ -59,16 +59,16 @@ const COMPARATORS: Record<LearnerOrdering, (a: GroupLearner, b: GroupLearner) =>
   '-full_name': (a, b) => b.full_name.localeCompare(a.full_name, 'vi'),
   email: (a, b) => a.email.localeCompare(b.email),
   '-email': (a, b) => b.email.localeCompare(a.email),
-  employee_code: (a, b) => byCode(a, b, 1),
-  '-employee_code': (a, b) => byCode(a, b, -1),
+  eid: (a, b) => byCode(a, b, 1),
+  '-eid': (a, b) => byCode(a, b, -1),
 };
 
 /** By employee code (natural order: XYZ-2 before XYZ-10); learners without one go last. */
 function byCode(a: GroupLearner, b: GroupLearner, direction: 1 | -1): number {
-  if (!a.employee_code || !b.employee_code) {
-    return Number(!a.employee_code) - Number(!b.employee_code);
+  if (!a.eid || !b.eid) {
+    return Number(!a.eid) - Number(!b.eid);
   }
-  return direction * a.employee_code.localeCompare(b.employee_code, 'vi', {numeric: true});
+  return direction * a.eid.localeCompare(b.eid, 'vi', {numeric: true});
 }
 
 const learnerNotFound = () => apiError(404, 'learner_not_found', 'Không tìm thấy học viên.');
@@ -112,13 +112,13 @@ function addMember(
 ): UserRecord {
   let user = findUserByEmail(email);
   if (user) {
-    user.employee_code ??= employeeCode;
+    user.eid ??= employeeCode;
   } else {
     user = {
       id: newId('u'),
       email: email.trim().toLowerCase(),
       full_name: fullName.trim(),
-      employee_code: employeeCode,
+      eid: employeeCode,
       password: null,
       is_active: true,
       is_staff: false,
@@ -151,9 +151,9 @@ export const learnerManagementHandlers = [
   http.get(
     apiPath(endpoints.learnersImportTemplate),
     withUser(() => {
-      // employee_code is optional: the column can be left out or left empty.
+      // eid is optional: the column can be left out or left empty.
       const csv =
-        '\uFEFFemail,full_name,employee_code\n' +
+        '\uFEFFemail,full_name,eid\n' +
         'hoc.vien@example.com,Nguyễn Văn A,NV-0001\n' +
         'hoc.vien.2@example.com,Trần Thị B,\n';
       return new HttpResponse(csv, {
@@ -181,7 +181,7 @@ export const learnerManagementHandlers = [
       const [header = [], ...rows] = parseCsv(await file.text());
       const emailColumn = header.findIndex(cell => cell.toLowerCase() === 'email');
       const nameColumn = header.findIndex(cell => cell.toLowerCase() === 'full_name');
-      const codeColumn = header.findIndex(cell => cell.toLowerCase() === 'employee_code');
+      const codeColumn = header.findIndex(cell => cell.toLowerCase() === 'eid');
       if (emailColumn < 0 || nameColumn < 0) {
         return invalidImport('Thiếu cột email hoặc full_name. Hãy dùng file mẫu.');
       }
@@ -244,7 +244,7 @@ export const learnerManagementHandlers = [
     apiPath(endpoints.learners),
     withUser(({request, user}) => {
       const query = queryParams(request);
-      const {group, error} = resolveGroup(query.get('group'), user, 'admin');
+      const {group, error} = resolveGroup(query.get('group'), user, 'oversee');
       if (error) return error;
       const status = query.get('status');
       const ordering = (query.get('ordering') ?? '-created_at') as LearnerOrdering;
@@ -257,12 +257,7 @@ export const learnerManagementHandlers = [
         .filter((learner): learner is GroupLearner => learner !== null)
         .filter(learner => !status || learner.status === status)
         .filter(learner =>
-          matches(
-            query.get('search'),
-            learner.full_name,
-            learner.email,
-            learner.employee_code ?? '',
-          ),
+          matches(query.get('search'), learner.full_name, learner.email, learner.eid ?? ''),
         )
         .sort(COMPARATORS[ordering]);
       return paginate(request, learners);
@@ -278,7 +273,7 @@ export const learnerManagementHandlers = [
         group: string;
         email: string;
         full_name: string;
-        employee_code?: unknown;
+        eid?: unknown;
       }>(request);
       const {group, error} = resolveGroup(body.group, user, 'admin');
       if (error) return error;
@@ -287,15 +282,15 @@ export const learnerManagementHandlers = [
       if (!EMAIL_PATTERN.test(body.email?.trim() ?? ''))
         errors.email = ['Nhập địa chỉ email hợp lệ.'];
       if (!body.full_name?.trim()) errors.full_name = ['Không được để trống.'];
-      const codeProblem = employeeCodeProblem(body.employee_code);
-      if (codeProblem) errors.employee_code = [codeProblem];
+      const codeProblem = employeeCodeProblem(body.eid);
+      if (codeProblem) errors.eid = [codeProblem];
       if (Object.keys(errors).length) return validationError(errors);
 
       const existing = findUserByEmail(body.email as string);
       if (existing && membership(group.id, existing.id)) {
         return apiError(409, 'already_member', 'Học viên đã ở trong lớp.');
       }
-      const employeeCode = normalizeEmployeeCode(body.employee_code);
+      const employeeCode = normalizeEmployeeCode(body.eid);
       if (employeeCode && isEmployeeCodeTaken(employeeCode, [group.id], existing?.id)) {
         return employeeCodeTaken();
       }
@@ -310,7 +305,7 @@ export const learnerManagementHandlers = [
   http.get(
     apiPath(endpoints.learner(':userId')),
     withUser<{userId: string}>(({request, params, user}) => {
-      const {group, error} = resolveGroup(queryParams(request).get('group'), user, 'admin');
+      const {group, error} = resolveGroup(queryParams(request).get('group'), user, 'oversee');
       if (error) return error;
       const member = membership(group.id, params.userId);
       return member ? HttpResponse.json(toLearner(group, member)) : learnerNotFound();
@@ -320,28 +315,26 @@ export const learnerManagementHandlers = [
   http.patch(
     apiPath(endpoints.learner(':userId')),
     withUser<{userId: string}>(async ({request, params, user}) => {
-      const body = await readJson<{group: string; full_name?: string; employee_code?: unknown}>(
-        request,
-      );
+      const body = await readJson<{group: string; full_name?: string; eid?: unknown}>(request);
       const groupId = queryParams(request).get('group') ?? body.group;
       const target = resolveTarget(groupId, params.userId, user, {protectAdmin: false});
       if (target.error) return target.error;
 
-      // Both fields are optional; the ones sent are changed. employee_code: null clears it.
+      // Both fields are optional; the ones sent are changed. eid: null clears it.
       const errors: Record<string, string[]> = {};
       const fullName = body.full_name?.trim();
       if (body.full_name !== undefined && !fullName) errors.full_name = ['Không được để trống.'];
-      const codeProblem = employeeCodeProblem(body.employee_code);
-      if (codeProblem) errors.employee_code = [codeProblem];
+      const codeProblem = employeeCodeProblem(body.eid);
+      if (codeProblem) errors.eid = [codeProblem];
       if (Object.keys(errors).length) return validationError(errors);
 
       const learner = findUser(params.userId)!;
-      if ('employee_code' in body) {
-        const employeeCode = normalizeEmployeeCode(body.employee_code);
+      if ('eid' in body) {
+        const employeeCode = normalizeEmployeeCode(body.eid);
         if (employeeCode && isEmployeeCodeTaken(employeeCode, groupIdsOf(learner.id), learner.id)) {
           return employeeCodeTaken();
         }
-        learner.employee_code = employeeCode;
+        learner.eid = employeeCode;
       }
       if (fullName) learner.full_name = fullName;
       commit();
@@ -377,34 +370,6 @@ export const learnerManagementHandlers = [
         return noContent();
       }),
     ),
-  ),
-
-  http.post(
-    apiPath(endpoints.learnerStaff(':userId')),
-    withUser<{userId: string}>(async ({request, params, user}) => {
-      const {group: groupId} = await readJson<{group: string}>(request);
-      const target = resolveTarget(groupId, params.userId, user, {protectAdmin: true});
-      if (target.error) return target.error;
-      if (target.member.blocked) {
-        return apiError(400, 'cannot_be_staff', 'Học viên đang bị khoá, không thể làm nhân sự.');
-      }
-      target.member.is_staff = true;
-      commit();
-      return HttpResponse.json(toLearner(target.group, target.member));
-    }),
-  ),
-
-  http.delete(
-    apiPath(endpoints.learnerStaff(':userId')),
-    withUser<{userId: string}>(({request, params, user}) => {
-      const target = resolveTarget(queryParams(request).get('group'), params.userId, user, {
-        protectAdmin: true,
-      });
-      if (target.error) return target.error;
-      target.member.is_staff = false;
-      commit();
-      return HttpResponse.json(toLearner(target.group, target.member));
-    }),
   ),
 
   http.post(

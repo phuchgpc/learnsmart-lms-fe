@@ -198,7 +198,7 @@ const learnerRef = (user: UserRecord) => ({
   id: user.id,
   full_name: user.full_name,
   email: user.email,
-  employee_code: user.employee_code ?? null,
+  eid: user.eid ?? null,
 });
 
 /* Handlers ------------------------------------------------------------------------ */
@@ -209,7 +209,7 @@ export const reportHandlers = [
     withUser(({request, user}) => {
       const groupId = queryParams(request).get('group');
       if (groupId) {
-        const {group, error} = resolveGroup(groupId, user, 'admin');
+        const {group, error} = resolveGroup(groupId, user, 'oversee');
         return error ?? HttpResponse.json(buildDashboard([group]));
       }
       const groups = administeredGroups(user);
@@ -221,7 +221,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupCourseReport(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const course = assignedCourses(group).find(candidate => candidate.id === params.courseId);
       if (!course) return courseNotAssigned();
@@ -259,7 +259,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupCourseLearners(':groupId', ':courseId')),
     withUser<{groupId: string; courseId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'staff');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const course = assignedCourses(group).find(candidate => candidate.id === params.courseId);
       if (!course) return courseNotAssigned();
@@ -271,12 +271,7 @@ export const reportHandlers = [
       }
       const rows = reportLearners(group)
         .filter(learner =>
-          matches(
-            query.get('search'),
-            learner.full_name,
-            learner.email,
-            learner.employee_code ?? '',
-          ),
+          matches(query.get('search'), learner.full_name, learner.email, learner.eid ?? ''),
         )
         .sort((a, b) => a.full_name.localeCompare(b.full_name, 'vi'))
         .map((learner): CourseLearner => ({
@@ -291,7 +286,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.learnerProgress(':userId')),
     withUser<{userId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(queryParams(request).get('group'), user, 'admin');
+      const {group, error} = resolveGroup(queryParams(request).get('group'), user, 'oversee');
       if (error) return error;
       const member = membership(group.id, params.userId);
       const learner = member && toLearner(group, member);
@@ -332,7 +327,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupSurveys(':groupId')),
     withUser<{groupId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const course = queryParams(request).get('course');
       const learners = reportLearners(group);
@@ -353,7 +348,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupSurvey(':groupId', ':surveyId')),
     withUser<{groupId: string; surveyId: string}>(({params, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const found = findGroupSurvey(group, params.surveyId);
       if (!found) return surveyNotFound();
@@ -373,7 +368,7 @@ export const reportHandlers = [
   http.get(
     apiPath(endpoints.groupSurveyAnswers(':groupId', ':surveyId', ':questionId')),
     withUser<{groupId: string; surveyId: string; questionId: string}>(({params, request, user}) => {
-      const {group, error} = resolveGroup(params.groupId, user, 'admin');
+      const {group, error} = resolveGroup(params.groupId, user, 'oversee');
       if (error) return error;
       const found = findGroupSurvey(group, params.surveyId);
       if (!found) return surveyNotFound();

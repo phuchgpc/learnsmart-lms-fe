@@ -12,8 +12,8 @@ import {editLearnerSchema, toEmployeeCode, type EditLearnerValues} from '../mode
 import type {GroupLearner, LearnerUpdate} from '../model/types';
 
 const FIELDS = ['fullName', 'employeeCode'] as const;
-const FIELD_MAP = {fullName: 'full_name', employeeCode: 'employee_code'} as const;
-const CODE_FIELDS = {employee_code_taken: 'employeeCode'} as const;
+const FIELD_MAP = {fullName: 'full_name', employeeCode: 'eid'} as const;
+const CODE_FIELDS = {eid_taken: 'employeeCode'} as const;
 
 export interface EditLearnerDialogProps {
   groupId: string;
@@ -38,7 +38,7 @@ export function EditLearnerDialog({groupId, learner, onClose}: EditLearnerDialog
 
   const {reset} = form;
   useEffect(() => {
-    if (learner) reset({fullName: learner.full_name, employeeCode: learner.employee_code ?? ''});
+    if (learner) reset({fullName: learner.full_name, employeeCode: learner.eid ?? ''});
   }, [learner, reset]);
 
   const {submit, formError, isSubmitting} = useFormSubmit(
@@ -46,7 +46,7 @@ export function EditLearnerDialog({groupId, learner, onClose}: EditLearnerDialog
     async ({fullName, employeeCode}) => {
       if (!learner) return;
       const changes: LearnerUpdate = {full_name: fullName.trim()};
-      if (features.employeeCode) changes.employee_code = toEmployeeCode(employeeCode);
+      if (features.employeeCode) changes.eid = toEmployeeCode(employeeCode);
       await update.mutateAsync({userId: learner.id, changes});
       notify.success(dialog.success);
       onClose();

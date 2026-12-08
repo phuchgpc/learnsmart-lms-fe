@@ -10,6 +10,7 @@ import type {CourseSettings} from './types';
 
 const settings: CourseSettings = {
   learning_mode: 'free',
+  allow_seek: true,
   optional_lesson_ids: ['l2'],
   modules: [
     {

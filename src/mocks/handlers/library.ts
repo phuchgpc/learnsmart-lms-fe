@@ -6,7 +6,7 @@ import {
 } from '@/features/admin-library/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {LibraryRecord, UserRecord} from '../data/records';
-import {commit, db, findUser, isGroupAdminOf, newId} from '../db';
+import {commit, db, findUser, isCourseAdminOf, newId} from '../db';
 import {resolveGroup} from '../lib/groupAccess';
 import {
   apiError,
@@ -43,7 +43,7 @@ function toFile(record: LibraryRecord, user: UserRecord): LibraryFile {
     content_type: record.content_type,
     size_bytes: record.size_bytes,
     uploaded_by: {id: record.uploaded_by, full_name: uploader?.full_name ?? ''},
-    can_delete: record.uploaded_by === user.id || Boolean(group && isGroupAdminOf(group, user.id)),
+    can_delete: record.uploaded_by === user.id || Boolean(group && isCourseAdminOf(group, user.id)),
     created_at: record.created_at,
   };
 }
@@ -175,7 +175,7 @@ export const libraryHandlers = [
       if (error) return error;
       const record = findFile(group.id, params.fileId);
       if (!record) return fileNotFound();
-      if (record.uploaded_by !== user.id && !isGroupAdminOf(group, user.id)) {
+      if (record.uploaded_by !== user.id && !isCourseAdminOf(group, user.id)) {
         return permissionDenied('Chỉ người tải lên hoặc group admin mới được xoá tệp.');
       }
       db.library = db.library.filter(file => file !== record);

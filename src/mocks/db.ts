@@ -74,15 +74,14 @@ export function isGroupAdminOf(group: GroupRecord, userId: string): boolean {
   return group.admin_id === userId;
 }
 
-/** Course staff of the group (an active member flagged by the group admin). */
-export function isStaffOf(group: GroupRecord, userId: string): boolean {
-  const m = membership(group.id, userId);
-  return Boolean(m?.is_staff && !m.blocked);
+/** The group's course admin (manages its courses). */
+export function isCourseAdminOf(group: GroupRecord, userId: string): boolean {
+  return group.course_admin_id === userId;
 }
 
-/** Admin of the group or an active (not blocked) member. */
+/** Either admin of the group or an active (not blocked) member. */
 export function canSeeGroup(group: GroupRecord, userId: string): boolean {
-  if (isGroupAdminOf(group, userId)) return true;
+  if (isGroupAdminOf(group, userId) || isCourseAdminOf(group, userId)) return true;
   const m = membership(group.id, userId);
   return Boolean(m && !m.blocked);
 }
@@ -94,7 +93,11 @@ export function rolesOf(user: UserRecord): UserRole[] {
   if (user.is_master_admin) roles.push('master_admin');
   const isAdmin = db.groups.some(group => group.admin_id === user.id);
   if (isAdmin) roles.push('group_admin');
-  if (db.courseAdmins.some(row => row.user_id === user.id)) roles.push('course_admin');
+  // A course admin of a group (real backend), or of single courses (mock-only catalog).
+  const isCourseAdmin =
+    db.groups.some(group => group.course_admin_id === user.id) ||
+    db.courseAdmins.some(row => row.user_id === user.id);
+  if (isCourseAdmin) roles.push('course_admin');
   if (isAdmin || db.memberships.some(m => m.user_id === user.id)) roles.push('learner');
   return roles;
 }

@@ -101,7 +101,7 @@ export type LearnerRef = {
   full_name: string;
   email: string;
   /** Proposed (absent from the real backend so far). */
-  employee_code?: string | null;
+  eid?: string | null;
 };
 
 export type CourseLearner = CourseProgressFields & {

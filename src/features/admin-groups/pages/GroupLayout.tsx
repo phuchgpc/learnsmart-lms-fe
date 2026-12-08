@@ -1,6 +1,6 @@
 import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
 import {ShieldX} from 'lucide-react';
-import {matchPath, Navigate, Outlet, useLocation, useParams} from 'react-router';
+import {Outlet, useParams} from 'react-router';
 import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {useAccentSource} from '@/features/accent';
@@ -22,15 +22,14 @@ import {groupRights} from '../model/rights';
 
 /**
  * One group's management area: header + tabs; tab pages get the group from the outlet.
- * The area wears the group's accent color. Group admins manage the group itself; course staff
- * only get the tabs of their work (courses, learning paths).
+ * The area wears the group's accent color. Both admins see every tab; the group admin changes
+ * the people and the group itself, the course admin the courses.
  */
 export default function GroupLayout() {
   const {groupId = ''} = useParams();
   const copy = content.admin;
   const {data: group, isPending, error, refetch} = useGroup(groupId);
   const editDialog = useDisclosure();
-  const {pathname} = useLocation();
   // The group's pages wear its accent color: black while it loads, then its color (or the default).
   useAccentSource(isPending, group?.accent_color);
 
@@ -52,7 +51,7 @@ export default function GroupLayout() {
       </PageFrame>
     );
   }
-  if (!group.is_admin && !group.is_staff) {
+  if (!group.is_admin && !group.is_course_admin) {
     return (
       <StateMessage
         icon={ShieldX}
@@ -63,26 +62,13 @@ export default function GroupLayout() {
     );
   }
 
-  // Course staff only work on the group's courses and learning paths: other tabs are for the
-  // group admin, so a staff member landing anywhere else is sent to the courses.
-  const isStaffOnly = !group.is_admin;
-  const coursesPath = paths.admin.groupCourses(group.id);
-  const staffPaths = [coursesPath, paths.admin.groupLearningPaths(group.id)];
-  if (isStaffOnly && !staffPaths.some(path => matchPath({path, end: false}, pathname))) {
-    return <Navigate to={coursesPath} replace />;
-  }
-
   return (
     <PageFrame width="wide" gap={6}>
       <Breadcrumbs label={copy.group.breadcrumbLabel}>
         <BreadcrumbItem href={paths.admin.groups}>{copy.groups.pageTitle}</BreadcrumbItem>
         <BreadcrumbItem isCurrent>{group.name}</BreadcrumbItem>
       </Breadcrumbs>
-      <GroupHeader
-        group={group}
-        onEdit={group.is_admin ? editDialog.open : undefined}
-        hasSeats={group.is_admin}
-      />
+      <GroupHeader group={group} onEdit={group.is_admin ? editDialog.open : undefined} hasSeats />
       <GroupTabs groupId={group.id} rights={groupRights(group)} />
       <Outlet context={{group} satisfies GroupOutletContext} />
       {group.is_admin && (

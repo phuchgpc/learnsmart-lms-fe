@@ -11,8 +11,8 @@ import {useAddLearner} from '../api/queries';
 import {addLearnerSchema, toEmployeeCode, type AddLearnerValues} from '../model/schemas';
 
 const FIELDS = ['email', 'fullName', 'employeeCode'] as const;
-const FIELD_MAP = {fullName: 'full_name', employeeCode: 'employee_code'} as const;
-const CODE_FIELDS = {already_member: 'email', employee_code_taken: 'employeeCode'} as const;
+const FIELD_MAP = {fullName: 'full_name', employeeCode: 'eid'} as const;
+const CODE_FIELDS = {already_member: 'email', eid_taken: 'employeeCode'} as const;
 const DEFAULTS: AddLearnerValues = {email: '', fullName: '', employeeCode: ''};
 
 export interface AddLearnerDialogProps {
@@ -42,7 +42,7 @@ export function AddLearnerDialog({groupId, isOpen, onOpenChange}: AddLearnerDial
       const learner = await addLearner.mutateAsync({
         email: email.trim(),
         full_name: fullName.trim(),
-        ...(features.employeeCode ? {employee_code: toEmployeeCode(employeeCode)} : {}),
+        ...(features.employeeCode ? {eid: toEmployeeCode(employeeCode)} : {}),
       });
       notify.success(copy.success(learner.email));
       onOpenChange(false);

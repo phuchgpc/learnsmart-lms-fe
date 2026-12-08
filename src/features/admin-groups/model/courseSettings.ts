@@ -38,6 +38,7 @@ const sorted = (ids: readonly string[]) => [...ids].sort();
 export function isSettingsDirty(saved: CourseSettings, draft: CourseSettingsUpdate): boolean {
   return (
     saved.learning_mode !== draft.learning_mode ||
+    saved.allow_seek !== (draft.allow_seek ?? saved.allow_seek) ||
     sorted(saved.optional_lesson_ids).join('|') !== sorted(draft.optional_lesson_ids).join('|')
   );
 }

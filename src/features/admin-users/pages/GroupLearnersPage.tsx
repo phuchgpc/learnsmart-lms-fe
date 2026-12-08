@@ -15,13 +15,7 @@ import {ConfirmDialog, ListEmpty, SearchField, TableFooter} from '@/shared/compo
 import {useDisclosure} from '@/shared/hooks/useDisclosure';
 import {useListParams} from '@/shared/hooks/useListParams';
 import {useNotify} from '@/shared/hooks/useNotify';
-import {
-  useBlockLearner,
-  useLearners,
-  useRemoveLearner,
-  useResendInvitation,
-  useSetLearnerStaff,
-} from '../api/queries';
+import {useBlockLearner, useLearners, useRemoveLearner, useResendInvitation} from '../api/queries';
 import {AddLearnerDialog} from '../components/AddLearnerDialog';
 import {EditLearnerDialog} from '../components/EditLearnerDialog';
 import {ImportLearnersDialog} from '../components/ImportLearnersDialog';
@@ -40,7 +34,7 @@ const FILTERS = ['q', 'status', 'ordering'] as const;
 const STATUSES: readonly string[] = ['active', 'pending', 'blocked'];
 /** Sorting by employee code only where the backend has it. */
 const ORDERINGS: readonly string[] = LEARNER_ORDERINGS.filter(
-  ordering => features.employeeCode || !EMPLOYEE_CODE_ORDERINGS.includes(ordering),
+  ordering => features.employeeCodeOrdering || !EMPLOYEE_CODE_ORDERINGS.includes(ordering),
 );
 const ORDERING_CHOICES = ORDERING_OPTIONS.filter(option => ORDERINGS.includes(option.value));
 
@@ -80,7 +74,6 @@ export default function GroupLearnersPage() {
   const block = useBlockLearner(group.id);
   const remove = useRemoveLearner(group.id);
   const resend = useResendInvitation(group.id);
-  const setStaff = useSetLearnerStaff(group.id);
 
   const handleAction = (action: LearnerAction, learner: GroupLearner) => {
     switch (action) {
@@ -97,18 +90,6 @@ export default function GroupLearnersPage() {
           {onSuccess: () => notify.success(copy.unblocked), onError: notify.error},
         );
         return;
-      case 'makeStaff':
-      case 'removeStaff': {
-        const isStaff = action === 'makeStaff';
-        setStaff.mutate(
-          {userId: learner.id, isStaff},
-          {
-            onSuccess: () => notify.success(isStaff ? copy.staffOn : copy.staffOff),
-            onError: notify.error,
-          },
-        );
-        return;
-      }
       case 'resend':
         resend.mutate(learner.id, {
           onSuccess: () => notify.success(copy.resent(learner.email)),
@@ -146,24 +127,27 @@ export default function GroupLearnersPage() {
         title={copy.pageTitle}
         meta={copy.seatsMeta(group.seats_used, group.seat_limit)}
         action={
-          <HStack gap={2} wrap="wrap">
-            <Button
-              variant="secondary"
-              label={copy.actions.import}
-              icon={<AppIcon icon={Upload} />}
-              onClick={importDialog.open}
-              isDisabled={isFull}
-              tooltip={isFull ? copy.seatsFull : undefined}
-            />
-            <Button
-              variant="primary"
-              label={copy.actions.add}
-              icon={<AppIcon icon={UserPlus} />}
-              onClick={addDialog.open}
-              isDisabled={isFull}
-              tooltip={isFull ? copy.seatsFull : undefined}
-            />
-          </HStack>
+          // The course admin only reads this page: people are the group admin's.
+          group.is_admin && (
+            <HStack gap={2} wrap="wrap">
+              <Button
+                variant="secondary"
+                label={copy.actions.import}
+                icon={<AppIcon icon={Upload} />}
+                onClick={importDialog.open}
+                isDisabled={isFull}
+                tooltip={isFull ? copy.seatsFull : undefined}
+              />
+              <Button
+                variant="primary"
+                label={copy.actions.add}
+                icon={<AppIcon icon={UserPlus} />}
+                onClick={addDialog.open}
+                isDisabled={isFull}
+                tooltip={isFull ? copy.seatsFull : undefined}
+              />
+            </HStack>
+          )
         }
       />
 
@@ -206,7 +190,7 @@ export default function GroupLearnersPage() {
         <VStack gap={4}>
           <LearnersTable
             learners={learners.data.results}
-            onAction={handleAction}
+            onAction={group.is_admin ? handleAction : undefined}
             learnerHref={
               can('dashboard.view') ? id => paths.admin.groupLearner(group.id, id) : undefined
             }

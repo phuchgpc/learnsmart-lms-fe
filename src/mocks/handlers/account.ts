@@ -8,7 +8,7 @@ import {
 import type {SupportContact} from '@/features/support/model/types';
 import {endpoints} from '@/lib/api/endpoints';
 import type {UserRecord} from '../data/records';
-import {commit, db, findGroup, findUser, findUserByEmail, isStaffOf, rolesOf} from '../db';
+import {commit, db, findGroup, findUser, findUserByEmail, rolesOf} from '../db';
 import {checkLink, consumeLink, issueLink} from '../lib/emailLinks';
 import {
   apiError,
@@ -31,14 +31,14 @@ function toMe(user: UserRecord): MeDto {
     id: user.id,
     email: user.email,
     full_name: user.full_name,
-    employee_code: user.employee_code ?? null,
+    eid: user.eid ?? null,
     avatar_url: user.avatar_url,
     roles: rolesOf(user),
     admin_groups: db.groups
       .filter(group => group.admin_id === user.id)
       .map(({id, name}) => ({id, name})),
-    staff_groups: db.groups
-      .filter(group => isStaffOf(group, user.id) && group.admin_id !== user.id)
+    course_admin_groups: db.groups
+      .filter(group => group.course_admin_id === user.id)
       .map(({id, name}) => ({id, name})),
     is_staff: user.is_staff,
     created_at: user.created_at,

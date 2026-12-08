@@ -69,7 +69,7 @@ export default function LearningPathsPage() {
         title={copy.pageTitle}
         description={copy.description}
         meta={learningPaths.data && copy.count(learningPaths.data.count)}
-        action={createButton}
+        action={group.is_course_admin ? createButton : undefined}
       />
       <HStack gap={3} wrap="wrap" vAlign="end">
         <SearchField
@@ -89,7 +89,7 @@ export default function LearningPathsPage() {
           <LearningPathTable
             paths={learningPaths.data.results}
             pathHref={pathId => paths.admin.groupLearningPath(group.id, pathId)}
-            onRemove={setRemoving}
+            onRemove={group.is_course_admin ? setRemoving : undefined}
             emptyState={
               <ListEmpty
                 icon={Route}
@@ -97,7 +97,7 @@ export default function LearningPathsPage() {
                 empty={copy.empty}
                 noResults={copy.noResults}
                 onClear={list.clearFilters}
-                action={createButton}
+                action={group.is_course_admin ? createButton : undefined}
               />
             }
           />

@@ -1,18 +1,23 @@
 /** Group admin API types — groups, topics, assigned courses (integration doc §8.1, §8.3, §8.4). */
+export type GroupPerson = {id: string; full_name: string; email: string};
+
 export type Group = {
   id: string;
   name: string;
   description: string;
   cover_url: string | null;
-  /** The group's accent color, `#rrggbb`; null = the LearnSmart default (proposed field). */
+  /** The group's accent color, `#RRGGBB` / `#RRGGBBAA`; "" or null = the LearnSmart default. */
   accent_color: string | null;
   seat_limit: number;
   seats_used: number;
   seats_left: number;
-  /** The current user administers this group. */
+  /** The current user is the group admin (people). */
   is_admin: boolean;
-  /** The current user is course staff of this group (settings and reports only). */
-  is_staff: boolean;
+  /** The current user is the course admin (courses). */
+  is_course_admin: boolean;
+  /** The two admins, null while unassigned. */
+  admin?: GroupPerson | null;
+  course_admin?: GroupPerson | null;
   created_at: string;
 };
 
@@ -52,7 +57,7 @@ export const GROUP_COVER_RULES = {
   maxBytes: 50 * 1024 * 1024,
 } as const;
 
-/* Course settings of a group (group admin and course staff) -------------------------------- */
+/* Course settings of a group (read by both admins, written by the course admin) -------------------------------- */
 
 /** `free`: any order; `sequential`: a lesson opens once the earlier required ones are done. */
 export type LearningMode = 'free' | 'sequential';
@@ -76,6 +81,8 @@ export type CourseSettingsModule = {
 /** GET / PUT /groups/{g}/courses/{c}/settings/ */
 export type CourseSettings = {
   learning_mode: LearningMode;
+  /** false = the player hides the seek bar (the SPA enforces it; the API only returns the flag). */
+  allow_seek: boolean;
   optional_lesson_ids: string[];
   modules: CourseSettingsModule[];
 };
@@ -83,10 +90,11 @@ export type CourseSettings = {
 /** PUT body: 400 `invalid_course_settings` when a lesson is foreign or none stays required. */
 export type CourseSettingsUpdate = {
   learning_mode: LearningMode;
+  allow_seek?: boolean;
   optional_lesson_ids: string[];
 };
 
-/* Certificates issued in a group (group admin only) ------------------------------------------ */
+/* Certificates issued in a group (read-only for both admins) ------------------------------------------ */
 
 export type CertificateStatus = 'pending' | 'ready' | 'failed';
 
