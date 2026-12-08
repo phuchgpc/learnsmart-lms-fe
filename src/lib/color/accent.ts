@@ -8,6 +8,8 @@ export const LS_ORANGE = '#f58220';
 
 const WHITE = '#ffffff';
 const BLACK = '#000000';
+/** Text on a fill too pale for white: a deep navy rather than black. */
+export const ON_PALE_BRAND = '#002251';
 
 /** The tokens one accent color expands to (CSS: `--ls-color-brand*`, `--ls-color-on-brand`). */
 export interface AccentPalette {
@@ -19,7 +21,10 @@ export interface AccentPalette {
   subtle: string;
   /** Icons and accents on dark surfaces (video player): at least 3:1 on black. */
   bright: string;
-  /** Text on a `brand` fill. White for LS orange (a deliberate brand choice), else the better of white or black. */
+  /**
+   * Text on a `brand` fill. White by preference (a deliberate brand choice: LS orange too);
+   * only a fill that is almost white (`isPale`) gets deep navy text (`ON_PALE_BRAND`).
+   */
   onBrand: string;
   /** Glyphs on a `brand` fill: always the better of white or black. */
   ink: string;
@@ -121,7 +126,7 @@ export function deriveAccent(hex: string): AccentPalette {
     strong: shiftUntil(rgb, toRgb(BLACK), c => contrastRatio(c, WHITE) >= TEXT_CONTRAST),
     subtle: toHex(mix(rgb, toRgb(WHITE), 0.88)),
     bright: shiftUntil(rgb, toRgb(WHITE), c => contrastRatio(c, BLACK) >= GRAPHIC_CONTRAST),
-    onBrand: ink,
+    onBrand: contrastRatio(brand, WHITE) < PALE_CONTRAST ? ON_PALE_BRAND : WHITE,
     ink,
   };
 }

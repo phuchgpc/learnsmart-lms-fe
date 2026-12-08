@@ -3,8 +3,8 @@ import confetti from 'canvas-confetti';
 /** How long the fireworks last, in ms: a lesson gets a short show, a whole course the long one. */
 export const FIREWORKS_MS = {lesson: 2500, course: 5000} as const;
 
-/** A new pair of bursts every 250 ms, fewer pieces as the show winds down. */
-const BURST_EVERY_MS = 250;
+/** A new pair of bursts every 125 ms, fewer pieces as the show winds down. */
+const BURST_EVERY_MS = 125;
 const PIECES_PER_BURST = 50;
 
 const BURST = {

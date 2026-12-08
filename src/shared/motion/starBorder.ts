@@ -1,8 +1,8 @@
 /**
  * A light that runs around an element's border: a bright head with a fading trail and a soft
- * glow, drawn on a canvas laid over the element (48px wider on every side, for the glow). On
- * hover / keyboard focus the light makes one quick extra lap; a press sends two pulses racing
- * both ways from the pressed point. Ported from React Bits' StarBorder (MIT), trimmed to what
+ * glow, drawn on a canvas laid over the element (48px wider on every side, for the glow). It
+ * runs at one steady speed (hover changes nothing); a press sends two pulses racing both ways
+ * from the pressed point. Ported from React Bits' StarBorder (MIT), trimmed to what
  * the app uses (one star, no sparkle).
  *
  * The color is read from a CSS custom property on the element (a theme token), so it follows
@@ -25,7 +25,6 @@ export interface StarBorderOptions {
 /** Room around the element for the glow: the canvas is this much larger on every side. */
 export const STAR_BORDER_BLEED = 48;
 
-const LAP = 0.9;
 const TAU = Math.PI * 2;
 
 type Rgb = readonly [number, number, number];
@@ -50,7 +49,6 @@ interface Shape {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const wrap = (value: number, total: number) => ((value % total) + total) % total;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2);
 const rgba = (rgb: Rgb, alpha: number) =>
   `rgba(${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}, ${clamp(alpha, 0, 1).toFixed(3)})`;
 
@@ -162,10 +160,7 @@ export function startStarBorder(
     phase: 0,
     velocity: 0,
     motion: 0,
-    lap: -1,
     flash: 0,
-    hovered: false,
-    focused: false,
     visible: true,
   };
   const pulses: {origin: number; age: number}[] = [];
@@ -324,15 +319,8 @@ export function startStarBorder(
     const cruise = reduce ? 0 : total / options.duration;
     state.flash *= Math.exp(-dt / 0.22);
     state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / 0.45));
-    let extra = 0;
-    if (state.lap >= 0) {
-      const before = ease(Math.min(1, state.lap / LAP));
-      state.lap += dt;
-      extra = (ease(Math.min(1, state.lap / LAP)) - before) * total;
-      if (state.lap >= LAP) state.lap = -1;
-    }
-    state.motion = state.velocity + extra / dt;
-    state.phase = wrap(state.phase + state.velocity * dt + extra, total);
+    state.motion = state.velocity;
+    state.phase = wrap(state.phase + state.velocity * dt, total);
 
     for (let i = pulses.length - 1; i >= 0; i--) {
       const pulse = pulses[i];
@@ -344,8 +332,8 @@ export function startStarBorder(
     draw(path);
 
     const settling = state.flash > 0.01 || pulses.length > 0;
-    const moving = Math.abs(state.motion) > 0.05 || cruise !== 0 || state.lap >= 0;
-    if (state.visible && (settling || moving || state.hovered)) raf = requestAnimationFrame(frame);
+    const moving = Math.abs(state.motion) > 0.05 || cruise !== 0;
+    if (state.visible && (settling || moving)) raf = requestAnimationFrame(frame);
   };
 
   const wake = () => {
@@ -354,18 +342,6 @@ export function startStarBorder(
     raf = requestAnimationFrame(frame);
   };
 
-  const lap = () => {
-    if (state.lap < 0 && !reduce) state.lap = 0;
-    wake();
-  };
-  const onEnter = () => {
-    state.hovered = true;
-    lap();
-  };
-  const onLeave = () => {
-    state.hovered = false;
-    wake();
-  };
   const onDown = (event: PointerEvent) => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     const [x, y] = local(event);
@@ -375,14 +351,6 @@ export function startStarBorder(
     });
     if (pulses.length > 4) pulses.shift();
     state.flash = 1;
-    wake();
-  };
-  const onFocusIn = () => {
-    state.focused = root.querySelector(':focus-visible') !== null;
-    if (state.focused) lap();
-  };
-  const onFocusOut = () => {
-    state.focused = false;
     wake();
   };
 
@@ -396,11 +364,7 @@ export function startStarBorder(
     if (state.visible) wake();
   });
   visibility.observe(root);
-  root.addEventListener('pointerenter', onEnter);
-  root.addEventListener('pointerleave', onLeave);
   root.addEventListener('pointerdown', onDown);
-  root.addEventListener('focusin', onFocusIn);
-  root.addEventListener('focusout', onFocusOut);
   wake();
 
   return () => {
@@ -408,10 +372,6 @@ export function startStarBorder(
     cancelAnimationFrame(raf);
     resizeObserver.disconnect();
     visibility.disconnect();
-    root.removeEventListener('pointerenter', onEnter);
-    root.removeEventListener('pointerleave', onLeave);
     root.removeEventListener('pointerdown', onDown);
-    root.removeEventListener('focusin', onFocusIn);
-    root.removeEventListener('focusout', onFocusOut);
   };
 }

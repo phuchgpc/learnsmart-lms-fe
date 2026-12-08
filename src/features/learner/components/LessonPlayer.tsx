@@ -10,16 +10,20 @@ import {content} from '@/content/vi';
 import {AppIcon} from '@/shared/components';
 
 export interface PlayerFrameProps {
-  /** Video element, SCORM iframe or a PlayerMessage; it fills the 16:9 box. */
+  /** Video element, SCORM iframe or a PlayerMessage; it fills the box. */
   children: ReactNode;
   /** Full-screen target (see useFullscreen). */
   ref?: Ref<HTMLDivElement>;
 }
 
+/** Widest the player gets; on larger screens it is centred. */
+const MAX_WIDTH = 1920;
+
 /**
- * The lesson player box, always 16:9: full width on phones; from 768px the largest box that
- * fits LearningLayout's stage (`media-fit`). It is also the full-screen target — there it
- * fills the screen and the content keeps 16:9 on black (its own `media-stage` + `media-fit`).
+ * The lesson player box, on black: 16:9 at full width on phones; from 768px it fills
+ * LearningLayout's whole stage (`media-fill`, up to 1920px wide), so there is no gap on either
+ * side. The content fills the box: a SCORM package lays itself out in it, a video keeps its own
+ * ratio (`object-contain`). It is also the full-screen target — there it fills the screen.
  */
 export function PlayerFrame({children, ref}: PlayerFrameProps) {
   return (
@@ -27,9 +31,10 @@ export function PlayerFrame({children, ref}: PlayerFrameProps) {
       ref={ref}
       role="region"
       aria-label={content.learner.lesson.playerLabel}
-      className="media-stage aspect-video w-full overflow-hidden bg-black text-white md:media-fit"
+      maxWidth={MAX_WIDTH}
+      className="aspect-video w-full overflow-hidden bg-black text-white md:aspect-auto md:media-fill"
     >
-      <Center className="media-fit">{children}</Center>
+      <Center className="size-full">{children}</Center>
     </Center>
   );
 }

@@ -67,7 +67,13 @@ export function CourseOutline({
                   isSelected={lesson.id === currentLessonId}
                   className={rowPadding}
                   startContent={<LessonKindIcon kind={lesson.kind} />}
-                  label={lesson.is_locked ? copy.lockedLabel(lesson.title) : lesson.title}
+                  // A size up from the row's default, and up to 2 lines before it is cut; the
+                  // row's colors (selected, disabled) still apply.
+                  label={
+                    <Text type="large" color="inherit" maxLines={2}>
+                      {lesson.is_locked ? copy.lockedLabel(lesson.title) : lesson.title}
+                    </Text>
+                  }
                   endContent={
                     <HStack gap={2} vAlign="center">
                       {lesson.is_optional && <Badge variant="neutral" label={copy.optionalBadge} />}

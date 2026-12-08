@@ -49,15 +49,15 @@
 
 /*
  * Media players (lesson video / SCORM). `media-stage` makes an element a size container;
- * `media-fit` inside it becomes the largest 16:9 box that fits the stage's width AND height.
+ * `media-fill` inside it takes the stage's whole width and height.
  */
 @utility media-stage {
   container-type: size;
 }
 
-@utility media-fit {
-  aspect-ratio: 16 / 9;
-  width: min(100cqw, 100cqh * 16 / 9);
+@utility media-fill {
+  width: 100cqw;
+  height: 100cqh;
 }
 
 /*

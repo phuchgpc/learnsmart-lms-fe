@@ -1,4 +1,4 @@
-import {useEffect, useId} from 'react';
+import {useEffect} from 'react';
 import {VStack} from '@astryxdesign/core/VStack';
 import {BookOpen} from 'lucide-react';
 import {useSearchParams} from 'react-router';
@@ -6,9 +6,9 @@ import {paths} from '@/app/router/paths';
 import {content} from '@/content/vi';
 import {useActiveGroup} from '@/features/accent';
 import {useAuth} from '@/features/auth';
-import {CoverHero, ErrorState, PageFrame, SectionHeader, StateMessage} from '@/shared/components';
+import {CoverHero, ErrorState, PageFrame, StateMessage} from '@/shared/components';
 import {groupCoverOrDefault} from '@/shared/config/groupCovers';
-import {CourseGrid} from '../components/CourseGrid';
+import {CourseSection} from '../components/CourseSection';
 import {DashboardSkeleton} from '../components/DashboardSkeleton';
 import {ALL_GROUPS, GroupFilter} from '../components/GroupFilter';
 import {LearningPathSection} from '../components/LearningPathSection';
@@ -19,18 +19,21 @@ import type {CourseSummary} from '../model/types';
 
 const courseHref = (course: CourseSummary) => paths.course(course.id);
 
-/** B2 — learning paths and assigned courses, with the course to resume first. */
+/**
+ * B2 — learning paths, then one section per topic (none when no topic has a course), then the
+ * courses outside any path, with the course to resume first.
+ */
 export default function LearnerDashboardPage() {
   const copy = content.learner.dashboard;
   const {user} = useAuth();
-  const otherCoursesId = useId();
   const [searchParams, setSearchParams] = useSearchParams();
   // The group in view: the link's `?group=`, else the one remembered from last time. The
   // accent color follows the same remembered group (see useLearnerAccent).
   const [activeGroup, setActiveGroup] = useActiveGroup();
   const groupParam = searchParams.get('group');
   const groupId = groupParam ? (groupParam === ALL_GROUPS ? undefined : groupParam) : activeGroup;
-  const {view, groups, selectedGroup, isPending, error, retry} = useLearnerDashboard(groupId);
+  const {view, topics, groups, selectedGroup, isPending, error, retry} =
+    useLearnerDashboard(groupId);
 
   useEffect(() => {
     if (groupParam) setActiveGroup(groupParam === ALL_GROUPS ? undefined : groupParam);
@@ -92,11 +95,22 @@ export default function LearnerDashboardPage() {
               />
             ))}
 
+            {topics.map(topic => (
+              <CourseSection
+                key={topic.name}
+                overline={copy.topicOverline}
+                title={topic.name}
+                courses={topic.courses}
+                hrefFor={courseHref}
+              />
+            ))}
+
             {otherCourses.length > 0 && (
-              <VStack as="section" gap={4} aria-labelledby={otherCoursesId}>
-                <SectionHeader id={otherCoursesId} title={copy.otherCourses} />
-                <CourseGrid courses={otherCourses} hrefFor={courseHref} />
-              </VStack>
+              <CourseSection
+                title={copy.otherCourses}
+                courses={otherCourses}
+                hrefFor={courseHref}
+              />
             )}
           </VStack>
         )}

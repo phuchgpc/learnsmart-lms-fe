@@ -7,6 +7,7 @@ import {
   isPale,
   LS_ORANGE,
   normalizeHex,
+  ON_PALE_BRAND,
   TEXT_CONTRAST,
 } from './accent';
 
@@ -53,7 +54,7 @@ describe('deriveAccent', () => {
     expect(contrastRatio(palette.strong, '#ffffff')).toBeGreaterThanOrEqual(TEXT_CONTRAST);
     expect(contrastRatio(palette.bright, '#000000')).toBeGreaterThanOrEqual(GRAPHIC_CONTRAST);
     expect(contrastRatio(palette.ink, palette.brand)).toBeGreaterThanOrEqual(4.5);
-    expect(palette.onBrand).toBe(palette.ink);
+    expect(['#ffffff', ON_PALE_BRAND]).toContain(palette.onBrand);
   });
 
   it('only darkens the strong tone when the accent is not already legible', () => {
@@ -61,9 +62,13 @@ describe('deriveAccent', () => {
     expect(deriveAccent('#ffd600').strong).not.toBe('#ffd600');
   });
 
-  it('picks black text on light fills and white on dark ones', () => {
-    expect(deriveAccent('#ffd600').onBrand).toBe('#000000');
+  it('prefers white text on the fill, and navy only on an almost-white fill', () => {
     expect(deriveAccent('#2563eb').onBrand).toBe('#ffffff');
+    // Mid-light fills that once got black text keep white.
+    expect(deriveAccent('#16a34a').onBrand).toBe('#ffffff');
+    expect(deriveAccent('#f59e0b').onBrand).toBe('#ffffff');
+    expect(deriveAccent('#ffd600').onBrand).toBe(ON_PALE_BRAND);
+    expect(deriveAccent('#fafafa').onBrand).toBe(ON_PALE_BRAND);
   });
 
   it('tints the subtle tone toward white', () => {

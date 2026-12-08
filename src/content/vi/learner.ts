@@ -32,10 +32,20 @@ export const learner = {
     /** The overall-progress card beside the poster card. */
     overview: {
       title: 'Tiến độ học tập',
-      hint: 'Học đều mỗi ngày giúp bạn hoàn thành lộ trình dễ hơn!',
+      /** One is picked at random on each visit. */
+      hints: [
+        'Học đều mỗi ngày giúp bạn hoàn thành lộ trình dễ hơn!',
+        'Mỗi ngày chỉ cần 15 phút, sau một tháng bạn sẽ thấy mình tiến bộ rõ rệt.',
+        'Học xong một bài, hãy thử áp dụng ngay vào công việc — đó là cách nhớ lâu nhất.',
+        'Chia khoá học thành từng bài nhỏ và đặt lịch cố định, việc học sẽ thành thói quen.',
+        'Đừng ngại xem lại bài cũ: ôn lại đúng lúc giúp kiến thức ở lại lâu hơn.',
+      ],
+      allDone: 'Chúc mừng bạn đã hoàn thành tất cả khoá học! Thật tuyệt vời!',
       overall: 'tiến độ chung',
     },
     otherCourses: 'Khoá học khác',
+    /** Overline of a topic's section of courses. */
+    topicOverline: 'Chủ đề',
     empty: {
       title: 'Chưa có khoá học nào',
       description: 'Khi được giao khoá học, chúng sẽ xuất hiện ở đây.',

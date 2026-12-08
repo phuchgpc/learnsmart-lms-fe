@@ -8,8 +8,8 @@ export type GlowButtonProps = Omit<ButtonProps, 'variant'>;
 
 /**
  * The learner's main call to action ("Bắt đầu học", "Học tiếp"): the black primary pill, larger
- * and bold, with a light in the group's brand color running around its border (hover or focus
- * sends it on one quick lap; a press sends pulses both ways). See shared/motion/starBorder.
+ * and bold, with a light in the group's brand color running around its border at a steady speed
+ * (a press sends pulses both ways). See shared/motion/starBorder.
  */
 export function GlowButton({className, ...props}: GlowButtonProps) {
   const rootRef = useRef<HTMLElement>(null);
@@ -20,11 +20,11 @@ export function GlowButton({className, ...props}: GlowButtonProps) {
     const canvas = canvasRef.current;
     if (!root || !canvas) return;
     return startStarBorder(root, canvas, {
-      colorToken: '--ls-color-brand',
+      colorToken: '#ffffff',
       duration: 4,
-      thickness: 2,
-      trailLength: 0.3,
-      glow: 0.6,
+      thickness: 3,
+      trailLength: 1,
+      glow: 1,
     });
   }, []);
 
@@ -32,7 +32,7 @@ export function GlowButton({className, ...props}: GlowButtonProps) {
     <HStack ref={rootRef} className="relative isolate w-fit rounded-full">
       <Button
         variant="primary"
-        className={cn('rounded-full px-6 py-3 text-lg font-bold', className)}
+        className={cn('rounded-full px-6 py-8 text-lg font-bold', className)}
         {...props}
       />
       {/* The light: 48px of room on every side for its glow; clicks go through to the button. */}
